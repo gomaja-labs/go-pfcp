@@ -58,7 +58,7 @@ func (f *ProtocolSpecificConfigurationParametersFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(ProtocolSpecificConfigurationParameters, err)
 	}
-	return NewProtocolSpecificConfigurationParameters(f.children()...)
+	return &IE{Type: ProtocolSpecificConfigurationParameters, ChildIEs: f.children()}
 }
 
 func (f *ProtocolSpecificConfigurationParametersFields) validateFields() error {
@@ -182,21 +182,30 @@ func (f *ProtocolSpecificConfigurationParametersFields) encodeChildren(e *groupE
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *ProtocolSpecificConfigurationParametersFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.MeasurementProtocol)
-	children = append(children, f.MeasurementEndPointPortNumber)
-	children = append(children, f.SecurityModeSTAMP)
-	children = append(children, f.HMACKeySTAMP)
-	children = append(children, f.SessionReflectorModeSTAMP)
-	children = append(children, f.SecurityModeOWAMPOrTWAMP)
-	children = append(children, f.KeyIDAndSharedSecretOWAMPOrTWAMP...)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.MeasurementProtocol)
+	n += countChildren(f.MeasurementEndPointPortNumber)
+	n += countChildren(f.SecurityModeSTAMP)
+	n += countChildren(f.HMACKeySTAMP)
+	n += countChildren(f.SessionReflectorModeSTAMP)
+	n += countChildren(f.SecurityModeOWAMPOrTWAMP)
+	n += countChildren(f.KeyIDAndSharedSecretOWAMPOrTWAMP...)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.MeasurementProtocol)
+	b.Add(f.MeasurementEndPointPortNumber)
+	b.Add(f.SecurityModeSTAMP)
+	b.Add(f.HMACKeySTAMP)
+	b.Add(f.SessionReflectorModeSTAMP)
+	b.Add(f.SecurityModeOWAMPOrTWAMP)
+	b.Add(f.KeyIDAndSharedSecretOWAMPOrTWAMP...)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *ProtocolSpecificConfigurationParametersFields) addIEs(children []*IE) {

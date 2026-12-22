@@ -6,6 +6,7 @@ package message
 
 import (
 	"log/slog"
+	"slices"
 
 	"github.com/gomaja-labs/go-pfcp/ie"
 )
@@ -35,14 +36,26 @@ func (m *Generic) Marshal() ([]byte, error) {
 
 // MarshalTo writes the current header and IEs directly into b.
 func (m *Generic) MarshalTo(b []byte) error {
-	if m == nil {
-		return ErrNilMessage
+	return marshalMessageTo(m, b)
+}
+
+func (m *Generic) checkedSize() (int, error) {
+	if m == nil || m.Header == nil {
+		return 0, ErrNilMessage
 	}
-	e, err := marshalMessageTo(m.Header, m.MessageType(), m.MarshalLen(), b)
-	if err != nil {
-		return err
+	start := m.Header.headerLen()
+	n := frameSizeCounter(start)
+	if err := n.add(0, m.OtherIEs...); err != nil {
+		return 0, locateEncodeError(m, start, err)
 	}
-	return e.write(orderedIEs(m.Header, m.OtherIEs)...)
+	return int(n), m.Header.validateFrame(int(n), false)
+}
+
+func (m *Generic) writeFrame(b []byte) int {
+	e := messageEncoder{dst: b, offset: m.Header.headerLen()}
+	e.write(orderedIEs(m.Header, m.OtherIEs)...)
+	m.Header.writeHeader(b, e.offset)
+	return e.offset
 }
 
 // ParseGeneric decodes a given byte sequence as a Generic.
@@ -104,17 +117,15 @@ func (m *Generic) SEID() uint64 {
 }
 
 // AddIE appends non-nil IEs without writing into a slice shared with a copy.
+// For incremental construction, collect IEs with ie.Builder and set OtherIEs
+// to the result of its Take method.
 func (m *Generic) AddIE(ies ...*ie.IE) {
 	if m == nil {
 		return
 	}
-	children := m.OtherIEs[:len(m.OtherIEs):len(m.OtherIEs)]
-	for _, i := range ies {
-		if i != nil {
-			children = append(children, i)
-		}
-	}
-	m.OtherIEs = children
+	children := slices.Clip(m.OtherIEs)
+	children = slices.Grow(children, countIEs(ies))
+	m.OtherIEs = appendIEs(children, ies...)
 }
 
 // IsRequest classifies the received wire Type field through Header.IsRequest,

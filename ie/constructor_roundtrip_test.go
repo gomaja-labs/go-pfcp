@@ -116,7 +116,7 @@ func constructorArgument(typ reflect.Type, name string) reflect.Value {
 		case "v6", "ipv6":
 			value = "2001:db8::1"
 		case "apn":
-			value = "abc.example"
+			value = "abc.mnc012.mcc345.gprs"
 		case "mcc":
 			value = "001"
 		case "mnc":

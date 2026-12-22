@@ -50,7 +50,7 @@ func (f *DownlinkDataReportFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(DownlinkDataReport, err)
 	}
-	return NewDownlinkDataReport(f.children()...)
+	return &IE{Type: DownlinkDataReport, ChildIEs: f.children()}
 }
 
 func (f *DownlinkDataReportFields) validateFields() error {
@@ -158,18 +158,24 @@ func (f *DownlinkDataReportFields) encodeChildren(e *groupEncoder) error {
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *DownlinkDataReportFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.PDRID...)
-	children = append(children, f.DownlinkDataServiceInformation...)
-	children = append(children, f.DLDataPacketsSize)
-	children = append(children, f.DLDataStatus)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.PDRID...)
+	n += countChildren(f.DownlinkDataServiceInformation...)
+	n += countChildren(f.DLDataPacketsSize)
+	n += countChildren(f.DLDataStatus)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.PDRID...)
+	b.Add(f.DownlinkDataServiceInformation...)
+	b.Add(f.DLDataPacketsSize)
+	b.Add(f.DLDataStatus)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *DownlinkDataReportFields) addIEs(children []*IE) {

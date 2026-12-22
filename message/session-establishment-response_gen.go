@@ -70,139 +70,137 @@ func NewSessionEstablishmentResponse(seid uint64, seq uint32, ies ...*ie.IE) *Se
 func (m *SessionEstablishmentResponse) Marshal() ([]byte, error) { return marshalMessage(m) }
 
 // MarshalTo encodes the message into b without modifying the message.
-func (m *SessionEstablishmentResponse) MarshalTo(b []byte) error {
+func (m *SessionEstablishmentResponse) MarshalTo(b []byte) error { return marshalMessageTo(m, b) }
+
+func (m *SessionEstablishmentResponse) checkedSize() (int, error) {
 	if m == nil || m.Header == nil {
-		return ErrNilMessage
+		return 0, ErrNilMessage
 	}
+	if m.Header.Type != MsgTypeSessionEstablishmentResponse {
+		return 0, ErrInvalidHeader
+	}
+	start := m.Header.headerLen()
+	n := frameSizeCounter(start)
+	if err := n.add(ie.NodeID, m.NodeID); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.Cause, m.Cause); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.OffendingIE, m.OffendingIE); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.FSEID, m.UPFSEID); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.CreatedPDR, m.CreatedPDR...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.LoadControlInformation, m.LoadControlInformation); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.OverloadControlInformation, m.OverloadControlInformation); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.FQCSID, m.FQCSID); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.FailedRuleID, m.FailedRuleID); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.CreatedTrafficEndpoint, m.CreatedTrafficEndpoint...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.CreatedBridgeRouterInfo, m.CreatedBridgeRouterInfo); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.ATSSSControlParameters, m.ATSSSControlParameters); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.RDSConfigurationInformation, m.RDSConfigurationInformation); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.PartialFailureInformation, m.PartialFailureInformation...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.CreatedL2TPSession, m.CreatedL2TPSession); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.MBSSessionN4mbInformation, m.MBSSessionN4mbInformation); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.MBSSessionN4Information, m.MBSSessionN4Information...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.TLContainer, m.TLContainer); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.MoQInformation, m.MoQInformation); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.MediaDistributionInformation, m.MediaDistributionInformation); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(0, m.OtherIEs...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	return int(n), m.Header.validateFrame(int(n), false)
+}
+
+func (m *SessionEstablishmentResponse) writeFrame(b []byte) int {
+	e := messageEncoder{dst: b, offset: m.Header.headerLen()}
+	if len(m.Header.Payload) != 0 && !m.matchesOrder() {
+		e.write(mergeIEs(m.Header, m.messageIEs())...)
+	} else {
+		e.write(m.NodeID)
+		e.write(m.Cause)
+		e.write(m.OffendingIE)
+		e.write(m.UPFSEID)
+		e.write(m.CreatedPDR...)
+		e.write(m.LoadControlInformation)
+		e.write(m.OverloadControlInformation)
+		e.write(m.FQCSID)
+		e.write(m.FailedRuleID)
+		e.write(m.CreatedTrafficEndpoint...)
+		e.write(m.CreatedBridgeRouterInfo)
+		e.write(m.ATSSSControlParameters)
+		e.write(m.RDSConfigurationInformation)
+		e.write(m.PartialFailureInformation...)
+		e.write(m.CreatedL2TPSession)
+		e.write(m.MBSSessionN4mbInformation)
+		e.write(m.MBSSessionN4Information...)
+		e.write(m.TLContainer)
+		e.write(m.MoQInformation)
+		e.write(m.MediaDistributionInformation)
+		e.write(m.OtherIEs...)
+	}
+	m.Header.writeHeader(b, e.offset)
+	return e.offset
+}
+
+func (m *SessionEstablishmentResponse) matchesOrder() bool {
 	order := wireOrder(m.Header.Payload)
-	if err := order.validateField(ie.NodeID, m.NodeID); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.Cause, m.Cause); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.OffendingIE, m.OffendingIE); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.FSEID, m.UPFSEID); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.CreatedPDR, m.CreatedPDR...); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.LoadControlInformation, m.LoadControlInformation); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.OverloadControlInformation, m.OverloadControlInformation); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.FQCSID, m.FQCSID); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.FailedRuleID, m.FailedRuleID); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.CreatedTrafficEndpoint, m.CreatedTrafficEndpoint...); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.CreatedBridgeRouterInfo, m.CreatedBridgeRouterInfo); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.ATSSSControlParameters, m.ATSSSControlParameters); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.RDSConfigurationInformation, m.RDSConfigurationInformation); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.PartialFailureInformation, m.PartialFailureInformation...); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.CreatedL2TPSession, m.CreatedL2TPSession); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.MBSSessionN4mbInformation, m.MBSSessionN4mbInformation); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.MBSSessionN4Information, m.MBSSessionN4Information...); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.TLContainer, m.TLContainer); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.MoQInformation, m.MoQInformation); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.MediaDistributionInformation, m.MediaDistributionInformation); err != nil {
-		return err
-	}
-	e, err := marshalMessageTo(m.Header, MsgTypeSessionEstablishmentResponse, m.MarshalLen(), b)
-	if err != nil {
-		return err
-	}
-	if len(m.Header.Payload) != 0 && !order.matches(m.OtherIEs) {
-		return e.write(mergeIEs(m.Header, m.messageIEs())...)
-	}
-	if err := e.write(m.NodeID); err != nil {
-		return err
-	}
-	if err := e.write(m.Cause); err != nil {
-		return err
-	}
-	if err := e.write(m.OffendingIE); err != nil {
-		return err
-	}
-	if err := e.write(m.UPFSEID); err != nil {
-		return err
-	}
-	if err := e.write(m.CreatedPDR...); err != nil {
-		return err
-	}
-	if err := e.write(m.LoadControlInformation); err != nil {
-		return err
-	}
-	if err := e.write(m.OverloadControlInformation); err != nil {
-		return err
-	}
-	if err := e.write(m.FQCSID); err != nil {
-		return err
-	}
-	if err := e.write(m.FailedRuleID); err != nil {
-		return err
-	}
-	if err := e.write(m.CreatedTrafficEndpoint...); err != nil {
-		return err
-	}
-	if err := e.write(m.CreatedBridgeRouterInfo); err != nil {
-		return err
-	}
-	if err := e.write(m.ATSSSControlParameters); err != nil {
-		return err
-	}
-	if err := e.write(m.RDSConfigurationInformation); err != nil {
-		return err
-	}
-	if err := e.write(m.PartialFailureInformation...); err != nil {
-		return err
-	}
-	if err := e.write(m.CreatedL2TPSession); err != nil {
-		return err
-	}
-	if err := e.write(m.MBSSessionN4mbInformation); err != nil {
-		return err
-	}
-	if err := e.write(m.MBSSessionN4Information...); err != nil {
-		return err
-	}
-	if err := e.write(m.TLContainer); err != nil {
-		return err
-	}
-	if err := e.write(m.MoQInformation); err != nil {
-		return err
-	}
-	if err := e.write(m.MediaDistributionInformation); err != nil {
-		return err
-	}
-	return e.write(m.OtherIEs...)
+	order.consume(m.NodeID)
+	order.consume(m.Cause)
+	order.consume(m.OffendingIE)
+	order.consume(m.UPFSEID)
+	order.consume(m.CreatedPDR...)
+	order.consume(m.LoadControlInformation)
+	order.consume(m.OverloadControlInformation)
+	order.consume(m.FQCSID)
+	order.consume(m.FailedRuleID)
+	order.consume(m.CreatedTrafficEndpoint...)
+	order.consume(m.CreatedBridgeRouterInfo)
+	order.consume(m.ATSSSControlParameters)
+	order.consume(m.RDSConfigurationInformation)
+	order.consume(m.PartialFailureInformation...)
+	order.consume(m.CreatedL2TPSession)
+	order.consume(m.MBSSessionN4mbInformation)
+	order.consume(m.MBSSessionN4Information...)
+	order.consume(m.TLContainer)
+	order.consume(m.MoQInformation)
+	order.consume(m.MediaDistributionInformation)
+	return order.matches(m.OtherIEs)
 }
 
 // ParseSessionEstablishmentResponse decodes one complete PFCP Session Establishment Response frame.

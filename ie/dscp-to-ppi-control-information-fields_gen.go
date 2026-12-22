@@ -48,7 +48,7 @@ func (f *DSCPToPPIControlInformationFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(DSCPToPPIControlInformation, err)
 	}
-	return NewDSCPToPPIControlInformation(f.children()...)
+	return &IE{Type: DSCPToPPIControlInformation, ChildIEs: f.children()}
 }
 
 func (f *DSCPToPPIControlInformationFields) validateFields() error {
@@ -142,16 +142,20 @@ func (f *DSCPToPPIControlInformationFields) encodeChildren(e *groupEncoder) erro
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *DSCPToPPIControlInformationFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.DSCPToPPIMappingInformation...)
-	children = append(children, f.QFI...)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.DSCPToPPIMappingInformation...)
+	n += countChildren(f.QFI...)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.DSCPToPPIMappingInformation...)
+	b.Add(f.QFI...)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *DSCPToPPIControlInformationFields) addIEs(children []*IE) {

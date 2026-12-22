@@ -410,10 +410,20 @@ func FuzzGroupedFields(f *testing.F) {
 		f.Add(uint8(n), []byte{0, 56, 0, 2, 0, 42})
 		f.Add(uint8(n), []byte{})
 	}
+	// TS 29.244 V20.2.0 §8.1.1 reserves 10415 (0x28af), including in nested groups.
+	f.Add(uint8(0), []byte{0x80, 1, 0, 2, 0x28, 0xaf})
+	f.Add(uint8(0), []byte{0, 2, 0, 6, 0x80, 2, 0, 2, 0x28, 0xaf})
 	f.Fuzz(func(t *testing.T, n uint8, b []byte) {
 		tc := cases[int(n)%len(cases)]
 		fields, err := tc.parse(b)
 		if err != nil {
+			return
+		}
+		group := fields.IE()
+		if bad := forbiddenVendor(group); bad != nil {
+			checkVendorError(t, bad, fields.MarshalTo(make([]byte, len(b))))
+			_, err := group.Marshal()
+			checkVendorError(t, bad, err)
 			return
 		}
 		encoded := valueBytes(t, fields)
@@ -424,7 +434,7 @@ func FuzzGroupedFields(f *testing.F) {
 		if !bytes.Equal(encoded, valueBytes(t, next)) {
 			t.Fatal("canonical value changed")
 		}
-		wire, err := fields.IE().Marshal()
+		wire, err := group.Marshal()
 		if err != nil {
 			t.Fatal(err)
 		}

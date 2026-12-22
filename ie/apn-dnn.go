@@ -4,19 +4,20 @@
 
 package ie
 
-import (
-	"strings"
+import "github.com/gomaja-labs/go-pfcp/internal/wire"
 
-	"github.com/gomaja-labs/go-pfcp/internal/wire"
-)
-
-// NewAPNDNN creates a new APNDNN IE.
+// NewAPNDNN creates an APNDNN IE from a full APN or DNN, for example
+// internet.mnc012.mcc345.gprs. TS 29.244 V20.2.0 §8.2.117 requires both
+// identifiers even in 5GS. A network identifier alone is insufficient.
+// TS 23.003 V20.2.0 §§9A, 9.1–9.1.2 limit the encoded name to 100 octets
+// and its network identifier to 63. Operator aliases must identify a PLMN,
+// which the caller must verify. A numeric mnc or mcc label requires the
+// default operator format. Only nid followed by 11 hex digits immediately
+// before that pair is interpreted as an SNPN identifier (§12.7.1).
 func NewAPNDNN(apn string) *IE {
-	// TS 29.244 V20.2.0 clause 8.2.117 and TS 23.003 clause 9.1
-	// require both network and operator identifiers.
-	b := wire.EncodeStrictFQDN(apn)
-	if b == nil || !strings.Contains(apn, ".") {
-		return newInvalidIE(APNDNN, invalidFQDN(apn))
+	b := wire.EncodeAPNDNN(apn)
+	if b == nil {
+		return newInvalidIE(APNDNN, ErrInvalidValue)
 	}
 	return New(APNDNN, b)
 }
@@ -31,8 +32,8 @@ func (i *IE) APNDNN() (string, error) {
 		return "", &InvalidTypeError{Type: i.Type}
 	}
 
-	name := wire.DecodeStrictFQDN(i.Payload)
-	if !strings.Contains(name, ".") {
+	name := wire.DecodeAPNDNN(i.Payload)
+	if name == "" {
 		return "", ErrMalformed
 	}
 	return name, nil

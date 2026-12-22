@@ -159,3 +159,99 @@ func TestMessageEncodeLocation(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestSessionEncodingRechecksEdits(t *testing.T) {
+	leaf := ie.NewNetworkInstance("a")
+	pdi := ie.NewPDI(leaf)
+	pdr := ie.NewCreatePDR(pdi)
+	m := NewSessionEstablishmentRequest(0, 1, pdr, pdr)
+	initial, err := m.Marshal()
+	if err != nil {
+		t.Fatal(err)
+	}
+	leaf.Payload = []byte("longer")
+	want, err := pdr.Marshal()
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := append(bytes.Clone(want), want...)
+	got, err := m.Marshal()
+	if err != nil || len(got) != len(initial)+10 || !bytes.Equal(got[16:], body) {
+		t.Fatalf("after edit: %x, %v", got, err)
+	}
+	ms := make([]Message, 128)
+	for k := range ms {
+		ms[k] = m
+	}
+	dst := make([]byte, len(ms)*len(got))
+	if allocs := testing.AllocsPerRun(25, func() {
+		if n, e := MarshalDatagramTo(dst, ms...); e != nil || n != len(dst) {
+			panic("datagram encoding failed")
+		}
+	}); allocs != 0 {
+		t.Fatalf("128-frame bundle took %v allocations", allocs)
+	}
+	for k := range ms {
+		frame := dst[k*len(got) : (k+1)*len(got)]
+		if (frame[0]&4 != 0) != (k+1 < len(ms)) || !bytes.Equal(frame[1:], got[1:]) {
+			t.Fatalf("bad frame %d", k)
+		}
+	}
+
+	// A later cycle must be caught before any of the four encoders emits it.
+	pdi.ChildIEs = append(pdi.ChildIEs, pdr)
+	_, err = m.Marshal()
+	_, bundleErr := MarshalDatagram(m)
+	before := bytes.Clone(dst)
+	_, toErr := MarshalDatagramTo(dst, m)
+	for _, e := range []error{err, bundleErr, toErr, m.MarshalTo(dst)} {
+		var enc *ie.EncodeError
+		if !errors.Is(e, ie.ErrInvalidValue) || !errors.As(e, &enc) || enc.Offset != 16+4+4+leaf.MarshalLen() || !slices.Equal(enc.Path, []ie.IEType{ie.CreatePDR, ie.PDI}) {
+			t.Fatal(e)
+		}
+	}
+	if !bytes.Equal(before, dst) {
+		t.Fatal("validation failure wrote bytes")
+	}
+}
+
+type overridingSession struct {
+	*SessionDeletionRequest
+	onWrite func([]byte)
+}
+
+func (m overridingSession) MarshalTo(b []byte) error {
+	if err := m.SessionDeletionRequest.MarshalTo(b); err != nil {
+		return err
+	}
+	m.onWrite(b)
+	return nil
+}
+
+func TestExternalDatagramEncoder(t *testing.T) {
+	for _, tc := range []struct {
+		change func([]byte)
+		want   error
+	}{
+		{func(b []byte) { b[0] = 0x20; b[1] = 11 }, ErrInvalidLength},
+		{func(b []byte) { b[3]++ }, ErrInvalidLength},
+		{func(b []byte) { b[0] = 0x20 }, ErrInvalidHeader},
+	} {
+		m := overridingSession{NewSessionDeletionRequest(1, 1), tc.change}
+		if b, err := MarshalDatagram(m); b != nil || !errors.Is(err, tc.want) {
+			t.Fatal(b, err)
+		}
+		if n, err := MarshalDatagramTo(make([]byte, 16), m); n != 0 || !errors.Is(err, tc.want) {
+			t.Fatal(n, err)
+		}
+	}
+
+	// A callback can change the next built-in after the datagram was sized.
+	next := NewSessionDeletionRequest(1, 2)
+	m := overridingSession{NewSessionDeletionRequest(1, 1), func([]byte) {
+		next.OtherIEs = []*ie.IE{ie.NewSteeringFunctionality(5)}
+	}}
+	if b, err := MarshalDatagram(m, next); b != nil || !errors.Is(err, ie.ErrInvalidValue) {
+		t.Fatal(b, err)
+	}
+}

@@ -255,6 +255,16 @@ func (f *RemoteGTPUPeerFields) MarshalTo(b []byte) error {
 		return io.ErrShortBuffer
 	}
 
+	// TS 29.244 V20.2.0 §§8.2.70, 8.2.114 carry only the NTP seconds.
+	var timestamp uint32
+	if f.Flags&0x10 != 0 {
+		v, err := timestampSeconds(f.RecoveryTimestamp)
+		if err != nil {
+			return &EncodeError{Type: RecoveryTimeStamp, HasLocation: true, Err: err}
+		}
+		timestamp = v
+	}
+
 	b[0] = f.Flags & 0x1f
 	offset := 1
 
@@ -291,11 +301,7 @@ func (f *RemoteGTPUPeerFields) MarshalTo(b []byte) error {
 	}
 
 	if f.Flags&0x10 != 0 {
-		v := NewRecoveryTimeStamp(f.RecoveryTimestamp)
-		if _, err := v.Marshal(); err != nil {
-			return err
-		}
-		copy(b[offset:offset+4], v.Payload)
+		binary.BigEndian.PutUint32(b[offset:offset+4], timestamp)
 	}
 	return nil
 }

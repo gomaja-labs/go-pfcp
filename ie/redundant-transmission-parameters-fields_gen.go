@@ -48,7 +48,7 @@ func (f *RedundantTransmissionParametersFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(RedundantTransmissionParameters, err)
 	}
-	return NewRedundantTransmissionParameters(f.children()...)
+	return &IE{Type: RedundantTransmissionParameters, ChildIEs: f.children()}
 }
 
 func (f *RedundantTransmissionParametersFields) validateFields() error {
@@ -132,16 +132,20 @@ func (f *RedundantTransmissionParametersFields) encodeChildren(e *groupEncoder) 
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *RedundantTransmissionParametersFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.LocalFTEIDForRedundantTransmission)
-	children = append(children, f.NetworkInstanceForRedundantTransmission)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.LocalFTEIDForRedundantTransmission)
+	n += countChildren(f.NetworkInstanceForRedundantTransmission)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.LocalFTEIDForRedundantTransmission)
+	b.Add(f.NetworkInstanceForRedundantTransmission)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *RedundantTransmissionParametersFields) addIEs(children []*IE) {

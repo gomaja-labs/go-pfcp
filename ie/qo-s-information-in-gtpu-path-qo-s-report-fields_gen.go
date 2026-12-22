@@ -52,7 +52,7 @@ func (f *QoSInformationInGTPUPathQoSReportFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(QoSInformationInGTPUPathQoSReport, err)
 	}
-	return NewQoSInformationInGTPUPathQoSReport(f.children()...)
+	return &IE{Type: QoSInformationInGTPUPathQoSReport, ChildIEs: f.children()}
 }
 
 func (f *QoSInformationInGTPUPathQoSReportFields) validateFields() error {
@@ -150,18 +150,24 @@ func (f *QoSInformationInGTPUPathQoSReportFields) encodeChildren(e *groupEncoder
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *QoSInformationInGTPUPathQoSReportFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.AveragePacketDelay)
-	children = append(children, f.MinimumPacketDelay)
-	children = append(children, f.MaximumPacketDelay)
-	children = append(children, f.DSCP)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.AveragePacketDelay)
+	n += countChildren(f.MinimumPacketDelay)
+	n += countChildren(f.MaximumPacketDelay)
+	n += countChildren(f.DSCP)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.AveragePacketDelay)
+	b.Add(f.MinimumPacketDelay)
+	b.Add(f.MaximumPacketDelay)
+	b.Add(f.DSCP)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *QoSInformationInGTPUPathQoSReportFields) addIEs(children []*IE) {

@@ -72,7 +72,7 @@ func (f *UpdateQERFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(UpdateQER, err)
 	}
-	return NewUpdateQER(f.children()...)
+	return &IE{Type: UpdateQER, ChildIEs: f.children()}
 }
 
 func (f *UpdateQERFields) validateFields() error {
@@ -247,29 +247,46 @@ func (f *UpdateQERFields) encodeChildren(e *groupEncoder) error {
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *UpdateQERFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.QERID)
-	children = append(children, f.QERCorrelationID)
-	children = append(children, f.GateStatus)
-	children = append(children, f.MaximumBitrate)
-	children = append(children, f.GuaranteedBitrate)
-	children = append(children, f.PacketRate)
-	children = append(children, f.DLFlowLevelMarking)
-	children = append(children, f.QoSFlowIdentifier)
-	children = append(children, f.ReflectiveQoS)
-	children = append(children, f.PagingPolicyIndicator)
-	children = append(children, f.AveragingWindow)
-	children = append(children, f.QERControlIndications)
-	children = append(children, f.QERIndications)
-	children = append(children, f.PDUSetImportanceForN6UnmarkedPDUs)
-	children = append(children, f.SCONEThroughputAdvice)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.QERID)
+	n += countChildren(f.QERCorrelationID)
+	n += countChildren(f.GateStatus)
+	n += countChildren(f.MaximumBitrate)
+	n += countChildren(f.GuaranteedBitrate)
+	n += countChildren(f.PacketRate)
+	n += countChildren(f.DLFlowLevelMarking)
+	n += countChildren(f.QoSFlowIdentifier)
+	n += countChildren(f.ReflectiveQoS)
+	n += countChildren(f.PagingPolicyIndicator)
+	n += countChildren(f.AveragingWindow)
+	n += countChildren(f.QERControlIndications)
+	n += countChildren(f.QERIndications)
+	n += countChildren(f.PDUSetImportanceForN6UnmarkedPDUs)
+	n += countChildren(f.SCONEThroughputAdvice)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.QERID)
+	b.Add(f.QERCorrelationID)
+	b.Add(f.GateStatus)
+	b.Add(f.MaximumBitrate)
+	b.Add(f.GuaranteedBitrate)
+	b.Add(f.PacketRate)
+	b.Add(f.DLFlowLevelMarking)
+	b.Add(f.QoSFlowIdentifier)
+	b.Add(f.ReflectiveQoS)
+	b.Add(f.PagingPolicyIndicator)
+	b.Add(f.AveragingWindow)
+	b.Add(f.QERControlIndications)
+	b.Add(f.QERIndications)
+	b.Add(f.PDUSetImportanceForN6UnmarkedPDUs)
+	b.Add(f.SCONEThroughputAdvice)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *UpdateQERFields) addIEs(children []*IE) {

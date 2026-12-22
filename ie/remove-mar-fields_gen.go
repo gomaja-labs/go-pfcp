@@ -44,7 +44,7 @@ func (f *RemoveMARFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(RemoveMAR, err)
 	}
-	return NewRemoveMAR(f.children()...)
+	return &IE{Type: RemoveMAR, ChildIEs: f.children()}
 }
 
 func (f *RemoveMARFields) validateFields() error {
@@ -121,15 +121,18 @@ func (f *RemoveMARFields) encodeChildren(e *groupEncoder) error {
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *RemoveMARFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.MARID)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.MARID)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.MARID)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *RemoveMARFields) addIEs(children []*IE) {

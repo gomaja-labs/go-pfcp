@@ -1,7 +1,10 @@
 package ie_test
 
 import (
+	"net"
+	"strconv"
 	"testing"
+	"time"
 
 	"github.com/gomaja-labs/go-pfcp/ie"
 )
@@ -59,4 +62,55 @@ func BenchmarkIEDecode(b *testing.B) {
 			}
 		}
 	})
+}
+
+func BenchmarkCreatePDRFieldsIE(b *testing.B) {
+	f := ie.CreatePDRFields{PDRID: ie.NewPDRID(1), PDI: ie.NewPDI(ie.NewSourceInterface(0))}
+	for b.Loop() {
+		_ = f.IE()
+	}
+}
+
+func BenchmarkRemoteGTPUPeerMarshalTo(b *testing.B) {
+	f := ie.RemoteGTPUPeerFields{Flags: 0x12, IPv4Address: net.IPv4(192, 0, 2, 1), RecoveryTimestamp: time.Unix(1700000000, 0)}
+	dst := make([]byte, f.MarshalLen())
+	for b.Loop() {
+		if err := f.MarshalTo(dst); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func BenchmarkGroupedConstruction(b *testing.B) {
+	for _, n := range []int{100, 500, 1000} {
+		children := make([]*ie.IE, n)
+		for j := range children {
+			children[j] = ie.NewURRID(uint32(j))
+		}
+		b.Run("Add/"+strconv.Itoa(n), func(b *testing.B) {
+			for b.Loop() {
+				g := ie.NewCreatePDR()
+				for _, c := range children {
+					if err := g.Add(c); err != nil {
+						b.Fatal(err)
+					}
+				}
+			}
+		})
+		b.Run("Builder/"+strconv.Itoa(n), func(b *testing.B) {
+			for b.Loop() {
+				var builder ie.Builder
+				builder.Grow(n)
+				for _, c := range children {
+					builder.Add(c)
+				}
+				_ = builder.Grouped(ie.CreatePDR)
+			}
+		})
+		b.Run("Bulk/"+strconv.Itoa(n), func(b *testing.B) {
+			for b.Loop() {
+				_ = ie.NewCreatePDR(children...)
+			}
+		})
+	}
 }

@@ -50,7 +50,7 @@ func (f *RTPHeaderExtensionInformationFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(RTPHeaderExtensionInformation, err)
 	}
-	return NewRTPHeaderExtensionInformation(f.children()...)
+	return &IE{Type: RTPHeaderExtensionInformation, ChildIEs: f.children()}
 }
 
 func (f *RTPHeaderExtensionInformationFields) validateFields() error {
@@ -141,17 +141,22 @@ func (f *RTPHeaderExtensionInformationFields) encodeChildren(e *groupEncoder) er
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *RTPHeaderExtensionInformationFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.RTPHeaderExtensionType)
-	children = append(children, f.RTPHeaderExtensionID)
-	children = append(children, f.RTPHeaderExtensionAdditionalInformation)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.RTPHeaderExtensionType)
+	n += countChildren(f.RTPHeaderExtensionID)
+	n += countChildren(f.RTPHeaderExtensionAdditionalInformation)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.RTPHeaderExtensionType)
+	b.Add(f.RTPHeaderExtensionID)
+	b.Add(f.RTPHeaderExtensionAdditionalInformation)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *RTPHeaderExtensionInformationFields) addIEs(children []*IE) {

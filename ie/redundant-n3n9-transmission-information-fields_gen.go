@@ -48,7 +48,7 @@ func (f *RedundantN3N9TransmissionInformationFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(RedundantN3N9TransmissionInformation, err)
 	}
-	return NewRedundantN3N9TransmissionInformation(f.children()...)
+	return &IE{Type: RedundantN3N9TransmissionInformation, ChildIEs: f.children()}
 }
 
 func (f *RedundantN3N9TransmissionInformationFields) validateFields() error {
@@ -132,16 +132,20 @@ func (f *RedundantN3N9TransmissionInformationFields) encodeChildren(e *groupEnco
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *RedundantN3N9TransmissionInformationFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.LocalN3N9TunnelInformation)
-	children = append(children, f.RemoteN3N9TunnelInformation)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.LocalN3N9TunnelInformation)
+	n += countChildren(f.RemoteN3N9TunnelInformation)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.LocalN3N9TunnelInformation)
+	b.Add(f.RemoteN3N9TunnelInformation)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *RedundantN3N9TransmissionInformationFields) addIEs(children []*IE) {

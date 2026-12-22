@@ -12,15 +12,19 @@ const (
 	SteeringFunctionalityMPTCP uint8 = 1
 )
 
-// NewSteeringFunctionality creates a new SteeringFunctionality IE.
+// NewSteeringFunctionality accepts only the sender values 0..4 defined in
+// TS 29.244 V20.2.0 Table 8.2.124-1. Values 5..15 are spare.
 func NewSteeringFunctionality(sfunc uint8) *IE {
-	if sfunc > 1 {
+	if sfunc > SteeringFunctionalityMPQUICE {
 		return newInvalidIE(SteeringFunctionality, ErrInvalidValue)
 	}
 	return newUint8ValIE(SteeringFunctionality, sfunc)
 }
 
-// SteeringFunctionality returns SteeringFunctionality in uint8 if the type of IE matches.
+// SteeringFunctionality masks the spare upper nibble and returns the lower
+// nibble, preserving spare values 5..15 for forward compatibility. Receivers
+// ignore these values and continue processing (TS 29.244 V20.2.0 §7.6.8
+// and Table 8.2.124-1).
 func (i *IE) SteeringFunctionality() (uint8, error) {
 	if i == nil {
 		return 0, ErrIENotFound

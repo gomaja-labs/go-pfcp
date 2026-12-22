@@ -48,73 +48,82 @@ func NewNodeReportRequest(seq uint32, ies ...*ie.IE) *NodeReportRequest {
 func (m *NodeReportRequest) Marshal() ([]byte, error) { return marshalMessage(m) }
 
 // MarshalTo encodes the message into b without modifying the message.
-func (m *NodeReportRequest) MarshalTo(b []byte) error {
+func (m *NodeReportRequest) MarshalTo(b []byte) error { return marshalMessageTo(m, b) }
+
+func (m *NodeReportRequest) checkedSize() (int, error) {
 	if m == nil || m.Header == nil {
-		return ErrNilMessage
+		return 0, ErrNilMessage
 	}
+	if m.Header.Type != MsgTypeNodeReportRequest {
+		return 0, ErrInvalidHeader
+	}
+	start := m.Header.headerLen()
+	n := frameSizeCounter(start)
+	if err := n.add(ie.NodeID, m.NodeID); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.NodeReportType, m.NodeReportType); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.VendorSpecificNodeReportType, m.VendorSpecificNodeReportType); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.UserPlanePathFailureReport, m.UserPlanePathFailureReport); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.UserPlanePathRecoveryReport, m.UserPlanePathRecoveryReport); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.ClockDriftReport, m.ClockDriftReport...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.GTPUPathQoSReport, m.GTPUPathQoSReport...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.PeerUPRestartReport, m.PeerUPRestartReport); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.N6DelayMeasurementReportPFCPNodeReportRequest, m.N6DelayMeasurementReport...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(0, m.OtherIEs...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	return int(n), m.Header.validateFrame(int(n), false)
+}
+
+func (m *NodeReportRequest) writeFrame(b []byte) int {
+	e := messageEncoder{dst: b, offset: m.Header.headerLen()}
+	if len(m.Header.Payload) != 0 && !m.matchesOrder() {
+		e.write(mergeIEs(m.Header, m.messageIEs())...)
+	} else {
+		e.write(m.NodeID)
+		e.write(m.NodeReportType)
+		e.write(m.VendorSpecificNodeReportType)
+		e.write(m.UserPlanePathFailureReport)
+		e.write(m.UserPlanePathRecoveryReport)
+		e.write(m.ClockDriftReport...)
+		e.write(m.GTPUPathQoSReport...)
+		e.write(m.PeerUPRestartReport)
+		e.write(m.N6DelayMeasurementReport...)
+		e.write(m.OtherIEs...)
+	}
+	m.Header.writeHeader(b, e.offset)
+	return e.offset
+}
+
+func (m *NodeReportRequest) matchesOrder() bool {
 	order := wireOrder(m.Header.Payload)
-	if err := order.validateField(ie.NodeID, m.NodeID); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.NodeReportType, m.NodeReportType); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.VendorSpecificNodeReportType, m.VendorSpecificNodeReportType); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.UserPlanePathFailureReport, m.UserPlanePathFailureReport); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.UserPlanePathRecoveryReport, m.UserPlanePathRecoveryReport); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.ClockDriftReport, m.ClockDriftReport...); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.GTPUPathQoSReport, m.GTPUPathQoSReport...); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.PeerUPRestartReport, m.PeerUPRestartReport); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.N6DelayMeasurementReportPFCPNodeReportRequest, m.N6DelayMeasurementReport...); err != nil {
-		return err
-	}
-	e, err := marshalMessageTo(m.Header, MsgTypeNodeReportRequest, m.MarshalLen(), b)
-	if err != nil {
-		return err
-	}
-	if len(m.Header.Payload) != 0 && !order.matches(m.OtherIEs) {
-		return e.write(mergeIEs(m.Header, m.messageIEs())...)
-	}
-	if err := e.write(m.NodeID); err != nil {
-		return err
-	}
-	if err := e.write(m.NodeReportType); err != nil {
-		return err
-	}
-	if err := e.write(m.VendorSpecificNodeReportType); err != nil {
-		return err
-	}
-	if err := e.write(m.UserPlanePathFailureReport); err != nil {
-		return err
-	}
-	if err := e.write(m.UserPlanePathRecoveryReport); err != nil {
-		return err
-	}
-	if err := e.write(m.ClockDriftReport...); err != nil {
-		return err
-	}
-	if err := e.write(m.GTPUPathQoSReport...); err != nil {
-		return err
-	}
-	if err := e.write(m.PeerUPRestartReport); err != nil {
-		return err
-	}
-	if err := e.write(m.N6DelayMeasurementReport...); err != nil {
-		return err
-	}
-	return e.write(m.OtherIEs...)
+	order.consume(m.NodeID)
+	order.consume(m.NodeReportType)
+	order.consume(m.VendorSpecificNodeReportType)
+	order.consume(m.UserPlanePathFailureReport)
+	order.consume(m.UserPlanePathRecoveryReport)
+	order.consume(m.ClockDriftReport...)
+	order.consume(m.GTPUPathQoSReport...)
+	order.consume(m.PeerUPRestartReport)
+	order.consume(m.N6DelayMeasurementReport...)
+	return order.matches(m.OtherIEs)
 }
 
 // ParseNodeReportRequest decodes one complete PFCP Node Report Request frame.

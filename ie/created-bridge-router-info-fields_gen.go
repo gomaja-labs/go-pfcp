@@ -48,7 +48,7 @@ func (f *CreatedBridgeRouterInfoFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(CreatedBridgeRouterInfo, err)
 	}
-	return NewCreatedBridgeRouterInfo(f.children()...)
+	return &IE{Type: CreatedBridgeRouterInfo, ChildIEs: f.children()}
 }
 
 func (f *CreatedBridgeRouterInfoFields) validateFields() error {
@@ -132,16 +132,20 @@ func (f *CreatedBridgeRouterInfoFields) encodeChildren(e *groupEncoder) error {
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *CreatedBridgeRouterInfoFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.PortNumber)
-	children = append(children, f.FiveGSUserPlaneNodeID)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.PortNumber)
+	n += countChildren(f.FiveGSUserPlaneNodeID)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.PortNumber)
+	b.Add(f.FiveGSUserPlaneNodeID)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *CreatedBridgeRouterInfoFields) addIEs(children []*IE) {

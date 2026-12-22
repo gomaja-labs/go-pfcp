@@ -1987,10 +1987,11 @@ func ieVectors() []ieVector {
 			[]byte{0x00, 0x9e, 0x00, 0x01, 0x01},
 		}, {
 			"APNDNN",
-			ie.NewAPNDNN("some.apn.example"),
+			ie.NewAPNDNN("ims.mnc012.mcc345.gprs"),
 			[]byte{
-				0x00, 0x9f, 0x00, 0x11,
-				0x04, 0x73, 0x6f, 0x6d, 0x65, 0x03, 0x61, 0x70, 0x6e, 0x07, 0x65, 0x78, 0x61, 0x6d, 0x70, 0x6c, 0x65,
+				0x00, 0x9f, 0x00, 0x17,
+				3, 'i', 'm', 's', 6, 'm', 'n', 'c', '0', '1', '2',
+				6, 'm', 'c', 'c', '3', '4', '5', 4, 'g', 'p', 'r', 's',
 			},
 		}, {
 			"TGPPInterfaceType",
@@ -3308,14 +3309,14 @@ func TestIEAddRemove(t *testing.T) {
 		ie.NewNodeIDAddress(netip.MustParseAddr("127.0.0.1")),
 		ie.NewPDRID(1),
 	)
-	if err := i.Add(ie.NewAPNDNN("foo.example")); err != nil {
+	if err := i.Add(ie.NewAPNDNN("foo.mnc012.mcc345.gprs")); err != nil {
 		t.Fatal(err)
 	}
 
 	added := ie.NewCreatePDR(
 		ie.NewNodeIDAddress(netip.MustParseAddr("127.0.0.1")),
 		ie.NewPDRID(1),
-		ie.NewAPNDNN("foo.example"),
+		ie.NewAPNDNN("foo.mnc012.mcc345.gprs"),
 	)
 
 	opt := cmp.AllowUnexported(*i, *added)
@@ -3329,7 +3330,7 @@ func TestIEAddRemove(t *testing.T) {
 
 	removed := ie.NewCreatePDR(
 		ie.NewPDRID(1),
-		ie.NewAPNDNN("foo.example"),
+		ie.NewAPNDNN("foo.mnc012.mcc345.gprs"),
 	)
 
 	opt = cmp.AllowUnexported(*i, *removed)

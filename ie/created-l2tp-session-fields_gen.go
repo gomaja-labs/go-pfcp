@@ -48,7 +48,7 @@ func (f *CreatedL2TPSessionFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(CreatedL2TPSession, err)
 	}
-	return NewCreatedL2TPSession(f.children()...)
+	return &IE{Type: CreatedL2TPSession, ChildIEs: f.children()}
 }
 
 func (f *CreatedL2TPSessionFields) validateFields() error {
@@ -149,17 +149,22 @@ func (f *CreatedL2TPSessionFields) encodeChildren(e *groupEncoder) error {
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *CreatedL2TPSessionFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.DNSServerAddress...)
-	children = append(children, f.NBNSServerAddress...)
-	children = append(children, f.LNSAddress)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.DNSServerAddress...)
+	n += countChildren(f.NBNSServerAddress...)
+	n += countChildren(f.LNSAddress)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.DNSServerAddress...)
+	b.Add(f.NBNSServerAddress...)
+	b.Add(f.LNSAddress)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *CreatedL2TPSessionFields) addIEs(children []*IE) {

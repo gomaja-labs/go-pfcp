@@ -58,103 +58,107 @@ func NewSessionReportRequest(seid uint64, seq uint32, ies ...*ie.IE) *SessionRep
 func (m *SessionReportRequest) Marshal() ([]byte, error) { return marshalMessage(m) }
 
 // MarshalTo encodes the message into b without modifying the message.
-func (m *SessionReportRequest) MarshalTo(b []byte) error {
+func (m *SessionReportRequest) MarshalTo(b []byte) error { return marshalMessageTo(m, b) }
+
+func (m *SessionReportRequest) checkedSize() (int, error) {
 	if m == nil || m.Header == nil {
-		return ErrNilMessage
+		return 0, ErrNilMessage
 	}
+	if m.Header.Type != MsgTypeSessionReportRequest {
+		return 0, ErrInvalidHeader
+	}
+	start := m.Header.headerLen()
+	n := frameSizeCounter(start)
+	if err := n.add(ie.ReportType, m.ReportType); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.DownlinkDataReport, m.DownlinkDataReport); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.UsageReportWithinSessionReportRequest, m.UsageReport...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.ErrorIndicationReport, m.ErrorIndicationReport); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.LoadControlInformation, m.LoadControlInformation); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.OverloadControlInformation, m.OverloadControlInformation); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.AdditionalUsageReportsInformation, m.AdditionalUsageReportsInformation); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.PFCPSRReqFlags, m.PFCPSRReqFlags); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.FSEID, m.OldCPFSEID); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.SMFChangeReason, m.SMFChangeReason); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.PacketRateStatusReport, m.PacketRateStatusReport); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.TSCManagementInformationWithinSessionReportRequest, m.TSCManagementInformation...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.SessionReport, m.SessionReport...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.Cause, m.Cause); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(0, m.OtherIEs...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	return int(n), m.Header.validateFrame(int(n), false)
+}
+
+func (m *SessionReportRequest) writeFrame(b []byte) int {
+	e := messageEncoder{dst: b, offset: m.Header.headerLen()}
+	if len(m.Header.Payload) != 0 && !m.matchesOrder() {
+		e.write(mergeIEs(m.Header, m.messageIEs())...)
+	} else {
+		e.write(m.ReportType)
+		e.write(m.DownlinkDataReport)
+		e.write(m.UsageReport...)
+		e.write(m.ErrorIndicationReport)
+		e.write(m.LoadControlInformation)
+		e.write(m.OverloadControlInformation)
+		e.write(m.AdditionalUsageReportsInformation)
+		e.write(m.PFCPSRReqFlags)
+		e.write(m.OldCPFSEID)
+		e.write(m.SMFChangeReason)
+		e.write(m.PacketRateStatusReport)
+		e.write(m.TSCManagementInformation...)
+		e.write(m.SessionReport...)
+		e.write(m.Cause)
+		e.write(m.OtherIEs...)
+	}
+	m.Header.writeHeader(b, e.offset)
+	return e.offset
+}
+
+func (m *SessionReportRequest) matchesOrder() bool {
 	order := wireOrder(m.Header.Payload)
-	if err := order.validateField(ie.ReportType, m.ReportType); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.DownlinkDataReport, m.DownlinkDataReport); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.UsageReportWithinSessionReportRequest, m.UsageReport...); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.ErrorIndicationReport, m.ErrorIndicationReport); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.LoadControlInformation, m.LoadControlInformation); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.OverloadControlInformation, m.OverloadControlInformation); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.AdditionalUsageReportsInformation, m.AdditionalUsageReportsInformation); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.PFCPSRReqFlags, m.PFCPSRReqFlags); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.FSEID, m.OldCPFSEID); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.SMFChangeReason, m.SMFChangeReason); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.PacketRateStatusReport, m.PacketRateStatusReport); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.TSCManagementInformationWithinSessionReportRequest, m.TSCManagementInformation...); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.SessionReport, m.SessionReport...); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.Cause, m.Cause); err != nil {
-		return err
-	}
-	e, err := marshalMessageTo(m.Header, MsgTypeSessionReportRequest, m.MarshalLen(), b)
-	if err != nil {
-		return err
-	}
-	if len(m.Header.Payload) != 0 && !order.matches(m.OtherIEs) {
-		return e.write(mergeIEs(m.Header, m.messageIEs())...)
-	}
-	if err := e.write(m.ReportType); err != nil {
-		return err
-	}
-	if err := e.write(m.DownlinkDataReport); err != nil {
-		return err
-	}
-	if err := e.write(m.UsageReport...); err != nil {
-		return err
-	}
-	if err := e.write(m.ErrorIndicationReport); err != nil {
-		return err
-	}
-	if err := e.write(m.LoadControlInformation); err != nil {
-		return err
-	}
-	if err := e.write(m.OverloadControlInformation); err != nil {
-		return err
-	}
-	if err := e.write(m.AdditionalUsageReportsInformation); err != nil {
-		return err
-	}
-	if err := e.write(m.PFCPSRReqFlags); err != nil {
-		return err
-	}
-	if err := e.write(m.OldCPFSEID); err != nil {
-		return err
-	}
-	if err := e.write(m.SMFChangeReason); err != nil {
-		return err
-	}
-	if err := e.write(m.PacketRateStatusReport); err != nil {
-		return err
-	}
-	if err := e.write(m.TSCManagementInformation...); err != nil {
-		return err
-	}
-	if err := e.write(m.SessionReport...); err != nil {
-		return err
-	}
-	if err := e.write(m.Cause); err != nil {
-		return err
-	}
-	return e.write(m.OtherIEs...)
+	order.consume(m.ReportType)
+	order.consume(m.DownlinkDataReport)
+	order.consume(m.UsageReport...)
+	order.consume(m.ErrorIndicationReport)
+	order.consume(m.LoadControlInformation)
+	order.consume(m.OverloadControlInformation)
+	order.consume(m.AdditionalUsageReportsInformation)
+	order.consume(m.PFCPSRReqFlags)
+	order.consume(m.OldCPFSEID)
+	order.consume(m.SMFChangeReason)
+	order.consume(m.PacketRateStatusReport)
+	order.consume(m.TSCManagementInformation...)
+	order.consume(m.SessionReport...)
+	order.consume(m.Cause)
+	return order.matches(m.OtherIEs)
 }
 
 // ParseSessionReportRequest decodes one complete PFCP Session Report Request frame.

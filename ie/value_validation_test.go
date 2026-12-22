@@ -180,12 +180,26 @@ func TestTypedOctetMasks(t *testing.T) {
 	}
 }
 
+// TS 29.244 V20.2.0 Table 8.2.124-1 and §7.6.8 distinguish spare values
+// from invalid ones. TestSenderOctetRanges covers the sender's 0..4 limit.
+func TestSteeringFunctionalityReceiveSpareValues(t *testing.T) {
+	for value := byte(5); value <= 15; value++ {
+		for _, raw := range []byte{value, 0xf0 | value} {
+			i := ie.New(ie.SteeringFunctionality, []byte{raw})
+			got, err := i.SteeringFunctionality()
+			if err != nil || got != value || i.Payload[0] != raw {
+				t.Errorf("wire %#02x: got %d, %v, payload %x, want %d with unchanged payload", raw, got, err, i.Payload, value)
+			}
+		}
+	}
+}
+
 func TestSenderOctetRanges(t *testing.T) {
 	for _, tc := range []struct {
 		newIE    func(uint8) *ie.IE
 		min, max byte
 	}{
-		{ie.NewCreateBridgeRouterInfo, 0, 3}, {ie.NewSteeringFunctionality, 0, 1}, {ie.NewSteeringMode, 0, 4}, {ie.NewPriority, 0, 6},
+		{ie.NewCreateBridgeRouterInfo, 0, 3}, {ie.NewSteeringFunctionality, 0, 4}, {ie.NewSteeringMode, 0, 4}, {ie.NewPriority, 0, 6},
 		{ie.NewQFI, 0, 63}, {ie.NewPagingPolicyIndicator, 0, 7}, {ie.NewSourceInterface, 0, 4}, {ie.NewDestinationInterface, 0, 5},
 		{ie.NewTGPPInterfaceType, 0, 31}, {ie.NewPDNType, 1, 5}, {ie.NewRQI, 0, 1}, {ie.NewReportType, 1, 127}, {ie.NewNodeReportType, 1, 127},
 		{ie.NewMeasurementInformation, 1, 255}, {ie.NewOuterHeaderRemoval, 0, 8},
@@ -370,6 +384,52 @@ func TestOuterHeaderCreationDescription(t *testing.T) {
 		}
 		if _, err := ie.ParseOuterHeaderCreationFields([]byte{0, flags}); err != nil {
 			t.Fatal(flags, err)
+		}
+	}
+}
+
+// TS 29.244 V20.2.0 Table 8.2.124-1 and Tables 7.5.2.8-1, 7.5.4.16-1.
+func TestSteeringFunctionalityWire(t *testing.T) {
+	for k, value := range []byte{
+		ie.SteeringFunctionalityATSSSLL, ie.SteeringFunctionalityMPTCP,
+		ie.SteeringFunctionalityMPQUICUDP, ie.SteeringFunctionalityMPQUICIP, ie.SteeringFunctionalityMPQUICE,
+	} {
+		child := ie.NewSteeringFunctionality(value)
+		for _, tc := range []struct {
+			item *ie.IE
+			wire []byte
+		}{
+			{child, []byte{0, 171, 0, 1, byte(k)}},
+			{ie.NewCreateMAR(child), []byte{0, 165, 0, 5, 0, 171, 0, 1, byte(k)}},
+			{ie.NewUpdateMAR(child), []byte{0, 169, 0, 5, 0, 171, 0, 1, byte(k)}},
+		} {
+			if b, err := tc.item.Marshal(); err != nil || !bytes.Equal(b, tc.wire) {
+				t.Fatalf("%v value %d: %x, %v", tc.item.Type, value, b, err)
+			}
+			i, err := ie.Parse(tc.wire)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if b, err := i.Marshal(); err != nil || !bytes.Equal(b, tc.wire) {
+				t.Fatalf("re-encode: %x, %v", b, err)
+			}
+			switch i.Type {
+			case ie.CreateMAR:
+				f, err := i.CreateMAR()
+				if err != nil {
+					t.Fatal(err)
+				}
+				i = f.SteeringFunctionality
+			case ie.UpdateMAR:
+				f, err := i.UpdateMAR()
+				if err != nil {
+					t.Fatal(err)
+				}
+				i = f.SteeringFunctionality
+			}
+			if got, err := i.SteeringFunctionality(); err != nil || got != byte(k) {
+				t.Fatalf("got %d, %v, want %d", got, err, k)
+			}
 		}
 	}
 }

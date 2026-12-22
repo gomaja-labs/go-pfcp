@@ -46,7 +46,7 @@ func (f *UserPlanePathRecoveryReportFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(UserPlanePathRecoveryReport, err)
 	}
-	return NewUserPlanePathRecoveryReport(f.children()...)
+	return &IE{Type: UserPlanePathRecoveryReport, ChildIEs: f.children()}
 }
 
 func (f *UserPlanePathRecoveryReportFields) validateFields() error {
@@ -128,15 +128,18 @@ func (f *UserPlanePathRecoveryReportFields) encodeChildren(e *groupEncoder) erro
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *UserPlanePathRecoveryReportFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.RemoteGTPUPeer...)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.RemoteGTPUPeer...)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.RemoteGTPUPeer...)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *UserPlanePathRecoveryReportFields) addIEs(children []*IE) {

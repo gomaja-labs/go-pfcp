@@ -52,7 +52,7 @@ func (f *ProvideATSSSControlInformationFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(ProvideATSSSControlInformation, err)
 	}
-	return NewProvideATSSSControlInformation(f.children()...)
+	return &IE{Type: ProvideATSSSControlInformation, ChildIEs: f.children()}
 }
 
 func (f *ProvideATSSSControlInformationFields) validateFields() error {
@@ -150,18 +150,24 @@ func (f *ProvideATSSSControlInformationFields) encodeChildren(e *groupEncoder) e
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *ProvideATSSSControlInformationFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.MPTCPControlInformation)
-	children = append(children, f.ATSSSLLControlInformation)
-	children = append(children, f.PMFControlInformation)
-	children = append(children, f.MPQUICControlInformation)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.MPTCPControlInformation)
+	n += countChildren(f.ATSSSLLControlInformation)
+	n += countChildren(f.PMFControlInformation)
+	n += countChildren(f.MPQUICControlInformation)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.MPTCPControlInformation)
+	b.Add(f.ATSSSLLControlInformation)
+	b.Add(f.PMFControlInformation)
+	b.Add(f.MPQUICControlInformation)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *ProvideATSSSControlInformationFields) addIEs(children []*IE) {

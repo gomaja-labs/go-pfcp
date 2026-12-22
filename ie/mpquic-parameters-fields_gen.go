@@ -46,7 +46,7 @@ func (f *MPQUICParametersFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(MPQUICParameters, err)
 	}
-	return NewMPQUICParameters(f.children()...)
+	return &IE{Type: MPQUICParameters, ChildIEs: f.children()}
 }
 
 func (f *MPQUICParametersFields) validateFields() error {
@@ -135,16 +135,20 @@ func (f *MPQUICParametersFields) encodeChildren(e *groupEncoder) error {
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *MPQUICParametersFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.MPQUICAddressInformation...)
-	children = append(children, f.MPQUICLinkSpecificIPAddress)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.MPQUICAddressInformation...)
+	n += countChildren(f.MPQUICLinkSpecificIPAddress)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.MPQUICAddressInformation...)
+	b.Add(f.MPQUICLinkSpecificIPAddress)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *MPQUICParametersFields) addIEs(children []*IE) {

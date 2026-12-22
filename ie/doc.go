@@ -53,6 +53,11 @@
 // in field comments describe the specification; the codec does not enforce
 // mandatory or conditional presence.
 //
+// To collect children incrementally, use a Builder. Grow can reserve a known
+// count. Add skips nil pointers and Grouped transfers the list to a new IE.
+// The builder can then be reused. For edits to an existing group, (*IE).Add
+// isolates the appended list from shallow copies.
+//
 // Decoded known groups use ChildIEs with nil Payload. IsGrouped uses the
 // specification's static type catalogue. OtherIEs in a typed group preserves
 // unknown children and extra occurrences of singular children; the first

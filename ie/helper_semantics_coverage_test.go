@@ -491,7 +491,7 @@ func TestHelperSemanticCoverageReport(t *testing.T) {
 			row.TruncationNote = "One required action octet: the only shorter prefix is null."
 		}
 	}
-	for name, test := range map[string]string{"Marshal": "TestHelperSemanticHeaderOperations", "MarshalLen": "TestHelperSemanticHeaderOperations", "IsVendorSpecific": "TestHelperSemanticHeaderOperations", "ValueAsGrouped": "TestHelperSemanticValueAsGrouped"} {
+	for name, test := range map[string]string{"Marshal": "TestHelperSemanticHeaderOperations", "MarshalLen": "TestHelperSemanticHeaderOperations", "CheckedMarshalLen": "TestHelperSemanticHeaderOperations", "IsVendorSpecific": "TestHelperSemanticHeaderOperations", "ValueAsGrouped": "TestHelperSemanticValueAsGrouped"} {
 		row := rows[name]
 		row.DirectValue = true
 		row.WrongType = true

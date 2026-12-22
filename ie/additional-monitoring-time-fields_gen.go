@@ -58,7 +58,7 @@ func (f *AdditionalMonitoringTimeFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(AdditionalMonitoringTime, err)
 	}
-	return NewAdditionalMonitoringTime(f.children()...)
+	return &IE{Type: AdditionalMonitoringTime, ChildIEs: f.children()}
 }
 
 func (f *AdditionalMonitoringTimeFields) validateFields() error {
@@ -177,21 +177,30 @@ func (f *AdditionalMonitoringTimeFields) encodeChildren(e *groupEncoder) error {
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *AdditionalMonitoringTimeFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.MonitoringTime)
-	children = append(children, f.SubsequentVolumeThreshold)
-	children = append(children, f.SubsequentTimeThreshold)
-	children = append(children, f.SubsequentVolumeQuota)
-	children = append(children, f.SubsequentTimeQuota)
-	children = append(children, f.SubsequentEventThreshold)
-	children = append(children, f.SubsequentEventQuota)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.MonitoringTime)
+	n += countChildren(f.SubsequentVolumeThreshold)
+	n += countChildren(f.SubsequentTimeThreshold)
+	n += countChildren(f.SubsequentVolumeQuota)
+	n += countChildren(f.SubsequentTimeQuota)
+	n += countChildren(f.SubsequentEventThreshold)
+	n += countChildren(f.SubsequentEventQuota)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.MonitoringTime)
+	b.Add(f.SubsequentVolumeThreshold)
+	b.Add(f.SubsequentTimeThreshold)
+	b.Add(f.SubsequentVolumeQuota)
+	b.Add(f.SubsequentTimeQuota)
+	b.Add(f.SubsequentEventThreshold)
+	b.Add(f.SubsequentEventQuota)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *AdditionalMonitoringTimeFields) addIEs(children []*IE) {

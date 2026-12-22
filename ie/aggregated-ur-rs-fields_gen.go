@@ -46,7 +46,7 @@ func (f *AggregatedURRsFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(AggregatedURRs, err)
 	}
-	return NewAggregatedURRs(f.children()...)
+	return &IE{Type: AggregatedURRs, ChildIEs: f.children()}
 }
 
 func (f *AggregatedURRsFields) validateFields() error {
@@ -130,16 +130,20 @@ func (f *AggregatedURRsFields) encodeChildren(e *groupEncoder) error {
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *AggregatedURRsFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.AggregatedURRID)
-	children = append(children, f.Multiplier)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.AggregatedURRID)
+	n += countChildren(f.Multiplier)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.AggregatedURRID)
+	b.Add(f.Multiplier)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *AggregatedURRsFields) addIEs(children []*IE) {

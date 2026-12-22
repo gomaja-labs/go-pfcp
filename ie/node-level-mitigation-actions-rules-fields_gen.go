@@ -56,7 +56,7 @@ func (f *NodeLevelMitigationActionsRulesFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(NodeLevelMitigationActionsRules, err)
 	}
-	return NewNodeLevelMitigationActionsRules(f.children()...)
+	return &IE{Type: NodeLevelMitigationActionsRules, ChildIEs: f.children()}
 }
 
 func (f *NodeLevelMitigationActionsRulesFields) validateFields() error {
@@ -183,20 +183,28 @@ func (f *NodeLevelMitigationActionsRulesFields) encodeChildren(e *groupEncoder) 
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *NodeLevelMitigationActionsRulesFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.NodeLevelRuleID)
-	children = append(children, f.AbnormalTrafficType...)
-	children = append(children, f.SDFFilter...)
-	children = append(children, f.ApplicationID...)
-	children = append(children, f.MaximumBitrate)
-	children = append(children, f.MitigationActions)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.NodeLevelRuleID)
+	n += countChildren(f.AbnormalTrafficType...)
+	n += countChildren(f.SDFFilter...)
+	n += countChildren(f.ApplicationID...)
+	n += countChildren(f.MaximumBitrate)
+	n += countChildren(f.MitigationActions)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.NodeLevelRuleID)
+	b.Add(f.AbnormalTrafficType...)
+	b.Add(f.SDFFilter...)
+	b.Add(f.ApplicationID...)
+	b.Add(f.MaximumBitrate)
+	b.Add(f.MitigationActions)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *NodeLevelMitigationActionsRulesFields) addIEs(children []*IE) {

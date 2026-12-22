@@ -84,7 +84,7 @@ func (f *UsageReportWithinSessionReportRequestFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(UsageReportWithinSessionReportRequest, err)
 	}
-	return NewUsageReportWithinSessionReportRequest(f.children()...)
+	return &IE{Type: UsageReportWithinSessionReportRequest, ChildIEs: f.children()}
 }
 
 func (f *UsageReportWithinSessionReportRequestFields) validateFields() error {
@@ -314,34 +314,56 @@ func (f *UsageReportWithinSessionReportRequestFields) encodeChildren(e *groupEnc
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *UsageReportWithinSessionReportRequestFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.URRID)
-	children = append(children, f.URSEQN)
-	children = append(children, f.UsageReportTrigger)
-	children = append(children, f.StartTime)
-	children = append(children, f.EndTime)
-	children = append(children, f.VolumeMeasurement)
-	children = append(children, f.DurationMeasurement)
-	children = append(children, f.ApplicationDetectionInformation)
-	children = append(children, f.UEIPAddress)
-	children = append(children, f.NetworkInstance)
-	children = append(children, f.TimeOfFirstPacket)
-	children = append(children, f.TimeOfLastPacket)
-	children = append(children, f.UsageInformation)
-	children = append(children, f.QueryURRReference)
-	children = append(children, f.EventTimeStamp...)
-	children = append(children, f.EthernetTrafficInformation)
-	children = append(children, f.JoinIPMuticastInformation...)
-	children = append(children, f.LeaveIPMuticastInformation...)
-	children = append(children, f.PredefinedRulesName...)
-	children = append(children, f.UserPlaneMediaDistributionIndicator)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.URRID)
+	n += countChildren(f.URSEQN)
+	n += countChildren(f.UsageReportTrigger)
+	n += countChildren(f.StartTime)
+	n += countChildren(f.EndTime)
+	n += countChildren(f.VolumeMeasurement)
+	n += countChildren(f.DurationMeasurement)
+	n += countChildren(f.ApplicationDetectionInformation)
+	n += countChildren(f.UEIPAddress)
+	n += countChildren(f.NetworkInstance)
+	n += countChildren(f.TimeOfFirstPacket)
+	n += countChildren(f.TimeOfLastPacket)
+	n += countChildren(f.UsageInformation)
+	n += countChildren(f.QueryURRReference)
+	n += countChildren(f.EventTimeStamp...)
+	n += countChildren(f.EthernetTrafficInformation)
+	n += countChildren(f.JoinIPMuticastInformation...)
+	n += countChildren(f.LeaveIPMuticastInformation...)
+	n += countChildren(f.PredefinedRulesName...)
+	n += countChildren(f.UserPlaneMediaDistributionIndicator)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.URRID)
+	b.Add(f.URSEQN)
+	b.Add(f.UsageReportTrigger)
+	b.Add(f.StartTime)
+	b.Add(f.EndTime)
+	b.Add(f.VolumeMeasurement)
+	b.Add(f.DurationMeasurement)
+	b.Add(f.ApplicationDetectionInformation)
+	b.Add(f.UEIPAddress)
+	b.Add(f.NetworkInstance)
+	b.Add(f.TimeOfFirstPacket)
+	b.Add(f.TimeOfLastPacket)
+	b.Add(f.UsageInformation)
+	b.Add(f.QueryURRReference)
+	b.Add(f.EventTimeStamp...)
+	b.Add(f.EthernetTrafficInformation)
+	b.Add(f.JoinIPMuticastInformation...)
+	b.Add(f.LeaveIPMuticastInformation...)
+	b.Add(f.PredefinedRulesName...)
+	b.Add(f.UserPlaneMediaDistributionIndicator)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *UsageReportWithinSessionReportRequestFields) addIEs(children []*IE) {

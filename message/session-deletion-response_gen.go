@@ -52,85 +52,92 @@ func NewSessionDeletionResponse(seid uint64, seq uint32, ies ...*ie.IE) *Session
 func (m *SessionDeletionResponse) Marshal() ([]byte, error) { return marshalMessage(m) }
 
 // MarshalTo encodes the message into b without modifying the message.
-func (m *SessionDeletionResponse) MarshalTo(b []byte) error {
+func (m *SessionDeletionResponse) MarshalTo(b []byte) error { return marshalMessageTo(m, b) }
+
+func (m *SessionDeletionResponse) checkedSize() (int, error) {
 	if m == nil || m.Header == nil {
-		return ErrNilMessage
+		return 0, ErrNilMessage
 	}
+	if m.Header.Type != MsgTypeSessionDeletionResponse {
+		return 0, ErrInvalidHeader
+	}
+	start := m.Header.headerLen()
+	n := frameSizeCounter(start)
+	if err := n.add(ie.Cause, m.Cause); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.OffendingIE, m.OffendingIE); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.LoadControlInformation, m.LoadControlInformation); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.OverloadControlInformation, m.OverloadControlInformation); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.UsageReportWithinSessionDeletionResponse, m.UsageReport...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.AdditionalUsageReportsInformation, m.AdditionalUsageReportsInformation); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.PacketRateStatusReport, m.PacketRateStatusReport); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.MBSSessionN4Information, m.MBSSessionN4Information...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.PFCPSDRspFlags, m.PFCPSDRspFlags); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.TLContainer, m.TLContainer...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.SessionReport, m.SessionReport...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(0, m.OtherIEs...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	return int(n), m.Header.validateFrame(int(n), false)
+}
+
+func (m *SessionDeletionResponse) writeFrame(b []byte) int {
+	e := messageEncoder{dst: b, offset: m.Header.headerLen()}
+	if len(m.Header.Payload) != 0 && !m.matchesOrder() {
+		e.write(mergeIEs(m.Header, m.messageIEs())...)
+	} else {
+		e.write(m.Cause)
+		e.write(m.OffendingIE)
+		e.write(m.LoadControlInformation)
+		e.write(m.OverloadControlInformation)
+		e.write(m.UsageReport...)
+		e.write(m.AdditionalUsageReportsInformation)
+		e.write(m.PacketRateStatusReport)
+		e.write(m.MBSSessionN4Information...)
+		e.write(m.PFCPSDRspFlags)
+		e.write(m.TLContainer...)
+		e.write(m.SessionReport...)
+		e.write(m.OtherIEs...)
+	}
+	m.Header.writeHeader(b, e.offset)
+	return e.offset
+}
+
+func (m *SessionDeletionResponse) matchesOrder() bool {
 	order := wireOrder(m.Header.Payload)
-	if err := order.validateField(ie.Cause, m.Cause); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.OffendingIE, m.OffendingIE); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.LoadControlInformation, m.LoadControlInformation); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.OverloadControlInformation, m.OverloadControlInformation); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.UsageReportWithinSessionDeletionResponse, m.UsageReport...); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.AdditionalUsageReportsInformation, m.AdditionalUsageReportsInformation); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.PacketRateStatusReport, m.PacketRateStatusReport); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.MBSSessionN4Information, m.MBSSessionN4Information...); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.PFCPSDRspFlags, m.PFCPSDRspFlags); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.TLContainer, m.TLContainer...); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.SessionReport, m.SessionReport...); err != nil {
-		return err
-	}
-	e, err := marshalMessageTo(m.Header, MsgTypeSessionDeletionResponse, m.MarshalLen(), b)
-	if err != nil {
-		return err
-	}
-	if len(m.Header.Payload) != 0 && !order.matches(m.OtherIEs) {
-		return e.write(mergeIEs(m.Header, m.messageIEs())...)
-	}
-	if err := e.write(m.Cause); err != nil {
-		return err
-	}
-	if err := e.write(m.OffendingIE); err != nil {
-		return err
-	}
-	if err := e.write(m.LoadControlInformation); err != nil {
-		return err
-	}
-	if err := e.write(m.OverloadControlInformation); err != nil {
-		return err
-	}
-	if err := e.write(m.UsageReport...); err != nil {
-		return err
-	}
-	if err := e.write(m.AdditionalUsageReportsInformation); err != nil {
-		return err
-	}
-	if err := e.write(m.PacketRateStatusReport); err != nil {
-		return err
-	}
-	if err := e.write(m.MBSSessionN4Information...); err != nil {
-		return err
-	}
-	if err := e.write(m.PFCPSDRspFlags); err != nil {
-		return err
-	}
-	if err := e.write(m.TLContainer...); err != nil {
-		return err
-	}
-	if err := e.write(m.SessionReport...); err != nil {
-		return err
-	}
-	return e.write(m.OtherIEs...)
+	order.consume(m.Cause)
+	order.consume(m.OffendingIE)
+	order.consume(m.LoadControlInformation)
+	order.consume(m.OverloadControlInformation)
+	order.consume(m.UsageReport...)
+	order.consume(m.AdditionalUsageReportsInformation)
+	order.consume(m.PacketRateStatusReport)
+	order.consume(m.MBSSessionN4Information...)
+	order.consume(m.PFCPSDRspFlags)
+	order.consume(m.TLContainer...)
+	order.consume(m.SessionReport...)
+	return order.matches(m.OtherIEs)
 }
 
 // ParseSessionDeletionResponse decodes one complete PFCP Session Deletion Response frame.

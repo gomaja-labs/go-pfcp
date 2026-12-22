@@ -2,7 +2,12 @@
 
 package ie
 
-// isGroupedType follows defining table headers in TS 29.244 V20.2.0.
+// IsGrouped reports whether the type is a grouped IE defined by
+// 3GPP TS 29.244 V20.2.0 Table 8.1.2-1. Vendor-specific IEs require explicit
+// interpretation with ValueAsGrouped.
+func (i *IE) IsGrouped() bool { return i != nil && isGroupedType(i.Type) }
+
+// isGroupedType follows the defining table headers in the catalogue.
 func isGroupedType(t IEType) bool {
 	switch t {
 	// Table 7.5.2.2-1.

@@ -52,7 +52,7 @@ func (f *TSCManagementInformationWithinSessionModificationRequestFields) IE() *I
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(TSCManagementInformationWithinSessionModificationRequest, err)
 	}
-	return NewTSCManagementInformationWithinSessionModificationRequest(f.children()...)
+	return &IE{Type: TSCManagementInformationWithinSessionModificationRequest, ChildIEs: f.children()}
 }
 
 func (f *TSCManagementInformationWithinSessionModificationRequestFields) validateFields() error {
@@ -150,18 +150,24 @@ func (f *TSCManagementInformationWithinSessionModificationRequestFields) encodeC
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *TSCManagementInformationWithinSessionModificationRequestFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.PortManagementInformationContainer)
-	children = append(children, f.UserPlaneNodeManagementInformationContainer)
-	children = append(children, f.NWTTPortNumber)
-	children = append(children, f.DirectReportingInformation)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.PortManagementInformationContainer)
+	n += countChildren(f.UserPlaneNodeManagementInformationContainer)
+	n += countChildren(f.NWTTPortNumber)
+	n += countChildren(f.DirectReportingInformation)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.PortManagementInformationContainer)
+	b.Add(f.UserPlaneNodeManagementInformationContainer)
+	b.Add(f.NWTTPortNumber)
+	b.Add(f.DirectReportingInformation)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *TSCManagementInformationWithinSessionModificationRequestFields) addIEs(children []*IE) {

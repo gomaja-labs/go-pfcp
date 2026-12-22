@@ -64,7 +64,7 @@ func (f *UpdateTrafficEndpointFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(UpdateTrafficEndpoint, err)
 	}
-	return NewUpdateTrafficEndpoint(f.children()...)
+	return &IE{Type: UpdateTrafficEndpoint, ChildIEs: f.children()}
 }
 
 func (f *UpdateTrafficEndpointFields) validateFields() error {
@@ -231,25 +231,38 @@ func (f *UpdateTrafficEndpointFields) encodeChildren(e *groupEncoder) error {
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *UpdateTrafficEndpointFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.TrafficEndpointID)
-	children = append(children, f.LocalFTEID)
-	children = append(children, f.NetworkInstance)
-	children = append(children, f.RedundantTransmissionDetectionParameters)
-	children = append(children, f.UEIPAddress...)
-	children = append(children, f.FramedRoute...)
-	children = append(children, f.FramedRouting)
-	children = append(children, f.FramedIPv6Route...)
-	children = append(children, f.QFI...)
-	children = append(children, f.SourceInterfaceType)
-	children = append(children, f.RATType)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.TrafficEndpointID)
+	n += countChildren(f.LocalFTEID)
+	n += countChildren(f.NetworkInstance)
+	n += countChildren(f.RedundantTransmissionDetectionParameters)
+	n += countChildren(f.UEIPAddress...)
+	n += countChildren(f.FramedRoute...)
+	n += countChildren(f.FramedRouting)
+	n += countChildren(f.FramedIPv6Route...)
+	n += countChildren(f.QFI...)
+	n += countChildren(f.SourceInterfaceType)
+	n += countChildren(f.RATType)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.TrafficEndpointID)
+	b.Add(f.LocalFTEID)
+	b.Add(f.NetworkInstance)
+	b.Add(f.RedundantTransmissionDetectionParameters)
+	b.Add(f.UEIPAddress...)
+	b.Add(f.FramedRoute...)
+	b.Add(f.FramedRouting)
+	b.Add(f.FramedIPv6Route...)
+	b.Add(f.QFI...)
+	b.Add(f.SourceInterfaceType)
+	b.Add(f.RATType)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *UpdateTrafficEndpointFields) addIEs(children []*IE) {

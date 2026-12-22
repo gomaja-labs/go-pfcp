@@ -48,7 +48,7 @@ func (f *PacketRateStatusReportWithinSessionModificationResponseFields) IE() *IE
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(PacketRateStatusReportWithinSessionModificationResponse, err)
 	}
-	return NewPacketRateStatusReportWithinSessionModificationResponse(f.children()...)
+	return &IE{Type: PacketRateStatusReportWithinSessionModificationResponse, ChildIEs: f.children()}
 }
 
 func (f *PacketRateStatusReportWithinSessionModificationResponseFields) validateFields() error {
@@ -132,16 +132,20 @@ func (f *PacketRateStatusReportWithinSessionModificationResponseFields) encodeCh
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *PacketRateStatusReportWithinSessionModificationResponseFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.QERID)
-	children = append(children, f.PacketRateStatus)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.QERID)
+	n += countChildren(f.PacketRateStatus)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.QERID)
+	b.Add(f.PacketRateStatus)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *PacketRateStatusReportWithinSessionModificationResponseFields) addIEs(children []*IE) {

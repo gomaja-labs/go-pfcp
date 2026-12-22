@@ -50,7 +50,7 @@ func (f *MBSSessionN4ControlInformationFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(MBSSessionN4ControlInformation, err)
 	}
-	return NewMBSSessionN4ControlInformation(f.children()...)
+	return &IE{Type: MBSSessionN4ControlInformation, ChildIEs: f.children()}
 }
 
 func (f *MBSSessionN4ControlInformationFields) validateFields() error {
@@ -141,17 +141,22 @@ func (f *MBSSessionN4ControlInformationFields) encodeChildren(e *groupEncoder) e
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *MBSSessionN4ControlInformationFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.MBSSessionIdentifier)
-	children = append(children, f.AreaSessionID)
-	children = append(children, f.MulticastTransportInformation)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.MBSSessionIdentifier)
+	n += countChildren(f.AreaSessionID)
+	n += countChildren(f.MulticastTransportInformation)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.MBSSessionIdentifier)
+	b.Add(f.AreaSessionID)
+	b.Add(f.MulticastTransportInformation)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *MBSSessionN4ControlInformationFields) addIEs(children []*IE) {

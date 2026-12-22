@@ -48,7 +48,7 @@ func (f *L2TPTunnelInformationFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(L2TPTunnelInformation, err)
 	}
-	return NewL2TPTunnelInformation(f.children()...)
+	return &IE{Type: L2TPTunnelInformation, ChildIEs: f.children()}
 }
 
 func (f *L2TPTunnelInformationFields) validateFields() error {
@@ -139,17 +139,22 @@ func (f *L2TPTunnelInformationFields) encodeChildren(e *groupEncoder) error {
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *L2TPTunnelInformationFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.LNSAddress)
-	children = append(children, f.TunnelPassword)
-	children = append(children, f.TunnelPreference)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.LNSAddress)
+	n += countChildren(f.TunnelPassword)
+	n += countChildren(f.TunnelPreference)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.LNSAddress)
+	b.Add(f.TunnelPassword)
+	b.Add(f.TunnelPreference)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *L2TPTunnelInformationFields) addIEs(children []*IE) {

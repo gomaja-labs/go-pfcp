@@ -52,7 +52,7 @@ func (f *OverloadControlInformationFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(OverloadControlInformation, err)
 	}
-	return NewOverloadControlInformation(f.children()...)
+	return &IE{Type: OverloadControlInformation, ChildIEs: f.children()}
 }
 
 func (f *OverloadControlInformationFields) validateFields() error {
@@ -150,18 +150,24 @@ func (f *OverloadControlInformationFields) encodeChildren(e *groupEncoder) error
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *OverloadControlInformationFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.OverloadControlSequenceNumber)
-	children = append(children, f.OverloadReductionMetric)
-	children = append(children, f.PeriodOfValidity)
-	children = append(children, f.OverloadControlInformationFlags)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.OverloadControlSequenceNumber)
+	n += countChildren(f.OverloadReductionMetric)
+	n += countChildren(f.PeriodOfValidity)
+	n += countChildren(f.OverloadControlInformationFlags)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.OverloadControlSequenceNumber)
+	b.Add(f.OverloadReductionMetric)
+	b.Add(f.PeriodOfValidity)
+	b.Add(f.OverloadControlInformationFlags)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *OverloadControlInformationFields) addIEs(children []*IE) {

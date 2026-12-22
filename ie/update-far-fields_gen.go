@@ -58,7 +58,7 @@ func (f *UpdateFARFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(UpdateFAR, err)
 	}
-	return NewUpdateFAR(f.children()...)
+	return &IE{Type: UpdateFAR, ChildIEs: f.children()}
 }
 
 func (f *UpdateFARFields) validateFields() error {
@@ -199,22 +199,32 @@ func (f *UpdateFARFields) encodeChildren(e *groupEncoder) error {
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *UpdateFARFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.FARID)
-	children = append(children, f.ApplyAction)
-	children = append(children, f.UpdateForwardingParameters)
-	children = append(children, f.UpdateDuplicatingParameters...)
-	children = append(children, f.RedundantTransmissionForwardingParameters)
-	children = append(children, f.BARID)
-	children = append(children, f.AddMBSUnicastParameters...)
-	children = append(children, f.RemoveMBSUnicastParameters...)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.FARID)
+	n += countChildren(f.ApplyAction)
+	n += countChildren(f.UpdateForwardingParameters)
+	n += countChildren(f.UpdateDuplicatingParameters...)
+	n += countChildren(f.RedundantTransmissionForwardingParameters)
+	n += countChildren(f.BARID)
+	n += countChildren(f.AddMBSUnicastParameters...)
+	n += countChildren(f.RemoveMBSUnicastParameters...)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.FARID)
+	b.Add(f.ApplyAction)
+	b.Add(f.UpdateForwardingParameters)
+	b.Add(f.UpdateDuplicatingParameters...)
+	b.Add(f.RedundantTransmissionForwardingParameters)
+	b.Add(f.BARID)
+	b.Add(f.AddMBSUnicastParameters...)
+	b.Add(f.RemoveMBSUnicastParameters...)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *UpdateFARFields) addIEs(children []*IE) {

@@ -46,7 +46,7 @@ func (f *EthernetContextInformationFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(EthernetContextInformation, err)
 	}
-	return NewEthernetContextInformation(f.children()...)
+	return &IE{Type: EthernetContextInformation, ChildIEs: f.children()}
 }
 
 func (f *EthernetContextInformationFields) validateFields() error {
@@ -128,15 +128,18 @@ func (f *EthernetContextInformationFields) encodeChildren(e *groupEncoder) error
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *EthernetContextInformationFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.MACAddressesDetected...)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.MACAddressesDetected...)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.MACAddressesDetected...)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *EthernetContextInformationFields) addIEs(children []*IE) {

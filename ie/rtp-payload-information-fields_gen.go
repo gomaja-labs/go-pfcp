@@ -46,7 +46,7 @@ func (f *RTPPayloadInformationFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(RTPPayloadInformation, err)
 	}
-	return NewRTPPayloadInformation(f.children()...)
+	return &IE{Type: RTPPayloadInformation, ChildIEs: f.children()}
 }
 
 func (f *RTPPayloadInformationFields) validateFields() error {
@@ -135,16 +135,20 @@ func (f *RTPPayloadInformationFields) encodeChildren(e *groupEncoder) error {
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *RTPPayloadInformationFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.RTPPayloadType...)
-	children = append(children, f.RTPPayloadFormat)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.RTPPayloadType...)
+	n += countChildren(f.RTPPayloadFormat)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.RTPPayloadType...)
+	b.Add(f.RTPPayloadFormat)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *RTPPayloadInformationFields) addIEs(children []*IE) {

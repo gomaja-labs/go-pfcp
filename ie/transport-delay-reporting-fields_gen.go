@@ -48,7 +48,7 @@ func (f *TransportDelayReportingFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(TransportDelayReporting, err)
 	}
-	return NewTransportDelayReporting(f.children()...)
+	return &IE{Type: TransportDelayReporting, ChildIEs: f.children()}
 }
 
 func (f *TransportDelayReportingFields) validateFields() error {
@@ -132,16 +132,20 @@ func (f *TransportDelayReportingFields) encodeChildren(e *groupEncoder) error {
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *TransportDelayReportingFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.PrecedingULGTPUPeer)
-	children = append(children, f.DSCP)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.PrecedingULGTPUPeer)
+	n += countChildren(f.DSCP)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.PrecedingULGTPUPeer)
+	b.Add(f.DSCP)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *TransportDelayReportingFields) addIEs(children []*IE) {

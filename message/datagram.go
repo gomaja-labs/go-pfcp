@@ -182,12 +182,12 @@ func (o ParseOptions) ParseDatagram(b []byte) ([]Message, error) {
 // policy are the caller's responsibility.
 // TS 29.244 V20.2.0 clauses 6.5 and 7.2.1A.
 func MarshalDatagram(messages ...Message) ([]byte, error) {
-	total, err := datagramSize(messages)
+	total, external, err := datagramSize(messages)
 	if err != nil {
 		return nil, err
 	}
 	dst := make([]byte, total)
-	if _, err := MarshalDatagramTo(dst, messages...); err != nil {
+	if err := writeDatagram(dst, messages, external); err != nil {
 		return nil, err
 	}
 	return dst, nil
@@ -196,72 +196,110 @@ func MarshalDatagram(messages ...Message) ([]byte, error) {
 // TS 29.244 V20.2.0 clause 7.2.2.4.1 excludes the first four octets.
 const maxFrameSize = 4 + 0xffff
 
-func datagramSize(messages []Message) (int, error) {
+func datagramSize(messages []Message) (int, bool, error) {
 	if len(messages) == 0 {
-		return 0, ErrInvalidLength
+		return 0, false, ErrInvalidLength
 	}
 	total := 0
+	external := false
 	for _, m := range messages {
 		if m == nil {
-			return 0, ErrNilMessage
+			return 0, false, ErrNilMessage
 		}
-		size := m.MarshalLen()
-		if size < 8 {
-			return 0, ErrNilMessage
+		var size int
+		if enc := builtInEncoder(m); enc != nil {
+			var err error
+			size, err = enc.checkedSize()
+			if err != nil {
+				return 0, false, err
+			}
+		} else {
+			external = true
+			size = m.MarshalLen()
+			if size < 8 {
+				return 0, false, ErrNilMessage
+			}
 		}
 		if size > maxFrameSize || size > math.MaxInt-total {
-			return 0, ErrInvalidLength
+			return 0, false, ErrInvalidLength
 		}
 		total += size
 	}
-	return total, nil
+	return total, external, nil
 }
 
 // MarshalDatagramTo writes one UDP payload into dst without changing the
 // input messages. Use disjoint storage and discard dst on encoding errors.
 // Only session messages can be bundled (TS 29.244 V20.2.0 clauses 6.5 and 7.2.1A).
 func MarshalDatagramTo(dst []byte, messages ...Message) (int, error) {
-	total, err := datagramSize(messages)
+	total, external, err := datagramSize(messages)
 	if err != nil {
 		return 0, err
 	}
 	if len(dst) < total {
 		return 0, io.ErrShortBuffer
 	}
-	offset := 0
-	for k, m := range messages {
-		size := m.MarshalLen()
-		if size < 8 || size > maxFrameSize || size > total-offset {
-			return 0, ErrInvalidLength
-		}
-		end := offset + size
-		frame := dst[offset:end:end]
-		if err := m.MarshalTo(frame); err != nil {
-			return 0, err
-		}
-		if len(messages) > 1 && frame[0]&1 == 0 {
-			return 0, ErrInvalidHeader
-		}
-		// Embedding a built-in message can promote setFrame while overriding
-		// MarshalTo. Validate the bytes emitted by every implementation.
-		h := Header{Flags: frame[0], Type: frame[1]}
-		if h.Version() != 1 {
-			return 0, &UnsupportedVersionError{Header: &Header{Flags: h.Flags, Type: h.Type}}
-		}
-		if err := h.validateFrameFields(size, true); err != nil {
-			return 0, err
-		}
-		if int(binary.BigEndian.Uint16(frame[2:4])) != size-4 || h.Type == MsgTypeVersionNotSupportedResponse && size != 8 {
-			return 0, ErrInvalidLength
-		}
-		frame[0] &^= 4
-		if k < len(messages)-1 {
-			frame[0] |= 4
-		}
-		offset = end
-	}
-	if offset != total {
-		return 0, ErrInvalidLength
+	if err := writeDatagram(dst[:total:total], messages, external); err != nil {
+		return 0, err
 	}
 	return total, nil
+}
+
+// The total bounds the entire write. Built-in encoders backfill each frame's
+// length and return its extent, so even long bundles need no size slice.
+// An external callback could change a later message. In mixed bundles check
+// the size and validation of each subsequent frame again before writing it.
+func writeDatagram(dst []byte, messages []Message, external bool) error {
+	for k, m := range messages {
+		if m == nil {
+			return ErrNilMessage
+		}
+		enc := builtInEncoder(m)
+		var size int
+		if enc != nil {
+			if external {
+				n, err := enc.checkedSize()
+				if err != nil {
+					return err
+				}
+				if n > len(dst) {
+					return ErrInvalidLength
+				}
+			}
+			size = enc.writeFrame(dst)
+		} else {
+			size = m.MarshalLen()
+			if size < 8 || size > maxFrameSize || size > len(dst) {
+				return ErrInvalidLength
+			}
+			frame := dst[:size:size]
+			if err := m.MarshalTo(frame); err != nil {
+				return err
+			}
+			// Even an external type embedding a generated message may override
+			// MarshalTo. Validate the bytes it actually returned.
+			h := Header{Flags: frame[0], Type: frame[1]}
+			if h.Version() != 1 {
+				return &UnsupportedVersionError{Header: &Header{Flags: h.Flags, Type: h.Type}}
+			}
+			if err := h.validateFrameFields(size, true); err != nil {
+				return err
+			}
+			if int(binary.BigEndian.Uint16(frame[2:4])) != size-4 {
+				return ErrInvalidLength
+			}
+		}
+		if len(messages) > 1 && dst[0]&1 == 0 {
+			return ErrInvalidHeader
+		}
+		dst[0] &^= 4
+		if k < len(messages)-1 {
+			dst[0] |= 4
+		}
+		dst = dst[size:]
+	}
+	if len(dst) != 0 {
+		return ErrInvalidLength
+	}
+	return nil
 }

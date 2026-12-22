@@ -54,7 +54,7 @@ func (f *TrafficParameterMeasurementReportFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(TrafficParameterMeasurementReport, err)
 	}
-	return NewTrafficParameterMeasurementReport(f.children()...)
+	return &IE{Type: TrafficParameterMeasurementReport, ChildIEs: f.children()}
 }
 
 func (f *TrafficParameterMeasurementReportFields) validateFields() error {
@@ -159,19 +159,26 @@ func (f *TrafficParameterMeasurementReportFields) encodeChildren(e *groupEncoder
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *TrafficParameterMeasurementReportFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.QFI)
-	children = append(children, f.N6JitterMeasurement)
-	children = append(children, f.ULPeriodicity)
-	children = append(children, f.TimeStamp)
-	children = append(children, f.StartTime)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.QFI)
+	n += countChildren(f.N6JitterMeasurement)
+	n += countChildren(f.ULPeriodicity)
+	n += countChildren(f.TimeStamp)
+	n += countChildren(f.StartTime)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.QFI)
+	b.Add(f.N6JitterMeasurement)
+	b.Add(f.ULPeriodicity)
+	b.Add(f.TimeStamp)
+	b.Add(f.StartTime)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *TrafficParameterMeasurementReportFields) addIEs(children []*IE) {

@@ -368,3 +368,37 @@ func TestCurrentFlagConstructors(t *testing.T) {
 		}
 	}
 }
+
+func TestRemotePeerTimestampEncoding(t *testing.T) {
+	f := ie.RemoteGTPUPeerFields{Flags: 0x12, IPv4Address: net.IPv4(192, 0, 2, 1)}
+	dst := make([]byte, f.MarshalLen())
+	// RFC 5905 §6 and TS 29.244 V20.2.0 §§8.2.70, 8.2.114.
+	for _, tc := range []struct {
+		unix int64
+		want [4]byte
+	}{
+		{0, [4]byte{0x83, 0xaa, 0x7e, 0x80}},
+		{2085978495, [4]byte{255, 255, 255, 255}},
+		{2085978496, [4]byte{}},
+		{1<<32 - 1, [4]byte{0x83, 0xaa, 0x7e, 0x7f}},
+	} {
+		f.RecoveryTimestamp = time.Unix(tc.unix, 999999999)
+		if err := f.MarshalTo(dst); err != nil || !bytes.Equal(dst[5:], tc.want[:]) {
+			t.Fatalf("%d: %x, %v", tc.unix, dst, err)
+		}
+	}
+	if n := testing.AllocsPerRun(100, func() {
+		if err := f.MarshalTo(dst); err != nil {
+			panic(err)
+		}
+	}); n != 0 {
+		t.Fatalf("%v allocations", n)
+	}
+	for _, unix := range []int64{-1, 1 << 32} {
+		f.RecoveryTimestamp = time.Unix(unix, 0)
+		var enc *ie.EncodeError
+		if err := f.MarshalTo(dst); !errors.Is(err, ie.ErrInvalidValue) || !errors.As(err, &enc) || enc.Type != ie.RecoveryTimeStamp {
+			t.Fatal(unix, err)
+		}
+	}
+}

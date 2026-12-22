@@ -170,6 +170,11 @@ func (h *Header) validateFrameFields(n int, received bool) error {
 	if h.HasMP() && h.MessagePriority > 15 {
 		return ErrInvalidPriority
 	}
+	// TS 29.244 V20.2.0 §7.4.4.7 permits only the node header.
+	// Check both a supplied payload and the size derived from message IEs.
+	if h.Type == MsgTypeVersionNotSupportedResponse && (len(h.Payload) != 0 || n != 8) {
+		return ErrInvalidLength
+	}
 	if n < h.headerLen() || n-4 > 0xffff {
 		return ErrInvalidLength
 	}

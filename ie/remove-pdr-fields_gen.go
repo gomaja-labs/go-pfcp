@@ -44,7 +44,7 @@ func (f *RemovePDRFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(RemovePDR, err)
 	}
-	return NewRemovePDR(f.children()...)
+	return &IE{Type: RemovePDR, ChildIEs: f.children()}
 }
 
 func (f *RemovePDRFields) validateFields() error {
@@ -121,15 +121,18 @@ func (f *RemovePDRFields) encodeChildren(e *groupEncoder) error {
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *RemovePDRFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.PDRID)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.PDRID)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.PDRID)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *RemovePDRFields) addIEs(children []*IE) {

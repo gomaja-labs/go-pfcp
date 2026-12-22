@@ -360,7 +360,7 @@ func (i *IE) UnmarshalBinary(b []byte) error {
 
 // Marshal returns the complete IE encoding.
 func (i *IE) Marshal() ([]byte, error) {
-	length, err := i.checkedSize()
+	length, err := i.CheckedMarshalLen()
 	if err != nil {
 		return nil, err
 	}
@@ -374,7 +374,7 @@ func (i *IE) Marshal() ([]byte, error) {
 // A leaf payload may overlap b. Grouped encoding requires storage disjoint
 // from all child payloads.
 func (i *IE) MarshalTo(b []byte) error {
-	length, err := i.checkedSize()
+	length, err := i.CheckedMarshalLen()
 	if err != nil {
 		return err
 	}
@@ -391,16 +391,17 @@ func (i *IE) MarshalLen() int {
 	if i == nil {
 		return 0
 	}
-	n, err := i.checkedSize()
+	n, err := i.CheckedMarshalLen()
 	if err != nil {
 		return 4
 	}
 	return n
 }
 
-// checkedSize validates the entire graph before allocation or emission.
+// CheckedMarshalLen returns the encoded length or the same validation error
+// as Marshal without allocating a destination.
 // Only ancestors are tracked, so siblings can share subtrees.
-func (i *IE) checkedSize() (int, error) {
+func (i *IE) CheckedMarshalLen() (int, error) {
 	size, err := i.sizeAt(make([]*IE, 0, maxGroupedDepth))
 	if err != nil {
 		var enc *EncodeError
@@ -458,35 +459,9 @@ func (i *IE) sizeAt(path []*IE) (int, error) {
 	return 4 + length, nil
 }
 
-// writeIE follows a successful checkedSize pass. Fill Length on return so
-// nested groups need no further sizing walks.
+// writeIE follows a successful CheckedMarshalLen pass.
 func (i *IE) writeIE(b []byte) int {
-	offset := 4
-	if i.IsVendorSpecific() {
-		offset += 2
-	}
-	if i.ChildIEs == nil {
-		// Move the payload before the header can overwrite its source.
-		offset += copy(b[offset:], i.Payload)
-	} else {
-		offset += i.writeChildren(b[offset:])
-	}
-	binary.BigEndian.PutUint16(b, uint16(i.Type))
-	if i.IsVendorSpecific() {
-		binary.BigEndian.PutUint16(b[4:], i.EnterpriseID)
-	}
-	binary.BigEndian.PutUint16(b[2:4], uint16(offset-4))
-	return offset
-}
-
-func (i *IE) writeChildren(b []byte) int {
-	offset := 0
-	for _, child := range i.ChildIEs {
-		if child != nil {
-			offset += child.writeIE(b[offset:])
-		}
-	}
-	return offset
+	return wire.WriteIE(b, uint16(i.Type), i.EnterpriseID, i.Payload, i.ChildIEs, (*IE).writeIE)
 }
 
 // IsVendorSpecific reports whether the high bit selects a vendor IE
@@ -539,28 +514,31 @@ func invalidFQDN(v string) error {
 }
 
 func newGroupedIE(itype IEType, eid uint16, ies ...*IE) *IE {
-	i := &IE{Type: itype, EnterpriseID: eid, ChildIEs: make([]*IE, 0, len(ies))}
-	for _, child := range ies {
-		if child != nil {
-			i.ChildIEs = append(i.ChildIEs, child)
-		}
-	}
-	return i
+	b := Builder{children: make([]*IE, 0, len(ies))}
+	b.Add(ies...)
+	return &IE{Type: itype, EnterpriseID: eid, ChildIEs: b.Take()}
 }
 
-// new3GPPTimestampIE applies the era policy used by valueAs3GPPTimestamp.
+func new3GPPTimestampIE(typ IEType, ts time.Time) *IE {
+	v, err := timestampSeconds(ts)
+	if err != nil {
+		return newInvalidIE(typ, err)
+	}
+	return newUint32ValIE(typ, v)
+}
+
+// timestampSeconds applies the era policy used by valueAs3GPPTimestamp.
 // TS 29.244 V20.2.0 clause 8.2.65 and RFC 5905 section 6 specify seconds
 // since 1900 modulo 2^32. With no era carried on the wire, this package chooses
 // the Unix window [1970-01-01, 2106-02-07T06:28:15Z]. A time outside that
-// window gives an IE whose Marshal reports ErrInvalidValue. The IE carries
-// whole seconds; the fractional part is discarded.
-func new3GPPTimestampIE(typ IEType, ts time.Time) *IE {
+// window returns ErrInvalidValue. Fractional seconds are discarded.
+func timestampSeconds(ts time.Time) (uint32, error) {
 	seconds := ts.Unix()
 	if seconds < 0 || seconds > 1<<32-1 {
-		return newInvalidIE(typ, fmt.Errorf("%w: %s is outside 1970-01-01T00:00:00Z to 2106-02-07T06:28:15Z",
-			ErrInvalidValue, ts.UTC().Format(time.RFC3339)))
+		return 0, fmt.Errorf("%w: %s is outside 1970-01-01T00:00:00Z to 2106-02-07T06:28:15Z",
+			ErrInvalidValue, ts.UTC().Format(time.RFC3339))
 	}
-	return newUint32ValIE(typ, uint32(seconds+2208988800))
+	return uint32(seconds + 2208988800), nil
 }
 
 func decodeFQDNValue(payload []byte) (string, error) {

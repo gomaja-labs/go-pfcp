@@ -50,7 +50,7 @@ func (f *SessionReportFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(SessionReport, err)
 	}
-	return NewSessionReport(f.children()...)
+	return &IE{Type: SessionReport, ChildIEs: f.children()}
 }
 
 func (f *SessionReportFields) validateFields() error {
@@ -158,18 +158,24 @@ func (f *SessionReportFields) encodeChildren(e *groupEncoder) error {
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *SessionReportFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.SRRID)
-	children = append(children, f.AccessAvailabilityReport)
-	children = append(children, f.QoSMonitoringReport...)
-	children = append(children, f.TrafficParameterMeasurementReport...)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.SRRID)
+	n += countChildren(f.AccessAvailabilityReport)
+	n += countChildren(f.QoSMonitoringReport...)
+	n += countChildren(f.TrafficParameterMeasurementReport...)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.SRRID)
+	b.Add(f.AccessAvailabilityReport)
+	b.Add(f.QoSMonitoringReport...)
+	b.Add(f.TrafficParameterMeasurementReport...)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *SessionReportFields) addIEs(children []*IE) {

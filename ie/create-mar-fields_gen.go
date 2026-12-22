@@ -58,7 +58,7 @@ func (f *CreateMARFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(CreateMAR, err)
 	}
-	return NewCreateMAR(f.children()...)
+	return &IE{Type: CreateMAR, ChildIEs: f.children()}
 }
 
 func (f *CreateMARFields) validateFields() error {
@@ -184,22 +184,32 @@ func (f *CreateMARFields) encodeChildren(e *groupEncoder) error {
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *CreateMARFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.MARID)
-	children = append(children, f.SteeringFunctionality)
-	children = append(children, f.SteeringMode)
-	children = append(children, f.TGPPAccessForwardingActionInformation)
-	children = append(children, f.NonTGPPAccessForwardingActionInformation)
-	children = append(children, f.ThresholdValues)
-	children = append(children, f.SteeringModeIndicator)
-	children = append(children, f.TransportMode)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.MARID)
+	n += countChildren(f.SteeringFunctionality)
+	n += countChildren(f.SteeringMode)
+	n += countChildren(f.TGPPAccessForwardingActionInformation)
+	n += countChildren(f.NonTGPPAccessForwardingActionInformation)
+	n += countChildren(f.ThresholdValues)
+	n += countChildren(f.SteeringModeIndicator)
+	n += countChildren(f.TransportMode)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.MARID)
+	b.Add(f.SteeringFunctionality)
+	b.Add(f.SteeringMode)
+	b.Add(f.TGPPAccessForwardingActionInformation)
+	b.Add(f.NonTGPPAccessForwardingActionInformation)
+	b.Add(f.ThresholdValues)
+	b.Add(f.SteeringModeIndicator)
+	b.Add(f.TransportMode)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *CreateMARFields) addIEs(children []*IE) {

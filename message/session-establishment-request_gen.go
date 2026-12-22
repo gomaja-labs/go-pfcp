@@ -102,235 +102,217 @@ func NewSessionEstablishmentRequest(seid uint64, seq uint32, ies ...*ie.IE) *Ses
 func (m *SessionEstablishmentRequest) Marshal() ([]byte, error) { return marshalMessage(m) }
 
 // MarshalTo encodes the message into b without modifying the message.
-func (m *SessionEstablishmentRequest) MarshalTo(b []byte) error {
+func (m *SessionEstablishmentRequest) MarshalTo(b []byte) error { return marshalMessageTo(m, b) }
+
+func (m *SessionEstablishmentRequest) checkedSize() (int, error) {
 	if m == nil || m.Header == nil {
-		return ErrNilMessage
+		return 0, ErrNilMessage
 	}
+	if m.Header.Type != MsgTypeSessionEstablishmentRequest {
+		return 0, ErrInvalidHeader
+	}
+	start := m.Header.headerLen()
+	n := frameSizeCounter(start)
+	if err := n.add(ie.NodeID, m.NodeID); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.FSEID, m.CPFSEID); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.CreatePDR, m.CreatePDR...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.CreateFAR, m.CreateFAR...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.CreateURR, m.CreateURR...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.CreateQER, m.CreateQER...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.CreateBAR, m.CreateBAR); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.CreateTrafficEndpoint, m.CreateTrafficEndpoint...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.PDNType, m.PDNType); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.FQCSID, m.FQCSID...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.UserPlaneInactivityTimer, m.UserPlaneInactivityTimer); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.UserID, m.UserID); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.TraceInformation, m.TraceInformation); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.APNDNN, m.APNDNN); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.CreateMAR, m.CreateMAR...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.PFCPSEReqFlags, m.PFCPSEReqFlags); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.CreateBridgeRouterInfo, m.CreateBridgeRouterInfo); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.CreateSRR, m.CreateSRR...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.ProvideATSSSControlInformation, m.ProvideATSSSControlInformation); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.RecoveryTimeStamp, m.RecoveryTimeStamp); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.SNSSAI, m.SNSSAI); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.HPLMNSNSSAI, m.HPLMNSNSSAI); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.ProvideRDSConfigurationInformation, m.ProvideRDSConfigurationInformation); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.RATType, m.RATType); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.L2TPTunnelInformation, m.L2TPTunnelInformation...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.L2TPSessionInformation, m.L2TPSessionInformation); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.GroupID, m.GroupId); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.MBSSessionN4mbControlInformation, m.MBSSessionN4mbControlInformation); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.MBSSessionN4ControlInformation, m.MBSSessionN4ControlInformation...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.DSCPToPPIControlInformation, m.DSCPToPPIControlInformation...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.TLContainer, m.TLContainer); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.URI, m.TraceCollectionEntityURI); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.UELevelMeasurementsConfiguration, m.UELevelMeasurementsConfiguration); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.AlternativeSMFIPAddress, m.AlternativeSMFIPAddress); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.MoQControlInformation, m.MoQControlInformation); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.MediaDistributionControlInformation, m.MediaDistributionControlInformation); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(0, m.OtherIEs...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	return int(n), m.Header.validateFrame(int(n), false)
+}
+
+func (m *SessionEstablishmentRequest) writeFrame(b []byte) int {
+	e := messageEncoder{dst: b, offset: m.Header.headerLen()}
+	if len(m.Header.Payload) != 0 && !m.matchesOrder() {
+		e.write(mergeIEs(m.Header, m.messageIEs())...)
+	} else {
+		e.write(m.NodeID)
+		e.write(m.CPFSEID)
+		e.write(m.CreatePDR...)
+		e.write(m.CreateFAR...)
+		e.write(m.CreateURR...)
+		e.write(m.CreateQER...)
+		e.write(m.CreateBAR)
+		e.write(m.CreateTrafficEndpoint...)
+		e.write(m.PDNType)
+		e.write(m.FQCSID...)
+		e.write(m.UserPlaneInactivityTimer)
+		e.write(m.UserID)
+		e.write(m.TraceInformation)
+		e.write(m.APNDNN)
+		e.write(m.CreateMAR...)
+		e.write(m.PFCPSEReqFlags)
+		e.write(m.CreateBridgeRouterInfo)
+		e.write(m.CreateSRR...)
+		e.write(m.ProvideATSSSControlInformation)
+		e.write(m.RecoveryTimeStamp)
+		e.write(m.SNSSAI)
+		e.write(m.HPLMNSNSSAI)
+		e.write(m.ProvideRDSConfigurationInformation)
+		e.write(m.RATType)
+		e.write(m.L2TPTunnelInformation...)
+		e.write(m.L2TPSessionInformation)
+		e.write(m.GroupId)
+		e.write(m.MBSSessionN4mbControlInformation)
+		e.write(m.MBSSessionN4ControlInformation...)
+		e.write(m.DSCPToPPIControlInformation...)
+		e.write(m.TLContainer)
+		e.write(m.TraceCollectionEntityURI)
+		e.write(m.UELevelMeasurementsConfiguration)
+		e.write(m.AlternativeSMFIPAddress)
+		e.write(m.MoQControlInformation)
+		e.write(m.MediaDistributionControlInformation)
+		e.write(m.OtherIEs...)
+	}
+	m.Header.writeHeader(b, e.offset)
+	return e.offset
+}
+
+func (m *SessionEstablishmentRequest) matchesOrder() bool {
 	order := wireOrder(m.Header.Payload)
-	if err := order.validateField(ie.NodeID, m.NodeID); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.FSEID, m.CPFSEID); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.CreatePDR, m.CreatePDR...); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.CreateFAR, m.CreateFAR...); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.CreateURR, m.CreateURR...); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.CreateQER, m.CreateQER...); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.CreateBAR, m.CreateBAR); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.CreateTrafficEndpoint, m.CreateTrafficEndpoint...); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.PDNType, m.PDNType); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.FQCSID, m.FQCSID...); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.UserPlaneInactivityTimer, m.UserPlaneInactivityTimer); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.UserID, m.UserID); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.TraceInformation, m.TraceInformation); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.APNDNN, m.APNDNN); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.CreateMAR, m.CreateMAR...); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.PFCPSEReqFlags, m.PFCPSEReqFlags); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.CreateBridgeRouterInfo, m.CreateBridgeRouterInfo); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.CreateSRR, m.CreateSRR...); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.ProvideATSSSControlInformation, m.ProvideATSSSControlInformation); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.RecoveryTimeStamp, m.RecoveryTimeStamp); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.SNSSAI, m.SNSSAI); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.HPLMNSNSSAI, m.HPLMNSNSSAI); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.ProvideRDSConfigurationInformation, m.ProvideRDSConfigurationInformation); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.RATType, m.RATType); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.L2TPTunnelInformation, m.L2TPTunnelInformation...); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.L2TPSessionInformation, m.L2TPSessionInformation); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.GroupID, m.GroupId); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.MBSSessionN4mbControlInformation, m.MBSSessionN4mbControlInformation); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.MBSSessionN4ControlInformation, m.MBSSessionN4ControlInformation...); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.DSCPToPPIControlInformation, m.DSCPToPPIControlInformation...); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.TLContainer, m.TLContainer); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.URI, m.TraceCollectionEntityURI); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.UELevelMeasurementsConfiguration, m.UELevelMeasurementsConfiguration); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.AlternativeSMFIPAddress, m.AlternativeSMFIPAddress); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.MoQControlInformation, m.MoQControlInformation); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.MediaDistributionControlInformation, m.MediaDistributionControlInformation); err != nil {
-		return err
-	}
-	e, err := marshalMessageTo(m.Header, MsgTypeSessionEstablishmentRequest, m.MarshalLen(), b)
-	if err != nil {
-		return err
-	}
-	if len(m.Header.Payload) != 0 && !order.matches(m.OtherIEs) {
-		return e.write(mergeIEs(m.Header, m.messageIEs())...)
-	}
-	if err := e.write(m.NodeID); err != nil {
-		return err
-	}
-	if err := e.write(m.CPFSEID); err != nil {
-		return err
-	}
-	if err := e.write(m.CreatePDR...); err != nil {
-		return err
-	}
-	if err := e.write(m.CreateFAR...); err != nil {
-		return err
-	}
-	if err := e.write(m.CreateURR...); err != nil {
-		return err
-	}
-	if err := e.write(m.CreateQER...); err != nil {
-		return err
-	}
-	if err := e.write(m.CreateBAR); err != nil {
-		return err
-	}
-	if err := e.write(m.CreateTrafficEndpoint...); err != nil {
-		return err
-	}
-	if err := e.write(m.PDNType); err != nil {
-		return err
-	}
-	if err := e.write(m.FQCSID...); err != nil {
-		return err
-	}
-	if err := e.write(m.UserPlaneInactivityTimer); err != nil {
-		return err
-	}
-	if err := e.write(m.UserID); err != nil {
-		return err
-	}
-	if err := e.write(m.TraceInformation); err != nil {
-		return err
-	}
-	if err := e.write(m.APNDNN); err != nil {
-		return err
-	}
-	if err := e.write(m.CreateMAR...); err != nil {
-		return err
-	}
-	if err := e.write(m.PFCPSEReqFlags); err != nil {
-		return err
-	}
-	if err := e.write(m.CreateBridgeRouterInfo); err != nil {
-		return err
-	}
-	if err := e.write(m.CreateSRR...); err != nil {
-		return err
-	}
-	if err := e.write(m.ProvideATSSSControlInformation); err != nil {
-		return err
-	}
-	if err := e.write(m.RecoveryTimeStamp); err != nil {
-		return err
-	}
-	if err := e.write(m.SNSSAI); err != nil {
-		return err
-	}
-	if err := e.write(m.HPLMNSNSSAI); err != nil {
-		return err
-	}
-	if err := e.write(m.ProvideRDSConfigurationInformation); err != nil {
-		return err
-	}
-	if err := e.write(m.RATType); err != nil {
-		return err
-	}
-	if err := e.write(m.L2TPTunnelInformation...); err != nil {
-		return err
-	}
-	if err := e.write(m.L2TPSessionInformation); err != nil {
-		return err
-	}
-	if err := e.write(m.GroupId); err != nil {
-		return err
-	}
-	if err := e.write(m.MBSSessionN4mbControlInformation); err != nil {
-		return err
-	}
-	if err := e.write(m.MBSSessionN4ControlInformation...); err != nil {
-		return err
-	}
-	if err := e.write(m.DSCPToPPIControlInformation...); err != nil {
-		return err
-	}
-	if err := e.write(m.TLContainer); err != nil {
-		return err
-	}
-	if err := e.write(m.TraceCollectionEntityURI); err != nil {
-		return err
-	}
-	if err := e.write(m.UELevelMeasurementsConfiguration); err != nil {
-		return err
-	}
-	if err := e.write(m.AlternativeSMFIPAddress); err != nil {
-		return err
-	}
-	if err := e.write(m.MoQControlInformation); err != nil {
-		return err
-	}
-	if err := e.write(m.MediaDistributionControlInformation); err != nil {
-		return err
-	}
-	return e.write(m.OtherIEs...)
+	order.consume(m.NodeID)
+	order.consume(m.CPFSEID)
+	order.consume(m.CreatePDR...)
+	order.consume(m.CreateFAR...)
+	order.consume(m.CreateURR...)
+	order.consume(m.CreateQER...)
+	order.consume(m.CreateBAR)
+	order.consume(m.CreateTrafficEndpoint...)
+	order.consume(m.PDNType)
+	order.consume(m.FQCSID...)
+	order.consume(m.UserPlaneInactivityTimer)
+	order.consume(m.UserID)
+	order.consume(m.TraceInformation)
+	order.consume(m.APNDNN)
+	order.consume(m.CreateMAR...)
+	order.consume(m.PFCPSEReqFlags)
+	order.consume(m.CreateBridgeRouterInfo)
+	order.consume(m.CreateSRR...)
+	order.consume(m.ProvideATSSSControlInformation)
+	order.consume(m.RecoveryTimeStamp)
+	order.consume(m.SNSSAI)
+	order.consume(m.HPLMNSNSSAI)
+	order.consume(m.ProvideRDSConfigurationInformation)
+	order.consume(m.RATType)
+	order.consume(m.L2TPTunnelInformation...)
+	order.consume(m.L2TPSessionInformation)
+	order.consume(m.GroupId)
+	order.consume(m.MBSSessionN4mbControlInformation)
+	order.consume(m.MBSSessionN4ControlInformation...)
+	order.consume(m.DSCPToPPIControlInformation...)
+	order.consume(m.TLContainer)
+	order.consume(m.TraceCollectionEntityURI)
+	order.consume(m.UELevelMeasurementsConfiguration)
+	order.consume(m.AlternativeSMFIPAddress)
+	order.consume(m.MoQControlInformation)
+	order.consume(m.MediaDistributionControlInformation)
+	return order.matches(m.OtherIEs)
 }
 
 // ParseSessionEstablishmentRequest decodes one complete PFCP Session Establishment Request frame.

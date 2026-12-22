@@ -54,7 +54,7 @@ func (f *L2TPSessionInformationFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(L2TPSessionInformation, err)
 	}
-	return NewL2TPSessionInformation(f.children()...)
+	return &IE{Type: L2TPSessionInformation, ChildIEs: f.children()}
 }
 
 func (f *L2TPSessionInformationFields) validateFields() error {
@@ -159,19 +159,26 @@ func (f *L2TPSessionInformationFields) encodeChildren(e *groupEncoder) error {
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *L2TPSessionInformationFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.CallingNumber)
-	children = append(children, f.CalledNumber)
-	children = append(children, f.MaximumReceiveUnit)
-	children = append(children, f.L2TPSessionIndications)
-	children = append(children, f.L2TPUserAuthentication)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.CallingNumber)
+	n += countChildren(f.CalledNumber)
+	n += countChildren(f.MaximumReceiveUnit)
+	n += countChildren(f.L2TPSessionIndications)
+	n += countChildren(f.L2TPUserAuthentication)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.CallingNumber)
+	b.Add(f.CalledNumber)
+	b.Add(f.MaximumReceiveUnit)
+	b.Add(f.L2TPSessionIndications)
+	b.Add(f.L2TPUserAuthentication)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *L2TPSessionInformationFields) addIEs(children []*IE) {

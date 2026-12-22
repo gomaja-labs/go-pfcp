@@ -58,7 +58,7 @@ func (f *HeaderHandlingReportingControlInfoFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(HeaderHandlingReportingControlInfo, err)
 	}
-	return NewHeaderHandlingReportingControlInfo(f.children()...)
+	return &IE{Type: HeaderHandlingReportingControlInfo, ChildIEs: f.children()}
 }
 
 func (f *HeaderHandlingReportingControlInfoFields) validateFields() error {
@@ -177,21 +177,30 @@ func (f *HeaderHandlingReportingControlInfoFields) encodeChildren(e *groupEncode
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *HeaderHandlingReportingControlInfoFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.ReportingEndpointID)
-	children = append(children, f.MinimumWaitTime)
-	children = append(children, f.ReportingSuggestionInfo)
-	children = append(children, f.EventNotificationURI)
-	children = append(children, f.NotificationBindingIndication)
-	children = append(children, f.NotificationCorrelationID)
-	children = append(children, f.HeaderHandlingReportingIndication)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.ReportingEndpointID)
+	n += countChildren(f.MinimumWaitTime)
+	n += countChildren(f.ReportingSuggestionInfo)
+	n += countChildren(f.EventNotificationURI)
+	n += countChildren(f.NotificationBindingIndication)
+	n += countChildren(f.NotificationCorrelationID)
+	n += countChildren(f.HeaderHandlingReportingIndication)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.ReportingEndpointID)
+	b.Add(f.MinimumWaitTime)
+	b.Add(f.ReportingSuggestionInfo)
+	b.Add(f.EventNotificationURI)
+	b.Add(f.NotificationBindingIndication)
+	b.Add(f.NotificationCorrelationID)
+	b.Add(f.HeaderHandlingReportingIndication)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *HeaderHandlingReportingControlInfoFields) addIEs(children []*IE) {

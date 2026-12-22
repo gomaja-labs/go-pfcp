@@ -44,7 +44,7 @@ func (f *RemoveTrafficEndpointFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(RemoveTrafficEndpoint, err)
 	}
-	return NewRemoveTrafficEndpoint(f.children()...)
+	return &IE{Type: RemoveTrafficEndpoint, ChildIEs: f.children()}
 }
 
 func (f *RemoveTrafficEndpointFields) validateFields() error {
@@ -121,15 +121,18 @@ func (f *RemoveTrafficEndpointFields) encodeChildren(e *groupEncoder) error {
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *RemoveTrafficEndpointFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.TrafficEndpointID)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.TrafficEndpointID)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.TrafficEndpointID)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *RemoveTrafficEndpointFields) addIEs(children []*IE) {

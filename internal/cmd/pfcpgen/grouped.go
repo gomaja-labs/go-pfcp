@@ -185,7 +185,7 @@ func (i *IE) {{.Name}}() (*{{.Name}}Fields,error) {
 func (f *{{.Name}}Fields) IE() *IE {
  if f==nil {return newInvalidIE({{.Name}},ErrIENotFound)}
  if err:=f.validateFields();err!=nil {return newInvalidIE({{.Name}},err)}
- return New{{.Name}}(f.children()...)
+ return &IE{Type:{{.Name}}, ChildIEs:f.children()}
 }
 
 func (f *{{.Name}}Fields) validateFields() error {
@@ -230,14 +230,17 @@ func (f *{{.Name}}Fields) MarshalTo(b []byte) error {
 
 func (f *{{.Name}}Fields) encodeChildren(e *groupEncoder) error {
  {{range .Fields}}if err:=e.add(f.{{.Name}}{{if .Slice}}...{{end}}); err!=nil {return err}
- {{end}}if err:=e.add(f.OtherIEs...);err!=nil {return extraChildError(err,f.children(),len(f.OtherIEs))}
+ {{end}}if err:=e.add(f.OtherIEs...);err!=nil {return extraChildError(err,f.children(),countChildren(f.OtherIEs...))}
  return nil
 }
 
 func (f *{{.Name}}Fields) children() []*IE {
- var children []*IE
- {{range .Fields}}children=append(children,f.{{.Name}}{{if .Slice}}...{{end}})
- {{end}}return append(children,f.OtherIEs...)
+ n:=countChildren(f.OtherIEs...)
+ {{range .Fields}}n+=countChildren(f.{{.Name}}{{if .Slice}}...{{end}})
+ {{end}}b:=Builder{children:make([]*IE,0,n)}
+ {{range .Fields}}b.Add(f.{{.Name}}{{if .Slice}}...{{end}})
+ {{end}}b.Add(f.OtherIEs...)
+ return b.Take()
 }
 
 func (f *{{.Name}}Fields) addIEs(children []*IE) {

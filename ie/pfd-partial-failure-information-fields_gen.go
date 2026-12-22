@@ -48,7 +48,7 @@ func (f *PFDPartialFailureInformationFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(PFDPartialFailureInformation, err)
 	}
-	return NewPFDPartialFailureInformation(f.children()...)
+	return &IE{Type: PFDPartialFailureInformation, ChildIEs: f.children()}
 }
 
 func (f *PFDPartialFailureInformationFields) validateFields() error {
@@ -132,16 +132,20 @@ func (f *PFDPartialFailureInformationFields) encodeChildren(e *groupEncoder) err
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *PFDPartialFailureInformationFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.ApplicationID)
-	children = append(children, f.FailureCause)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.ApplicationID)
+	n += countChildren(f.FailureCause)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.ApplicationID)
+	b.Add(f.FailureCause)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *PFDPartialFailureInformationFields) addIEs(children []*IE) {

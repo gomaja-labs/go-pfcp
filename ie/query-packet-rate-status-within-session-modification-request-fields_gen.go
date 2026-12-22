@@ -46,7 +46,7 @@ func (f *QueryPacketRateStatusWithinSessionModificationRequestFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(QueryPacketRateStatusWithinSessionModificationRequest, err)
 	}
-	return NewQueryPacketRateStatusWithinSessionModificationRequest(f.children()...)
+	return &IE{Type: QueryPacketRateStatusWithinSessionModificationRequest, ChildIEs: f.children()}
 }
 
 func (f *QueryPacketRateStatusWithinSessionModificationRequestFields) validateFields() error {
@@ -123,15 +123,18 @@ func (f *QueryPacketRateStatusWithinSessionModificationRequestFields) encodeChil
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *QueryPacketRateStatusWithinSessionModificationRequestFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.QERID)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.QERID)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.QERID)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *QueryPacketRateStatusWithinSessionModificationRequestFields) addIEs(children []*IE) {

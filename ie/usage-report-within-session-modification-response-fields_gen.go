@@ -68,7 +68,7 @@ func (f *UsageReportWithinSessionModificationResponseFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(UsageReportWithinSessionModificationResponse, err)
 	}
-	return NewUsageReportWithinSessionModificationResponse(f.children()...)
+	return &IE{Type: UsageReportWithinSessionModificationResponse, ChildIEs: f.children()}
 }
 
 func (f *UsageReportWithinSessionModificationResponseFields) validateFields() error {
@@ -222,26 +222,40 @@ func (f *UsageReportWithinSessionModificationResponseFields) encodeChildren(e *g
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *UsageReportWithinSessionModificationResponseFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.URRID)
-	children = append(children, f.URSEQN)
-	children = append(children, f.UsageReportTrigger)
-	children = append(children, f.StartTime)
-	children = append(children, f.EndTime)
-	children = append(children, f.VolumeMeasurement)
-	children = append(children, f.DurationMeasurement)
-	children = append(children, f.TimeOfFirstPacket)
-	children = append(children, f.TimeOfLastPacket)
-	children = append(children, f.UsageInformation)
-	children = append(children, f.QueryURRReference)
-	children = append(children, f.EthernetTrafficInformation)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.URRID)
+	n += countChildren(f.URSEQN)
+	n += countChildren(f.UsageReportTrigger)
+	n += countChildren(f.StartTime)
+	n += countChildren(f.EndTime)
+	n += countChildren(f.VolumeMeasurement)
+	n += countChildren(f.DurationMeasurement)
+	n += countChildren(f.TimeOfFirstPacket)
+	n += countChildren(f.TimeOfLastPacket)
+	n += countChildren(f.UsageInformation)
+	n += countChildren(f.QueryURRReference)
+	n += countChildren(f.EthernetTrafficInformation)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.URRID)
+	b.Add(f.URSEQN)
+	b.Add(f.UsageReportTrigger)
+	b.Add(f.StartTime)
+	b.Add(f.EndTime)
+	b.Add(f.VolumeMeasurement)
+	b.Add(f.DurationMeasurement)
+	b.Add(f.TimeOfFirstPacket)
+	b.Add(f.TimeOfLastPacket)
+	b.Add(f.UsageInformation)
+	b.Add(f.QueryURRReference)
+	b.Add(f.EthernetTrafficInformation)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *UsageReportWithinSessionModificationResponseFields) addIEs(children []*IE) {

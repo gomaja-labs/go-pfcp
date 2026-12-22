@@ -108,9 +108,6 @@ func unmarshalFrame(m frameMessage, h *Header, expected uint8, strict bool, d *i
 	if expected != 0 && h.Type != expected {
 		return ErrInvalidHeader
 	}
-	if h.Type == MsgTypeVersionNotSupportedResponse && len(h.Payload) != 0 {
-		return ErrInvalidLength
-	}
 	var ies []*ie.IE
 	var err error
 	if strict {

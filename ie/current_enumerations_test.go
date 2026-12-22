@@ -41,6 +41,8 @@ func TestCurrentEnumerations(t *testing.T) {
 		{"tgpp-interface-type.go", "TGPPInterfaceTypeN6mbNmb9", 29},
 		{"tgpp-interface-type.go", "TGPPInterfaceTypeN3mb", 30},
 		{"tgpp-interface-type.go", "TGPPInterfaceTypeN19mb", 31},
+		{"steering-functionality.go", "SteeringFunctionalityATSSSLL", 0},
+		{"steering-functionality.go", "SteeringFunctionalityMPTCP", 1},
 		{"steering-functionality.go", "SteeringFunctionalityMPQUICUDP", 2},
 		{"steering-functionality.go", "SteeringFunctionalityMPQUICIP", 3},
 		{"steering-functionality.go", "SteeringFunctionalityMPQUICE", 4},

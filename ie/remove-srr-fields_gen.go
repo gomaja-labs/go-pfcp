@@ -44,7 +44,7 @@ func (f *RemoveSRRFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(RemoveSRR, err)
 	}
-	return NewRemoveSRR(f.children()...)
+	return &IE{Type: RemoveSRR, ChildIEs: f.children()}
 }
 
 func (f *RemoveSRRFields) validateFields() error {
@@ -121,15 +121,18 @@ func (f *RemoveSRRFields) encodeChildren(e *groupEncoder) error {
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *RemoveSRRFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.SRRID)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.SRRID)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.SRRID)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *RemoveSRRFields) addIEs(children []*IE) {

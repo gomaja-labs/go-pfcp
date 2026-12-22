@@ -54,7 +54,7 @@ func (f *HeaderHandlingControlRuleFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(HeaderHandlingControlRule, err)
 	}
-	return NewHeaderHandlingControlRule(f.children()...)
+	return &IE{Type: HeaderHandlingControlRule, ChildIEs: f.children()}
 }
 
 func (f *HeaderHandlingControlRuleFields) validateFields() error {
@@ -169,19 +169,26 @@ func (f *HeaderHandlingControlRuleFields) encodeChildren(e *groupEncoder) error 
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *HeaderHandlingControlRuleFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.HeaderHandlingControlRuleID)
-	children = append(children, f.HeaderDetectionReference)
-	children = append(children, f.HeaderDetectionSupportInformation)
-	children = append(children, f.HeaderHandlingReportingControlInfo...)
-	children = append(children, f.HeaderHandlingControlInformation...)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.HeaderHandlingControlRuleID)
+	n += countChildren(f.HeaderDetectionReference)
+	n += countChildren(f.HeaderDetectionSupportInformation)
+	n += countChildren(f.HeaderHandlingReportingControlInfo...)
+	n += countChildren(f.HeaderHandlingControlInformation...)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.HeaderHandlingControlRuleID)
+	b.Add(f.HeaderDetectionReference)
+	b.Add(f.HeaderDetectionSupportInformation)
+	b.Add(f.HeaderHandlingReportingControlInfo...)
+	b.Add(f.HeaderHandlingControlInformation...)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *HeaderHandlingControlRuleFields) addIEs(children []*IE) {
