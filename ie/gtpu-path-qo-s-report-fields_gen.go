@@ -38,7 +38,7 @@ func (i *IE) GTPUPathQoSReport() (*GTPUPathQoSReportFields, error) {
 	}
 	children, err := groupedChildren(i)
 	if err != nil {
-		return nil, withDecodePath(i.Type, err)
+		return nil, err
 	}
 	f := &GTPUPathQoSReportFields{}
 	f.addIEs(children)
@@ -51,47 +51,56 @@ func (f *GTPUPathQoSReportFields) IE() *IE {
 	if f == nil {
 		return newInvalidIE(GTPUPathQoSReport, ErrIENotFound)
 	}
-	if err := validateField(RemoteGTPUPeer, f.RemoteGTPUPeer); err != nil {
-		return newInvalidIE(GTPUPathQoSReport, err)
-	}
-	if err := validateField(GTPUPathInterfaceType, f.GTPUPathInterfaceType); err != nil {
-		return newInvalidIE(GTPUPathQoSReport, err)
-	}
-	if err := validateField(QoSReportTrigger, f.QoSReportTrigger); err != nil {
-		return newInvalidIE(GTPUPathQoSReport, err)
-	}
-	if err := validateField(EventTimeStamp, f.TimeStamp); err != nil {
-		return newInvalidIE(GTPUPathQoSReport, err)
-	}
-	if err := validateField(StartTime, f.StartTime); err != nil {
-		return newInvalidIE(GTPUPathQoSReport, err)
-	}
-	if err := validateField(QoSInformationInGTPUPathQoSReport, f.QoSInformation...); err != nil {
+	if err := f.validateFields(); err != nil {
 		return newInvalidIE(GTPUPathQoSReport, err)
 	}
 	return NewGTPUPathQoSReport(f.children()...)
 }
 
+func (f *GTPUPathQoSReportFields) validateFields() error {
+	if err := validateField(RemoteGTPUPeer, f.RemoteGTPUPeer); err != nil {
+		return err
+	}
+	if err := validateField(GTPUPathInterfaceType, f.GTPUPathInterfaceType); err != nil {
+		return err
+	}
+	if err := validateField(QoSReportTrigger, f.QoSReportTrigger); err != nil {
+		return err
+	}
+	if err := validateField(EventTimeStamp, f.TimeStamp); err != nil {
+		return err
+	}
+	if err := validateField(StartTime, f.StartTime); err != nil {
+		return err
+	}
+	if err := validateField(QoSInformationInGTPUPathQoSReport, f.QoSInformation...); err != nil {
+		return err
+	}
+	return nil
+}
+
 // ParseGTPUPathQoSReportFields decodes the value (concatenated child IEs, without a parent header).
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseGTPUPathQoSReportFields(b []byte) (*GTPUPathQoSReportFields, error) {
-	f := &GTPUPathQoSReportFields{}
-	if err := f.UnmarshalBinary(b); err != nil {
+	children, err := parseGroupedFields(GTPUPathQoSReport, b, false)
+	if err != nil {
 		return nil, err
 	}
+	f := &GTPUPathQoSReportFields{}
+	f.addIEs(children)
 	return f, nil
 }
 
 // UnmarshalBinary replaces the fields with decoded children, accepting any order.
 // A decoding error leaves the receiver unchanged.
-// Decoding borrows b; keep b unchanged while the fields are in use.
+// All retained children own their input octets.
 func (f *GTPUPathQoSReportFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	children, err := parseGroupedFields(GTPUPathQoSReport, b)
+	children, err := parseGroupedFields(GTPUPathQoSReport, b, true)
 	if err != nil {
-		return withDecodePath(GTPUPathQoSReport, err)
+		return err
 	}
 	*f = GTPUPathQoSReportFields{}
 	f.addIEs(children)
@@ -103,7 +112,25 @@ func (f *GTPUPathQoSReportFields) MarshalLen() int {
 	if f == nil {
 		return 0
 	}
-	return f.IE().MarshalLen() - 4
+	var n int
+	n += f.RemoteGTPUPeer.MarshalLen()
+	n += f.GTPUPathInterfaceType.MarshalLen()
+	n += f.QoSReportTrigger.MarshalLen()
+	n += f.TimeStamp.MarshalLen()
+	n += f.StartTime.MarshalLen()
+	for _, c := range f.QoSInformation {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	for _, c := range f.OtherIEs {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	return n
 }
 
 // MarshalTo encodes the value in table order without modifying the receiver.
@@ -111,7 +138,42 @@ func (f *GTPUPathQoSReportFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	return marshalGroupedFields(f.IE(), b)
+	if err := f.validateFields(); err != nil {
+		return err
+	}
+	e := groupEncoder{typ: GTPUPathQoSReport}
+	if err := f.encodeChildren(&e); err != nil {
+		return err
+	}
+	if err := e.destination(b); err != nil {
+		return err
+	}
+	return f.encodeChildren(&e)
+}
+
+func (f *GTPUPathQoSReportFields) encodeChildren(e *groupEncoder) error {
+	if err := e.add(f.RemoteGTPUPeer); err != nil {
+		return err
+	}
+	if err := e.add(f.GTPUPathInterfaceType); err != nil {
+		return err
+	}
+	if err := e.add(f.QoSReportTrigger); err != nil {
+		return err
+	}
+	if err := e.add(f.TimeStamp); err != nil {
+		return err
+	}
+	if err := e.add(f.StartTime); err != nil {
+		return err
+	}
+	if err := e.add(f.QoSInformation...); err != nil {
+		return err
+	}
+	if err := e.add(f.OtherIEs...); err != nil {
+		return extraChildError(err, f.children(), len(f.OtherIEs))
+	}
+	return nil
 }
 
 func (f *GTPUPathQoSReportFields) children() []*IE {

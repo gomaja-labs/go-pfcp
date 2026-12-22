@@ -2,7 +2,11 @@
 
 package message
 
-import "github.com/gomaja-labs/go-pfcp/ie"
+import (
+	"log/slog"
+
+	"github.com/gomaja-labs/go-pfcp/ie"
+)
 
 // NodeReportRequest represents PFCP Node Report Request.
 // TS 29.244 V20.2.0 Table 7.4.5.1.1-1, clause 7.4.5.1.1.
@@ -48,41 +52,76 @@ func (m *NodeReportRequest) MarshalTo(b []byte) error {
 	if m == nil || m.Header == nil {
 		return ErrNilMessage
 	}
-	if err := validateField(ie.NodeID, m.NodeID); err != nil {
+	order := wireOrder(m.Header.Payload)
+	if err := order.validateField(ie.NodeID, m.NodeID); err != nil {
 		return err
 	}
-	if err := validateField(ie.NodeReportType, m.NodeReportType); err != nil {
+	if err := order.validateField(ie.NodeReportType, m.NodeReportType); err != nil {
 		return err
 	}
-	if err := validateField(ie.VendorSpecificNodeReportType, m.VendorSpecificNodeReportType); err != nil {
+	if err := order.validateField(ie.VendorSpecificNodeReportType, m.VendorSpecificNodeReportType); err != nil {
 		return err
 	}
-	if err := validateField(ie.UserPlanePathFailureReport, m.UserPlanePathFailureReport); err != nil {
+	if err := order.validateField(ie.UserPlanePathFailureReport, m.UserPlanePathFailureReport); err != nil {
 		return err
 	}
-	if err := validateField(ie.UserPlanePathRecoveryReport, m.UserPlanePathRecoveryReport); err != nil {
+	if err := order.validateField(ie.UserPlanePathRecoveryReport, m.UserPlanePathRecoveryReport); err != nil {
 		return err
 	}
-	if err := validateField(ie.ClockDriftReport, m.ClockDriftReport...); err != nil {
+	if err := order.validateField(ie.ClockDriftReport, m.ClockDriftReport...); err != nil {
 		return err
 	}
-	if err := validateField(ie.GTPUPathQoSReport, m.GTPUPathQoSReport...); err != nil {
+	if err := order.validateField(ie.GTPUPathQoSReport, m.GTPUPathQoSReport...); err != nil {
 		return err
 	}
-	if err := validateField(ie.PeerUPRestartReport, m.PeerUPRestartReport); err != nil {
+	if err := order.validateField(ie.PeerUPRestartReport, m.PeerUPRestartReport); err != nil {
 		return err
 	}
-	if err := validateField(ie.N6DelayMeasurementReportPFCPNodeReportRequest, m.N6DelayMeasurementReport...); err != nil {
+	if err := order.validateField(ie.N6DelayMeasurementReportPFCPNodeReportRequest, m.N6DelayMeasurementReport...); err != nil {
 		return err
 	}
-	return marshalMessageTo(m.Header, MsgTypeNodeReportRequest, m.messageIEs(), b)
+	e, err := marshalMessageTo(m.Header, MsgTypeNodeReportRequest, m.MarshalLen(), b)
+	if err != nil {
+		return err
+	}
+	if len(m.Header.Payload) != 0 && !order.matches(m.OtherIEs) {
+		return e.write(mergeIEs(m.Header, m.messageIEs())...)
+	}
+	if err := e.write(m.NodeID); err != nil {
+		return err
+	}
+	if err := e.write(m.NodeReportType); err != nil {
+		return err
+	}
+	if err := e.write(m.VendorSpecificNodeReportType); err != nil {
+		return err
+	}
+	if err := e.write(m.UserPlanePathFailureReport); err != nil {
+		return err
+	}
+	if err := e.write(m.UserPlanePathRecoveryReport); err != nil {
+		return err
+	}
+	if err := e.write(m.ClockDriftReport...); err != nil {
+		return err
+	}
+	if err := e.write(m.GTPUPathQoSReport...); err != nil {
+		return err
+	}
+	if err := e.write(m.PeerUPRestartReport); err != nil {
+		return err
+	}
+	if err := e.write(m.N6DelayMeasurementReport...); err != nil {
+		return err
+	}
+	return e.write(m.OtherIEs...)
 }
 
 // ParseNodeReportRequest decodes one complete PFCP Node Report Request frame.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseNodeReportRequest(b []byte) (*NodeReportRequest, error) {
 	m := &NodeReportRequest{}
-	if err := m.UnmarshalBinary(b); err != nil {
+	if err := decodeTyped(m, b, MsgTypeNodeReportRequest, false); err != nil {
 		return nil, err
 	}
 	return m, nil
@@ -90,22 +129,17 @@ func ParseNodeReportRequest(b []byte) (*NodeReportRequest, error) {
 
 // UnmarshalBinary replaces the message with one decoded frame. IE presence and
 // conditional applicability remain the application's responsibility.
-// Decoding borrows b; keep b unchanged while the message is in use.
+// All retained octets are copied. A failed decode leaves the receiver unchanged.
 func (m *NodeReportRequest) UnmarshalBinary(b []byte) error {
 	if m == nil {
 		return ErrNilMessage
 	}
-	h, err := parseMessageHeader(b, MsgTypeNodeReportRequest)
-	if err != nil {
-		return err
-	}
-	ies, err := ie.ParseMessageIEs(h.Payload)
-	if err != nil {
-		return err
-	}
+	return decodeTyped(m, b, MsgTypeNodeReportRequest, true)
+}
+
+func (m *NodeReportRequest) setFrame(h *Header, ies []*ie.IE) {
 	*m = NodeReportRequest{Header: h}
 	m.addIEs(ies)
-	return nil
 }
 
 // MarshalLen returns the encoded size, or zero for a nil message/header.
@@ -113,7 +147,38 @@ func (m *NodeReportRequest) MarshalLen() int {
 	if m == nil || m.Header == nil {
 		return 0
 	}
-	return messageLen(m.Header, m.messageIEs())
+	n := m.Header.headerLen()
+	n += m.NodeID.MarshalLen()
+	n += m.NodeReportType.MarshalLen()
+	n += m.VendorSpecificNodeReportType.MarshalLen()
+	n += m.UserPlanePathFailureReport.MarshalLen()
+	n += m.UserPlanePathRecoveryReport.MarshalLen()
+	for _, i := range m.ClockDriftReport {
+		n += i.MarshalLen()
+		if n > maxFrameSize {
+			return n
+		}
+	}
+	for _, i := range m.GTPUPathQoSReport {
+		n += i.MarshalLen()
+		if n > maxFrameSize {
+			return n
+		}
+	}
+	n += m.PeerUPRestartReport.MarshalLen()
+	for _, i := range m.N6DelayMeasurementReport {
+		n += i.MarshalLen()
+		if n > maxFrameSize {
+			return n
+		}
+	}
+	for _, i := range m.OtherIEs {
+		n += i.MarshalLen()
+		if n > maxFrameSize {
+			return n
+		}
+	}
+	return n
 }
 
 // MessageTypeName returns the message's specification name.
@@ -214,21 +279,59 @@ func (m *NodeReportRequest) String() string {
 	return m.Header.String()
 }
 
-func (m *NodeReportRequest) messageIEs() []*ie.IE {
+// LogValue returns the header metadata and top-level IE count.
+func (m *NodeReportRequest) LogValue() slog.Value {
+	if m == nil {
+		return slog.Value{}
+	}
+	return messageLog(m.Header, m.ieCount())
+}
+
+func (m *NodeReportRequest) messageHeader() *Header {
 	if m == nil {
 		return nil
 	}
-	var ies []*ie.IE
-	ies = append(ies, m.NodeID)
-	ies = append(ies, m.NodeReportType)
-	ies = append(ies, m.VendorSpecificNodeReportType)
-	ies = append(ies, m.UserPlanePathFailureReport)
-	ies = append(ies, m.UserPlanePathRecoveryReport)
-	ies = append(ies, m.ClockDriftReport...)
-	ies = append(ies, m.GTPUPathQoSReport...)
-	ies = append(ies, m.PeerUPRestartReport)
-	ies = append(ies, m.N6DelayMeasurementReport...)
-	return append(ies, m.OtherIEs...)
+	return m.Header
+}
+
+func (m *NodeReportRequest) ieCount() int {
+	n := countIEs(m.OtherIEs)
+	if m.NodeID != nil {
+		n++
+	}
+	if m.NodeReportType != nil {
+		n++
+	}
+	if m.VendorSpecificNodeReportType != nil {
+		n++
+	}
+	if m.UserPlanePathFailureReport != nil {
+		n++
+	}
+	if m.UserPlanePathRecoveryReport != nil {
+		n++
+	}
+	n += countIEs(m.ClockDriftReport)
+	n += countIEs(m.GTPUPathQoSReport)
+	if m.PeerUPRestartReport != nil {
+		n++
+	}
+	n += countIEs(m.N6DelayMeasurementReport)
+	return n
+}
+
+func (m *NodeReportRequest) messageIEs() []*ie.IE {
+	ies := make([]*ie.IE, 0, m.ieCount())
+	ies = appendIEs(ies, m.NodeID)
+	ies = appendIEs(ies, m.NodeReportType)
+	ies = appendIEs(ies, m.VendorSpecificNodeReportType)
+	ies = appendIEs(ies, m.UserPlanePathFailureReport)
+	ies = appendIEs(ies, m.UserPlanePathRecoveryReport)
+	ies = appendIEs(ies, m.ClockDriftReport...)
+	ies = appendIEs(ies, m.GTPUPathQoSReport...)
+	ies = appendIEs(ies, m.PeerUPRestartReport)
+	ies = appendIEs(ies, m.N6DelayMeasurementReport...)
+	return appendIEs(ies, m.OtherIEs...)
 }
 
 func (m *NodeReportRequest) addIEs(ies []*ie.IE) {

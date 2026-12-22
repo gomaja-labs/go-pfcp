@@ -5,6 +5,7 @@
 package ie
 
 import (
+	"bytes"
 	"io"
 	"net"
 )
@@ -75,7 +76,7 @@ func NewMACAddressesRemovedFields(ctag, stag *IE, macs ...net.HardwareAddr) *MAC
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseMACAddressesRemovedFields(b []byte) (*MACAddressesRemovedFields, error) {
 	f := &MACAddressesRemovedFields{}
-	if err := f.UnmarshalBinary(b); err != nil {
+	if err := f.unmarshalBorrowed(b); err != nil {
 		return nil, err
 	}
 	return f, nil
@@ -84,8 +85,12 @@ func ParseMACAddressesRemovedFields(b []byte) (*MACAddressesRemovedFields, error
 // UnmarshalBinary replaces the fields only after successful decoding.
 // TS 29.244 V20.2.0 clause 8.2.104: exactly count MAC addresses,
 // followed by independently length-prefixed C-TAG and S-TAG values.
-// Decoding may borrow b; keep b unchanged while the result is in use.
+// The decoded fields retain no references to b.
 func (f *MACAddressesRemovedFields) UnmarshalBinary(b []byte) error {
+	return f.unmarshalBorrowed(bytes.Clone(b))
+}
+
+func (f *MACAddressesRemovedFields) unmarshalBorrowed(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}

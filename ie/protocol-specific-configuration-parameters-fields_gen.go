@@ -42,7 +42,7 @@ func (i *IE) ProtocolSpecificConfigurationParameters() (*ProtocolSpecificConfigu
 	}
 	children, err := groupedChildren(i)
 	if err != nil {
-		return nil, withDecodePath(i.Type, err)
+		return nil, err
 	}
 	f := &ProtocolSpecificConfigurationParametersFields{}
 	f.addIEs(children)
@@ -55,50 +55,59 @@ func (f *ProtocolSpecificConfigurationParametersFields) IE() *IE {
 	if f == nil {
 		return newInvalidIE(ProtocolSpecificConfigurationParameters, ErrIENotFound)
 	}
-	if err := validateField(N6DelayMeasurementProtocols, f.MeasurementProtocol); err != nil {
-		return newInvalidIE(ProtocolSpecificConfigurationParameters, err)
-	}
-	if err := validateField(MeasurementEndpointPortNumber, f.MeasurementEndPointPortNumber); err != nil {
-		return newInvalidIE(ProtocolSpecificConfigurationParameters, err)
-	}
-	if err := validateField(SecurityModeSTAMP, f.SecurityModeSTAMP); err != nil {
-		return newInvalidIE(ProtocolSpecificConfigurationParameters, err)
-	}
-	if err := validateField(HMACKeySTAMP, f.HMACKeySTAMP); err != nil {
-		return newInvalidIE(ProtocolSpecificConfigurationParameters, err)
-	}
-	if err := validateField(SessionReflectorModeSTAMP, f.SessionReflectorModeSTAMP); err != nil {
-		return newInvalidIE(ProtocolSpecificConfigurationParameters, err)
-	}
-	if err := validateField(SecurityModeOWAMPOrTWAMP, f.SecurityModeOWAMPOrTWAMP); err != nil {
-		return newInvalidIE(ProtocolSpecificConfigurationParameters, err)
-	}
-	if err := validateField(KeyIDAndSharedSecretOWAMPOrTWAMP, f.KeyIDAndSharedSecretOWAMPOrTWAMP...); err != nil {
+	if err := f.validateFields(); err != nil {
 		return newInvalidIE(ProtocolSpecificConfigurationParameters, err)
 	}
 	return NewProtocolSpecificConfigurationParameters(f.children()...)
 }
 
+func (f *ProtocolSpecificConfigurationParametersFields) validateFields() error {
+	if err := validateField(N6DelayMeasurementProtocols, f.MeasurementProtocol); err != nil {
+		return err
+	}
+	if err := validateField(MeasurementEndpointPortNumber, f.MeasurementEndPointPortNumber); err != nil {
+		return err
+	}
+	if err := validateField(SecurityModeSTAMP, f.SecurityModeSTAMP); err != nil {
+		return err
+	}
+	if err := validateField(HMACKeySTAMP, f.HMACKeySTAMP); err != nil {
+		return err
+	}
+	if err := validateField(SessionReflectorModeSTAMP, f.SessionReflectorModeSTAMP); err != nil {
+		return err
+	}
+	if err := validateField(SecurityModeOWAMPOrTWAMP, f.SecurityModeOWAMPOrTWAMP); err != nil {
+		return err
+	}
+	if err := validateField(KeyIDAndSharedSecretOWAMPOrTWAMP, f.KeyIDAndSharedSecretOWAMPOrTWAMP...); err != nil {
+		return err
+	}
+	return nil
+}
+
 // ParseProtocolSpecificConfigurationParametersFields decodes the value (concatenated child IEs, without a parent header).
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseProtocolSpecificConfigurationParametersFields(b []byte) (*ProtocolSpecificConfigurationParametersFields, error) {
-	f := &ProtocolSpecificConfigurationParametersFields{}
-	if err := f.UnmarshalBinary(b); err != nil {
+	children, err := parseGroupedFields(ProtocolSpecificConfigurationParameters, b, false)
+	if err != nil {
 		return nil, err
 	}
+	f := &ProtocolSpecificConfigurationParametersFields{}
+	f.addIEs(children)
 	return f, nil
 }
 
 // UnmarshalBinary replaces the fields with decoded children, accepting any order.
 // A decoding error leaves the receiver unchanged.
-// Decoding borrows b; keep b unchanged while the fields are in use.
+// All retained children own their input octets.
 func (f *ProtocolSpecificConfigurationParametersFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	children, err := parseGroupedFields(ProtocolSpecificConfigurationParameters, b)
+	children, err := parseGroupedFields(ProtocolSpecificConfigurationParameters, b, true)
 	if err != nil {
-		return withDecodePath(ProtocolSpecificConfigurationParameters, err)
+		return err
 	}
 	*f = ProtocolSpecificConfigurationParametersFields{}
 	f.addIEs(children)
@@ -110,7 +119,26 @@ func (f *ProtocolSpecificConfigurationParametersFields) MarshalLen() int {
 	if f == nil {
 		return 0
 	}
-	return f.IE().MarshalLen() - 4
+	var n int
+	n += f.MeasurementProtocol.MarshalLen()
+	n += f.MeasurementEndPointPortNumber.MarshalLen()
+	n += f.SecurityModeSTAMP.MarshalLen()
+	n += f.HMACKeySTAMP.MarshalLen()
+	n += f.SessionReflectorModeSTAMP.MarshalLen()
+	n += f.SecurityModeOWAMPOrTWAMP.MarshalLen()
+	for _, c := range f.KeyIDAndSharedSecretOWAMPOrTWAMP {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	for _, c := range f.OtherIEs {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	return n
 }
 
 // MarshalTo encodes the value in table order without modifying the receiver.
@@ -118,7 +146,45 @@ func (f *ProtocolSpecificConfigurationParametersFields) MarshalTo(b []byte) erro
 	if f == nil {
 		return ErrIENotFound
 	}
-	return marshalGroupedFields(f.IE(), b)
+	if err := f.validateFields(); err != nil {
+		return err
+	}
+	e := groupEncoder{typ: ProtocolSpecificConfigurationParameters}
+	if err := f.encodeChildren(&e); err != nil {
+		return err
+	}
+	if err := e.destination(b); err != nil {
+		return err
+	}
+	return f.encodeChildren(&e)
+}
+
+func (f *ProtocolSpecificConfigurationParametersFields) encodeChildren(e *groupEncoder) error {
+	if err := e.add(f.MeasurementProtocol); err != nil {
+		return err
+	}
+	if err := e.add(f.MeasurementEndPointPortNumber); err != nil {
+		return err
+	}
+	if err := e.add(f.SecurityModeSTAMP); err != nil {
+		return err
+	}
+	if err := e.add(f.HMACKeySTAMP); err != nil {
+		return err
+	}
+	if err := e.add(f.SessionReflectorModeSTAMP); err != nil {
+		return err
+	}
+	if err := e.add(f.SecurityModeOWAMPOrTWAMP); err != nil {
+		return err
+	}
+	if err := e.add(f.KeyIDAndSharedSecretOWAMPOrTWAMP...); err != nil {
+		return err
+	}
+	if err := e.add(f.OtherIEs...); err != nil {
+		return extraChildError(err, f.children(), len(f.OtherIEs))
+	}
+	return nil
 }
 
 func (f *ProtocolSpecificConfigurationParametersFields) children() []*IE {

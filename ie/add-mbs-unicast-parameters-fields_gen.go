@@ -40,7 +40,7 @@ func (i *IE) AddMBSUnicastParameters() (*AddMBSUnicastParametersFields, error) {
 	}
 	children, err := groupedChildren(i)
 	if err != nil {
-		return nil, withDecodePath(i.Type, err)
+		return nil, err
 	}
 	f := &AddMBSUnicastParametersFields{}
 	f.addIEs(children)
@@ -53,47 +53,56 @@ func (f *AddMBSUnicastParametersFields) IE() *IE {
 	if f == nil {
 		return newInvalidIE(AddMBSUnicastParameters, ErrIENotFound)
 	}
-	if err := validateField(DestinationInterface, f.DestinationInterface); err != nil {
-		return newInvalidIE(AddMBSUnicastParameters, err)
-	}
-	if err := validateField(MBSUnicastParametersID, f.MBSUnicastParametersID); err != nil {
-		return newInvalidIE(AddMBSUnicastParameters, err)
-	}
-	if err := validateField(NetworkInstance, f.NetworkInstance); err != nil {
-		return newInvalidIE(AddMBSUnicastParameters, err)
-	}
-	if err := validateField(OuterHeaderCreation, f.OuterHeaderCreation); err != nil {
-		return newInvalidIE(AddMBSUnicastParameters, err)
-	}
-	if err := validateField(TransportLevelMarking, f.TransportLevelMarking); err != nil {
-		return newInvalidIE(AddMBSUnicastParameters, err)
-	}
-	if err := validateField(TGPPInterfaceType, f.DestinationInterfaceType); err != nil {
+	if err := f.validateFields(); err != nil {
 		return newInvalidIE(AddMBSUnicastParameters, err)
 	}
 	return NewAddMBSUnicastParameters(f.children()...)
 }
 
+func (f *AddMBSUnicastParametersFields) validateFields() error {
+	if err := validateField(DestinationInterface, f.DestinationInterface); err != nil {
+		return err
+	}
+	if err := validateField(MBSUnicastParametersID, f.MBSUnicastParametersID); err != nil {
+		return err
+	}
+	if err := validateField(NetworkInstance, f.NetworkInstance); err != nil {
+		return err
+	}
+	if err := validateField(OuterHeaderCreation, f.OuterHeaderCreation); err != nil {
+		return err
+	}
+	if err := validateField(TransportLevelMarking, f.TransportLevelMarking); err != nil {
+		return err
+	}
+	if err := validateField(TGPPInterfaceType, f.DestinationInterfaceType); err != nil {
+		return err
+	}
+	return nil
+}
+
 // ParseAddMBSUnicastParametersFields decodes the value (concatenated child IEs, without a parent header).
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseAddMBSUnicastParametersFields(b []byte) (*AddMBSUnicastParametersFields, error) {
-	f := &AddMBSUnicastParametersFields{}
-	if err := f.UnmarshalBinary(b); err != nil {
+	children, err := parseGroupedFields(AddMBSUnicastParameters, b, false)
+	if err != nil {
 		return nil, err
 	}
+	f := &AddMBSUnicastParametersFields{}
+	f.addIEs(children)
 	return f, nil
 }
 
 // UnmarshalBinary replaces the fields with decoded children, accepting any order.
 // A decoding error leaves the receiver unchanged.
-// Decoding borrows b; keep b unchanged while the fields are in use.
+// All retained children own their input octets.
 func (f *AddMBSUnicastParametersFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	children, err := parseGroupedFields(AddMBSUnicastParameters, b)
+	children, err := parseGroupedFields(AddMBSUnicastParameters, b, true)
 	if err != nil {
-		return withDecodePath(AddMBSUnicastParameters, err)
+		return err
 	}
 	*f = AddMBSUnicastParametersFields{}
 	f.addIEs(children)
@@ -105,7 +114,20 @@ func (f *AddMBSUnicastParametersFields) MarshalLen() int {
 	if f == nil {
 		return 0
 	}
-	return f.IE().MarshalLen() - 4
+	var n int
+	n += f.DestinationInterface.MarshalLen()
+	n += f.MBSUnicastParametersID.MarshalLen()
+	n += f.NetworkInstance.MarshalLen()
+	n += f.OuterHeaderCreation.MarshalLen()
+	n += f.TransportLevelMarking.MarshalLen()
+	n += f.DestinationInterfaceType.MarshalLen()
+	for _, c := range f.OtherIEs {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	return n
 }
 
 // MarshalTo encodes the value in table order without modifying the receiver.
@@ -113,7 +135,42 @@ func (f *AddMBSUnicastParametersFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	return marshalGroupedFields(f.IE(), b)
+	if err := f.validateFields(); err != nil {
+		return err
+	}
+	e := groupEncoder{typ: AddMBSUnicastParameters}
+	if err := f.encodeChildren(&e); err != nil {
+		return err
+	}
+	if err := e.destination(b); err != nil {
+		return err
+	}
+	return f.encodeChildren(&e)
+}
+
+func (f *AddMBSUnicastParametersFields) encodeChildren(e *groupEncoder) error {
+	if err := e.add(f.DestinationInterface); err != nil {
+		return err
+	}
+	if err := e.add(f.MBSUnicastParametersID); err != nil {
+		return err
+	}
+	if err := e.add(f.NetworkInstance); err != nil {
+		return err
+	}
+	if err := e.add(f.OuterHeaderCreation); err != nil {
+		return err
+	}
+	if err := e.add(f.TransportLevelMarking); err != nil {
+		return err
+	}
+	if err := e.add(f.DestinationInterfaceType); err != nil {
+		return err
+	}
+	if err := e.add(f.OtherIEs...); err != nil {
+		return extraChildError(err, f.children(), len(f.OtherIEs))
+	}
+	return nil
 }
 
 func (f *AddMBSUnicastParametersFields) children() []*IE {

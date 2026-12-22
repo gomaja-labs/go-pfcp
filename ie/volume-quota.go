@@ -122,7 +122,7 @@ func ParseVolumeQuotaFields(b []byte) (*VolumeQuotaFields, error) {
 }
 
 // UnmarshalBinary decodes the selected fields in TS 29.244 V20.2.0 clause 8.2.50.
-// Decoding may borrow b; keep b unchanged while the result is in use.
+// The decoded fields retain no references to b.
 func (f *VolumeQuotaFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound

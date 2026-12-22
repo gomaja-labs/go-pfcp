@@ -2,7 +2,11 @@
 
 package message
 
-import "github.com/gomaja-labs/go-pfcp/ie"
+import (
+	"log/slog"
+
+	"github.com/gomaja-labs/go-pfcp/ie"
+)
 
 // HeartbeatRequest represents PFCP Heartbeat Request.
 // TS 29.244 V20.2.0 Table 7.4.2.1-1, clause 7.4.2.1.
@@ -34,20 +38,34 @@ func (m *HeartbeatRequest) MarshalTo(b []byte) error {
 	if m == nil || m.Header == nil {
 		return ErrNilMessage
 	}
-	if err := validateField(ie.RecoveryTimeStamp, m.RecoveryTimeStamp); err != nil {
+	order := wireOrder(m.Header.Payload)
+	if err := order.validateField(ie.RecoveryTimeStamp, m.RecoveryTimeStamp); err != nil {
 		return err
 	}
-	if err := validateField(ie.SourceIPAddress, m.SourceIPAddress); err != nil {
+	if err := order.validateField(ie.SourceIPAddress, m.SourceIPAddress); err != nil {
 		return err
 	}
-	return marshalMessageTo(m.Header, MsgTypeHeartbeatRequest, m.messageIEs(), b)
+	e, err := marshalMessageTo(m.Header, MsgTypeHeartbeatRequest, m.MarshalLen(), b)
+	if err != nil {
+		return err
+	}
+	if len(m.Header.Payload) != 0 && !order.matches(m.OtherIEs) {
+		return e.write(mergeIEs(m.Header, m.messageIEs())...)
+	}
+	if err := e.write(m.RecoveryTimeStamp); err != nil {
+		return err
+	}
+	if err := e.write(m.SourceIPAddress); err != nil {
+		return err
+	}
+	return e.write(m.OtherIEs...)
 }
 
 // ParseHeartbeatRequest decodes one complete PFCP Heartbeat Request frame.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseHeartbeatRequest(b []byte) (*HeartbeatRequest, error) {
 	m := &HeartbeatRequest{}
-	if err := m.UnmarshalBinary(b); err != nil {
+	if err := decodeTyped(m, b, MsgTypeHeartbeatRequest, false); err != nil {
 		return nil, err
 	}
 	return m, nil
@@ -55,22 +73,17 @@ func ParseHeartbeatRequest(b []byte) (*HeartbeatRequest, error) {
 
 // UnmarshalBinary replaces the message with one decoded frame. IE presence and
 // conditional applicability remain the application's responsibility.
-// Decoding borrows b; keep b unchanged while the message is in use.
+// All retained octets are copied. A failed decode leaves the receiver unchanged.
 func (m *HeartbeatRequest) UnmarshalBinary(b []byte) error {
 	if m == nil {
 		return ErrNilMessage
 	}
-	h, err := parseMessageHeader(b, MsgTypeHeartbeatRequest)
-	if err != nil {
-		return err
-	}
-	ies, err := ie.ParseMessageIEs(h.Payload)
-	if err != nil {
-		return err
-	}
+	return decodeTyped(m, b, MsgTypeHeartbeatRequest, true)
+}
+
+func (m *HeartbeatRequest) setFrame(h *Header, ies []*ie.IE) {
 	*m = HeartbeatRequest{Header: h}
 	m.addIEs(ies)
-	return nil
 }
 
 // MarshalLen returns the encoded size, or zero for a nil message/header.
@@ -78,7 +91,16 @@ func (m *HeartbeatRequest) MarshalLen() int {
 	if m == nil || m.Header == nil {
 		return 0
 	}
-	return messageLen(m.Header, m.messageIEs())
+	n := m.Header.headerLen()
+	n += m.RecoveryTimeStamp.MarshalLen()
+	n += m.SourceIPAddress.MarshalLen()
+	for _, i := range m.OtherIEs {
+		n += i.MarshalLen()
+		if n > maxFrameSize {
+			return n
+		}
+	}
+	return n
 }
 
 // MessageTypeName returns the message's specification name.
@@ -179,14 +201,37 @@ func (m *HeartbeatRequest) String() string {
 	return m.Header.String()
 }
 
-func (m *HeartbeatRequest) messageIEs() []*ie.IE {
+// LogValue returns the header metadata and top-level IE count.
+func (m *HeartbeatRequest) LogValue() slog.Value {
+	if m == nil {
+		return slog.Value{}
+	}
+	return messageLog(m.Header, m.ieCount())
+}
+
+func (m *HeartbeatRequest) messageHeader() *Header {
 	if m == nil {
 		return nil
 	}
-	var ies []*ie.IE
-	ies = append(ies, m.RecoveryTimeStamp)
-	ies = append(ies, m.SourceIPAddress)
-	return append(ies, m.OtherIEs...)
+	return m.Header
+}
+
+func (m *HeartbeatRequest) ieCount() int {
+	n := countIEs(m.OtherIEs)
+	if m.RecoveryTimeStamp != nil {
+		n++
+	}
+	if m.SourceIPAddress != nil {
+		n++
+	}
+	return n
+}
+
+func (m *HeartbeatRequest) messageIEs() []*ie.IE {
+	ies := make([]*ie.IE, 0, m.ieCount())
+	ies = appendIEs(ies, m.RecoveryTimeStamp)
+	ies = appendIEs(ies, m.SourceIPAddress)
+	return appendIEs(ies, m.OtherIEs...)
 }
 
 func (m *HeartbeatRequest) addIEs(ies []*ie.IE) {

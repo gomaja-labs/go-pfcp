@@ -94,7 +94,7 @@ func ParseUserIDFields(b []byte) (*UserIDFields, error) {
 }
 
 // UnmarshalBinary replaces the fields on success, ignoring the spare bit.
-// Decoding may borrow b; keep b unchanged while the result is in use.
+// The decoded fields retain no references to b.
 func (f *UserIDFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound

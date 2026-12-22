@@ -2,7 +2,11 @@
 
 package message
 
-import "github.com/gomaja-labs/go-pfcp/ie"
+import (
+	"log/slog"
+
+	"github.com/gomaja-labs/go-pfcp/ie"
+)
 
 // AssociationSetupRequest represents PFCP Association Setup Request.
 // TS 29.244 V20.2.0 Table 7.4.4.1-1, clause 7.4.4.1.1.
@@ -68,71 +72,136 @@ func (m *AssociationSetupRequest) MarshalTo(b []byte) error {
 	if m == nil || m.Header == nil {
 		return ErrNilMessage
 	}
-	if err := validateField(ie.NodeID, m.NodeID); err != nil {
+	order := wireOrder(m.Header.Payload)
+	if err := order.validateField(ie.NodeID, m.NodeID); err != nil {
 		return err
 	}
-	if err := validateField(ie.RecoveryTimeStamp, m.RecoveryTimeStamp); err != nil {
+	if err := order.validateField(ie.RecoveryTimeStamp, m.RecoveryTimeStamp); err != nil {
 		return err
 	}
-	if err := validateField(ie.UPFunctionFeatures, m.UPFunctionFeatures); err != nil {
+	if err := order.validateField(ie.UPFunctionFeatures, m.UPFunctionFeatures); err != nil {
 		return err
 	}
-	if err := validateField(ie.CPFunctionFeatures, m.CPFunctionFeatures); err != nil {
+	if err := order.validateField(ie.CPFunctionFeatures, m.CPFunctionFeatures); err != nil {
 		return err
 	}
-	if err := validateField(ie.AlternativeSMFIPAddress, m.AlternativeSMFIPAddress...); err != nil {
+	if err := order.validateField(ie.AlternativeSMFIPAddress, m.AlternativeSMFIPAddress...); err != nil {
 		return err
 	}
-	if err := validateField(ie.SMFSetID, m.SMFSetID); err != nil {
+	if err := order.validateField(ie.SMFSetID, m.SMFSetID); err != nil {
 		return err
 	}
-	if err := validateField(ie.PFCPSessionRetentionInformation, m.PFCPSessionRetentionInformation); err != nil {
+	if err := order.validateField(ie.PFCPSessionRetentionInformation, m.PFCPSessionRetentionInformation); err != nil {
 		return err
 	}
-	if err := validateField(ie.UEIPAddressPoolInformation, m.UEIPAddressPoolInformation...); err != nil {
+	if err := order.validateField(ie.UEIPAddressPoolInformation, m.UEIPAddressPoolInformation...); err != nil {
 		return err
 	}
-	if err := validateField(ie.GTPUPathQoSControlInformation, m.GTPUPathQoSControlInformation...); err != nil {
+	if err := order.validateField(ie.GTPUPathQoSControlInformation, m.GTPUPathQoSControlInformation...); err != nil {
 		return err
 	}
-	if err := validateField(ie.ClockDriftControlInformation, m.ClockDriftControlInformation...); err != nil {
+	if err := order.validateField(ie.ClockDriftControlInformation, m.ClockDriftControlInformation...); err != nil {
 		return err
 	}
-	if err := validateField(ie.NFInstanceID, m.UPFInstanceID); err != nil {
+	if err := order.validateField(ie.NFInstanceID, m.UPFInstanceID); err != nil {
 		return err
 	}
-	if err := validateField(ie.PFCPASReqFlags, m.PFCPASReqFlags); err != nil {
+	if err := order.validateField(ie.PFCPASReqFlags, m.PFCPASReqFlags); err != nil {
 		return err
 	}
-	if err := validateField(ie.N6DelayMeasurementControlInformation, m.N6DelayMeasurementControlInformation...); err != nil {
+	if err := order.validateField(ie.N6DelayMeasurementControlInformation, m.N6DelayMeasurementControlInformation...); err != nil {
 		return err
 	}
-	if err := validateField(ie.N6DelayMeasurementProtocols, m.N6DelayMeasurementProtocols); err != nil {
+	if err := order.validateField(ie.N6DelayMeasurementProtocols, m.N6DelayMeasurementProtocols); err != nil {
 		return err
 	}
-	if err := validateField(ie.OperatorConfigurableUPFCapability, m.OperatorConfigurableUPFCapability...); err != nil {
+	if err := order.validateField(ie.OperatorConfigurableUPFCapability, m.OperatorConfigurableUPFCapability...); err != nil {
 		return err
 	}
-	if err := validateField(ie.PacketInspectionFunctionality, m.PacketInspectionFunctionality); err != nil {
+	if err := order.validateField(ie.PacketInspectionFunctionality, m.PacketInspectionFunctionality); err != nil {
 		return err
 	}
-	if err := validateField(ie.NodeLevelMitigationActionsRules, m.NodeLevelMitigationActionsRules...); err != nil {
+	if err := order.validateField(ie.NodeLevelMitigationActionsRules, m.NodeLevelMitigationActionsRules...); err != nil {
 		return err
 	}
-	if err := validateField(ie.EventNotificationURI, m.AbnormalUserPlaneEventNotificationURI); err != nil {
+	if err := order.validateField(ie.EventNotificationURI, m.AbnormalUserPlaneEventNotificationURI); err != nil {
 		return err
 	}
-	if err := validateField(ie.NotificationCorrelationID, m.AbnormalUserPlaneNotificationCorrelationID); err != nil {
+	if err := order.validateField(ie.NotificationCorrelationID, m.AbnormalUserPlaneNotificationCorrelationID); err != nil {
 		return err
 	}
-	return marshalMessageTo(m.Header, MsgTypeAssociationSetupRequest, m.messageIEs(), b)
+	e, err := marshalMessageTo(m.Header, MsgTypeAssociationSetupRequest, m.MarshalLen(), b)
+	if err != nil {
+		return err
+	}
+	if len(m.Header.Payload) != 0 && !order.matches(m.OtherIEs) {
+		return e.write(mergeIEs(m.Header, m.messageIEs())...)
+	}
+	if err := e.write(m.NodeID); err != nil {
+		return err
+	}
+	if err := e.write(m.RecoveryTimeStamp); err != nil {
+		return err
+	}
+	if err := e.write(m.UPFunctionFeatures); err != nil {
+		return err
+	}
+	if err := e.write(m.CPFunctionFeatures); err != nil {
+		return err
+	}
+	if err := e.write(m.AlternativeSMFIPAddress...); err != nil {
+		return err
+	}
+	if err := e.write(m.SMFSetID); err != nil {
+		return err
+	}
+	if err := e.write(m.PFCPSessionRetentionInformation); err != nil {
+		return err
+	}
+	if err := e.write(m.UEIPAddressPoolInformation...); err != nil {
+		return err
+	}
+	if err := e.write(m.GTPUPathQoSControlInformation...); err != nil {
+		return err
+	}
+	if err := e.write(m.ClockDriftControlInformation...); err != nil {
+		return err
+	}
+	if err := e.write(m.UPFInstanceID); err != nil {
+		return err
+	}
+	if err := e.write(m.PFCPASReqFlags); err != nil {
+		return err
+	}
+	if err := e.write(m.N6DelayMeasurementControlInformation...); err != nil {
+		return err
+	}
+	if err := e.write(m.N6DelayMeasurementProtocols); err != nil {
+		return err
+	}
+	if err := e.write(m.OperatorConfigurableUPFCapability...); err != nil {
+		return err
+	}
+	if err := e.write(m.PacketInspectionFunctionality); err != nil {
+		return err
+	}
+	if err := e.write(m.NodeLevelMitigationActionsRules...); err != nil {
+		return err
+	}
+	if err := e.write(m.AbnormalUserPlaneEventNotificationURI); err != nil {
+		return err
+	}
+	if err := e.write(m.AbnormalUserPlaneNotificationCorrelationID); err != nil {
+		return err
+	}
+	return e.write(m.OtherIEs...)
 }
 
 // ParseAssociationSetupRequest decodes one complete PFCP Association Setup Request frame.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseAssociationSetupRequest(b []byte) (*AssociationSetupRequest, error) {
 	m := &AssociationSetupRequest{}
-	if err := m.UnmarshalBinary(b); err != nil {
+	if err := decodeTyped(m, b, MsgTypeAssociationSetupRequest, false); err != nil {
 		return nil, err
 	}
 	return m, nil
@@ -140,22 +209,17 @@ func ParseAssociationSetupRequest(b []byte) (*AssociationSetupRequest, error) {
 
 // UnmarshalBinary replaces the message with one decoded frame. IE presence and
 // conditional applicability remain the application's responsibility.
-// Decoding borrows b; keep b unchanged while the message is in use.
+// All retained octets are copied. A failed decode leaves the receiver unchanged.
 func (m *AssociationSetupRequest) UnmarshalBinary(b []byte) error {
 	if m == nil {
 		return ErrNilMessage
 	}
-	h, err := parseMessageHeader(b, MsgTypeAssociationSetupRequest)
-	if err != nil {
-		return err
-	}
-	ies, err := ie.ParseMessageIEs(h.Payload)
-	if err != nil {
-		return err
-	}
+	return decodeTyped(m, b, MsgTypeAssociationSetupRequest, true)
+}
+
+func (m *AssociationSetupRequest) setFrame(h *Header, ies []*ie.IE) {
 	*m = AssociationSetupRequest{Header: h}
 	m.addIEs(ies)
-	return nil
 }
 
 // MarshalLen returns the encoded size, or zero for a nil message/header.
@@ -163,7 +227,68 @@ func (m *AssociationSetupRequest) MarshalLen() int {
 	if m == nil || m.Header == nil {
 		return 0
 	}
-	return messageLen(m.Header, m.messageIEs())
+	n := m.Header.headerLen()
+	n += m.NodeID.MarshalLen()
+	n += m.RecoveryTimeStamp.MarshalLen()
+	n += m.UPFunctionFeatures.MarshalLen()
+	n += m.CPFunctionFeatures.MarshalLen()
+	for _, i := range m.AlternativeSMFIPAddress {
+		n += i.MarshalLen()
+		if n > maxFrameSize {
+			return n
+		}
+	}
+	n += m.SMFSetID.MarshalLen()
+	n += m.PFCPSessionRetentionInformation.MarshalLen()
+	for _, i := range m.UEIPAddressPoolInformation {
+		n += i.MarshalLen()
+		if n > maxFrameSize {
+			return n
+		}
+	}
+	for _, i := range m.GTPUPathQoSControlInformation {
+		n += i.MarshalLen()
+		if n > maxFrameSize {
+			return n
+		}
+	}
+	for _, i := range m.ClockDriftControlInformation {
+		n += i.MarshalLen()
+		if n > maxFrameSize {
+			return n
+		}
+	}
+	n += m.UPFInstanceID.MarshalLen()
+	n += m.PFCPASReqFlags.MarshalLen()
+	for _, i := range m.N6DelayMeasurementControlInformation {
+		n += i.MarshalLen()
+		if n > maxFrameSize {
+			return n
+		}
+	}
+	n += m.N6DelayMeasurementProtocols.MarshalLen()
+	for _, i := range m.OperatorConfigurableUPFCapability {
+		n += i.MarshalLen()
+		if n > maxFrameSize {
+			return n
+		}
+	}
+	n += m.PacketInspectionFunctionality.MarshalLen()
+	for _, i := range m.NodeLevelMitigationActionsRules {
+		n += i.MarshalLen()
+		if n > maxFrameSize {
+			return n
+		}
+	}
+	n += m.AbnormalUserPlaneEventNotificationURI.MarshalLen()
+	n += m.AbnormalUserPlaneNotificationCorrelationID.MarshalLen()
+	for _, i := range m.OtherIEs {
+		n += i.MarshalLen()
+		if n > maxFrameSize {
+			return n
+		}
+	}
+	return n
 }
 
 // MessageTypeName returns the message's specification name.
@@ -264,31 +389,91 @@ func (m *AssociationSetupRequest) String() string {
 	return m.Header.String()
 }
 
-func (m *AssociationSetupRequest) messageIEs() []*ie.IE {
+// LogValue returns the header metadata and top-level IE count.
+func (m *AssociationSetupRequest) LogValue() slog.Value {
+	if m == nil {
+		return slog.Value{}
+	}
+	return messageLog(m.Header, m.ieCount())
+}
+
+func (m *AssociationSetupRequest) messageHeader() *Header {
 	if m == nil {
 		return nil
 	}
-	var ies []*ie.IE
-	ies = append(ies, m.NodeID)
-	ies = append(ies, m.RecoveryTimeStamp)
-	ies = append(ies, m.UPFunctionFeatures)
-	ies = append(ies, m.CPFunctionFeatures)
-	ies = append(ies, m.AlternativeSMFIPAddress...)
-	ies = append(ies, m.SMFSetID)
-	ies = append(ies, m.PFCPSessionRetentionInformation)
-	ies = append(ies, m.UEIPAddressPoolInformation...)
-	ies = append(ies, m.GTPUPathQoSControlInformation...)
-	ies = append(ies, m.ClockDriftControlInformation...)
-	ies = append(ies, m.UPFInstanceID)
-	ies = append(ies, m.PFCPASReqFlags)
-	ies = append(ies, m.N6DelayMeasurementControlInformation...)
-	ies = append(ies, m.N6DelayMeasurementProtocols)
-	ies = append(ies, m.OperatorConfigurableUPFCapability...)
-	ies = append(ies, m.PacketInspectionFunctionality)
-	ies = append(ies, m.NodeLevelMitigationActionsRules...)
-	ies = append(ies, m.AbnormalUserPlaneEventNotificationURI)
-	ies = append(ies, m.AbnormalUserPlaneNotificationCorrelationID)
-	return append(ies, m.OtherIEs...)
+	return m.Header
+}
+
+func (m *AssociationSetupRequest) ieCount() int {
+	n := countIEs(m.OtherIEs)
+	if m.NodeID != nil {
+		n++
+	}
+	if m.RecoveryTimeStamp != nil {
+		n++
+	}
+	if m.UPFunctionFeatures != nil {
+		n++
+	}
+	if m.CPFunctionFeatures != nil {
+		n++
+	}
+	n += countIEs(m.AlternativeSMFIPAddress)
+	if m.SMFSetID != nil {
+		n++
+	}
+	if m.PFCPSessionRetentionInformation != nil {
+		n++
+	}
+	n += countIEs(m.UEIPAddressPoolInformation)
+	n += countIEs(m.GTPUPathQoSControlInformation)
+	n += countIEs(m.ClockDriftControlInformation)
+	if m.UPFInstanceID != nil {
+		n++
+	}
+	if m.PFCPASReqFlags != nil {
+		n++
+	}
+	n += countIEs(m.N6DelayMeasurementControlInformation)
+	if m.N6DelayMeasurementProtocols != nil {
+		n++
+	}
+	n += countIEs(m.OperatorConfigurableUPFCapability)
+	if m.PacketInspectionFunctionality != nil {
+		n++
+	}
+	n += countIEs(m.NodeLevelMitigationActionsRules)
+	if m.AbnormalUserPlaneEventNotificationURI != nil {
+		n++
+	}
+	if m.AbnormalUserPlaneNotificationCorrelationID != nil {
+		n++
+	}
+	return n
+}
+
+func (m *AssociationSetupRequest) messageIEs() []*ie.IE {
+	ies := make([]*ie.IE, 0, m.ieCount())
+	ies = appendIEs(ies, m.NodeID)
+	ies = appendIEs(ies, m.RecoveryTimeStamp)
+	ies = appendIEs(ies, m.UPFunctionFeatures)
+	ies = appendIEs(ies, m.CPFunctionFeatures)
+	ies = appendIEs(ies, m.AlternativeSMFIPAddress...)
+	ies = appendIEs(ies, m.SMFSetID)
+	ies = appendIEs(ies, m.PFCPSessionRetentionInformation)
+	ies = appendIEs(ies, m.UEIPAddressPoolInformation...)
+	ies = appendIEs(ies, m.GTPUPathQoSControlInformation...)
+	ies = appendIEs(ies, m.ClockDriftControlInformation...)
+	ies = appendIEs(ies, m.UPFInstanceID)
+	ies = appendIEs(ies, m.PFCPASReqFlags)
+	ies = appendIEs(ies, m.N6DelayMeasurementControlInformation...)
+	ies = appendIEs(ies, m.N6DelayMeasurementProtocols)
+	ies = appendIEs(ies, m.OperatorConfigurableUPFCapability...)
+	ies = appendIEs(ies, m.PacketInspectionFunctionality)
+	ies = appendIEs(ies, m.NodeLevelMitigationActionsRules...)
+	ies = appendIEs(ies, m.AbnormalUserPlaneEventNotificationURI)
+	ies = appendIEs(ies, m.AbnormalUserPlaneNotificationCorrelationID)
+	return appendIEs(ies, m.OtherIEs...)
 }
 
 func (m *AssociationSetupRequest) addIEs(ies []*ie.IE) {

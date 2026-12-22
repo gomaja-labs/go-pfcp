@@ -48,7 +48,7 @@ func (i *IE) QoSMonitoringPerQoSFlowControlInformation() (*QoSMonitoringPerQoSFl
 	}
 	children, err := groupedChildren(i)
 	if err != nil {
-		return nil, withDecodePath(i.Type, err)
+		return nil, err
 	}
 	f := &QoSMonitoringPerQoSFlowControlInformationFields{}
 	f.addIEs(children)
@@ -61,59 +61,68 @@ func (f *QoSMonitoringPerQoSFlowControlInformationFields) IE() *IE {
 	if f == nil {
 		return newInvalidIE(QoSMonitoringPerQoSFlowControlInformation, ErrIENotFound)
 	}
-	if err := validateField(QFI, f.QFI...); err != nil {
-		return newInvalidIE(QoSMonitoringPerQoSFlowControlInformation, err)
-	}
-	if err := validateField(RequestedQoSMonitoring, f.RequestedQoSMonitoring); err != nil {
-		return newInvalidIE(QoSMonitoringPerQoSFlowControlInformation, err)
-	}
-	if err := validateField(ReportingFrequency, f.ReportingFrequency); err != nil {
-		return newInvalidIE(QoSMonitoringPerQoSFlowControlInformation, err)
-	}
-	if err := validateField(PacketDelayThresholds, f.PacketDelayThresholds); err != nil {
-		return newInvalidIE(QoSMonitoringPerQoSFlowControlInformation, err)
-	}
-	if err := validateField(MinimumWaitTime, f.MinimumWaitTime); err != nil {
-		return newInvalidIE(QoSMonitoringPerQoSFlowControlInformation, err)
-	}
-	if err := validateField(MeasurementPeriod, f.MeasurementPeriod); err != nil {
-		return newInvalidIE(QoSMonitoringPerQoSFlowControlInformation, err)
-	}
-	if err := validateField(ReportingSuggestionInfo, f.ReportingSuggestionInfo); err != nil {
-		return newInvalidIE(QoSMonitoringPerQoSFlowControlInformation, err)
-	}
-	if err := validateField(MeasurementIndication, f.MeasurementIndication); err != nil {
-		return newInvalidIE(QoSMonitoringPerQoSFlowControlInformation, err)
-	}
-	if err := validateField(ReportingThresholds, f.ReportingThresholds); err != nil {
-		return newInvalidIE(QoSMonitoringPerQoSFlowControlInformation, err)
-	}
-	if err := validateField(RemainingDataReportingIndication, f.RemainingDataReportingIndication); err != nil {
+	if err := f.validateFields(); err != nil {
 		return newInvalidIE(QoSMonitoringPerQoSFlowControlInformation, err)
 	}
 	return NewQoSMonitoringPerQoSFlowControlInformation(f.children()...)
 }
 
+func (f *QoSMonitoringPerQoSFlowControlInformationFields) validateFields() error {
+	if err := validateField(QFI, f.QFI...); err != nil {
+		return err
+	}
+	if err := validateField(RequestedQoSMonitoring, f.RequestedQoSMonitoring); err != nil {
+		return err
+	}
+	if err := validateField(ReportingFrequency, f.ReportingFrequency); err != nil {
+		return err
+	}
+	if err := validateField(PacketDelayThresholds, f.PacketDelayThresholds); err != nil {
+		return err
+	}
+	if err := validateField(MinimumWaitTime, f.MinimumWaitTime); err != nil {
+		return err
+	}
+	if err := validateField(MeasurementPeriod, f.MeasurementPeriod); err != nil {
+		return err
+	}
+	if err := validateField(ReportingSuggestionInfo, f.ReportingSuggestionInfo); err != nil {
+		return err
+	}
+	if err := validateField(MeasurementIndication, f.MeasurementIndication); err != nil {
+		return err
+	}
+	if err := validateField(ReportingThresholds, f.ReportingThresholds); err != nil {
+		return err
+	}
+	if err := validateField(RemainingDataReportingIndication, f.RemainingDataReportingIndication); err != nil {
+		return err
+	}
+	return nil
+}
+
 // ParseQoSMonitoringPerQoSFlowControlInformationFields decodes the value (concatenated child IEs, without a parent header).
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseQoSMonitoringPerQoSFlowControlInformationFields(b []byte) (*QoSMonitoringPerQoSFlowControlInformationFields, error) {
-	f := &QoSMonitoringPerQoSFlowControlInformationFields{}
-	if err := f.UnmarshalBinary(b); err != nil {
+	children, err := parseGroupedFields(QoSMonitoringPerQoSFlowControlInformation, b, false)
+	if err != nil {
 		return nil, err
 	}
+	f := &QoSMonitoringPerQoSFlowControlInformationFields{}
+	f.addIEs(children)
 	return f, nil
 }
 
 // UnmarshalBinary replaces the fields with decoded children, accepting any order.
 // A decoding error leaves the receiver unchanged.
-// Decoding borrows b; keep b unchanged while the fields are in use.
+// All retained children own their input octets.
 func (f *QoSMonitoringPerQoSFlowControlInformationFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	children, err := parseGroupedFields(QoSMonitoringPerQoSFlowControlInformation, b)
+	children, err := parseGroupedFields(QoSMonitoringPerQoSFlowControlInformation, b, true)
 	if err != nil {
-		return withDecodePath(QoSMonitoringPerQoSFlowControlInformation, err)
+		return err
 	}
 	*f = QoSMonitoringPerQoSFlowControlInformationFields{}
 	f.addIEs(children)
@@ -125,7 +134,29 @@ func (f *QoSMonitoringPerQoSFlowControlInformationFields) MarshalLen() int {
 	if f == nil {
 		return 0
 	}
-	return f.IE().MarshalLen() - 4
+	var n int
+	for _, c := range f.QFI {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	n += f.RequestedQoSMonitoring.MarshalLen()
+	n += f.ReportingFrequency.MarshalLen()
+	n += f.PacketDelayThresholds.MarshalLen()
+	n += f.MinimumWaitTime.MarshalLen()
+	n += f.MeasurementPeriod.MarshalLen()
+	n += f.ReportingSuggestionInfo.MarshalLen()
+	n += f.MeasurementIndication.MarshalLen()
+	n += f.ReportingThresholds.MarshalLen()
+	n += f.RemainingDataReportingIndication.MarshalLen()
+	for _, c := range f.OtherIEs {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	return n
 }
 
 // MarshalTo encodes the value in table order without modifying the receiver.
@@ -133,7 +164,54 @@ func (f *QoSMonitoringPerQoSFlowControlInformationFields) MarshalTo(b []byte) er
 	if f == nil {
 		return ErrIENotFound
 	}
-	return marshalGroupedFields(f.IE(), b)
+	if err := f.validateFields(); err != nil {
+		return err
+	}
+	e := groupEncoder{typ: QoSMonitoringPerQoSFlowControlInformation}
+	if err := f.encodeChildren(&e); err != nil {
+		return err
+	}
+	if err := e.destination(b); err != nil {
+		return err
+	}
+	return f.encodeChildren(&e)
+}
+
+func (f *QoSMonitoringPerQoSFlowControlInformationFields) encodeChildren(e *groupEncoder) error {
+	if err := e.add(f.QFI...); err != nil {
+		return err
+	}
+	if err := e.add(f.RequestedQoSMonitoring); err != nil {
+		return err
+	}
+	if err := e.add(f.ReportingFrequency); err != nil {
+		return err
+	}
+	if err := e.add(f.PacketDelayThresholds); err != nil {
+		return err
+	}
+	if err := e.add(f.MinimumWaitTime); err != nil {
+		return err
+	}
+	if err := e.add(f.MeasurementPeriod); err != nil {
+		return err
+	}
+	if err := e.add(f.ReportingSuggestionInfo); err != nil {
+		return err
+	}
+	if err := e.add(f.MeasurementIndication); err != nil {
+		return err
+	}
+	if err := e.add(f.ReportingThresholds); err != nil {
+		return err
+	}
+	if err := e.add(f.RemainingDataReportingIndication); err != nil {
+		return err
+	}
+	if err := e.add(f.OtherIEs...); err != nil {
+		return extraChildError(err, f.children(), len(f.OtherIEs))
+	}
+	return nil
 }
 
 func (f *QoSMonitoringPerQoSFlowControlInformationFields) children() []*IE {

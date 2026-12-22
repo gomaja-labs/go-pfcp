@@ -174,7 +174,7 @@ func TestTypeNamesCatalogue(t *testing.T) {
 	for _, m := range c.Messages {
 		fmt.Fprintf(&b, "case MsgType%s: return %q\n", m.GoName, strings.TrimPrefix(messageName(m), "PFCP "))
 	}
-	b.WriteString("default: return fmt.Sprintf(\"Unknown (%d)\",t)\n}}\n\nfunc newMessage(t uint8) Message {switch t {\n")
+	b.WriteString("default: return fmt.Sprintf(\"Unknown (%d)\",t)\n}}\n\nfunc newMessage(t uint8) frameMessage {switch t {\n")
 	for _, m := range c.Messages {
 		fmt.Fprintf(&b, "case MsgType%s: return &%s{}\n", m.GoName, m.GoName)
 	}
@@ -241,7 +241,11 @@ func TestTypeNamesCatalogue(t *testing.T) {
 const messageTemplate = `
 package message
 
-{{if not .HeaderOnly}}import "github.com/gomaja-labs/go-pfcp/ie"{{end}}
+import (
+ "log/slog"
+
+ "github.com/gomaja-labs/go-pfcp/ie"
+)
 
 // {{.Name}} represents {{.WireName}}.
 // TS 29.244 V20.2.0 {{if .Table}}{{.Table}}, {{end}}clause {{.Clause}}.
@@ -272,32 +276,42 @@ func (m *{{.Name}}) MarshalTo(b []byte) error {
  if m==nil || m.Header==nil {return ErrNilMessage}
  {{if .HeaderOnly}}if m.Header.HasFO() || m.Header.HasSEID() || m.Header.HasMP() {return ErrInvalidHeader}
  if len(m.Header.Payload)!=0 {return ErrInvalidLength}
- return marshalMessageTo(m.Header,MsgType{{.Name}},nil,b){{else}}{{range .Fields}}if err:=validateField(ie.{{.Constant}},m.{{.Name}}{{if .Slice}}...{{end}}); err!=nil {return err}
- {{end}}return marshalMessageTo(m.Header,MsgType{{.Name}},m.messageIEs(),b){{end}}
+ _,err:=marshalMessageTo(m.Header,MsgType{{.Name}},8,b);return err{{else}}order:=wireOrder(m.Header.Payload)
+ {{range .Fields}}if err:=order.validateField(ie.{{.Constant}},m.{{.Name}}{{if .Slice}}...{{end}}); err!=nil {return err}
+ {{end}}e,err:=marshalMessageTo(m.Header,MsgType{{.Name}},m.MarshalLen(),b)
+ if err!=nil {return err}
+ if len(m.Header.Payload)!=0 && !order.matches(m.OtherIEs) {return e.write(mergeIEs(m.Header,m.messageIEs())...)}
+ {{range .Fields}}if err:=e.write(m.{{.Name}}{{if .Slice}}...{{end}}); err!=nil {return err}
+ {{end}}return e.write(m.OtherIEs...){{end}}
 }
 
 // Parse{{.Name}} decodes one complete {{.WireName}} frame.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func Parse{{.Name}}(b []byte) (*{{.Name}},error) {
- m:=&{{.Name}}{};if err:=m.UnmarshalBinary(b);err!=nil {return nil,err};return m,nil
+ m:=&{{.Name}}{};if err:=decodeTyped(m,b,MsgType{{.Name}},false);err!=nil {return nil,err};return m,nil
 }
 
 // UnmarshalBinary replaces the message with one decoded frame.{{if .HeaderOnly}}
 // TS 29.244 V20.2.0 clause {{.Clause}} forbids a body.{{else}} IE presence and
 // conditional applicability remain the application's responsibility.{{end}}
-// Decoding borrows b; keep b unchanged while the message is in use.
+// All retained octets are copied. A failed decode leaves the receiver unchanged.
 func (m *{{.Name}}) UnmarshalBinary(b []byte) error {
  if m==nil {return ErrNilMessage}
- h,err:=parseMessageHeader(b,MsgType{{.Name}});if err!=nil {return err}
- {{if .HeaderOnly}}if len(h.Payload)!=0 {return ErrInvalidLength}
- *m={{.Name}}{Header:h};return nil{{else}}ies,err:=ie.ParseMessageIEs(h.Payload);if err!=nil {return err}
- *m={{.Name}}{Header:h};m.addIEs(ies);return nil{{end}}
+ return decodeTyped(m,b,MsgType{{.Name}},true)
+}
+
+func (m *{{.Name}}) setFrame(h *Header,ies []*ie.IE) {
+ *m={{.Name}}{Header:h}
+ {{if not .HeaderOnly}}m.addIEs(ies){{end}}
 }
 
 // MarshalLen returns the encoded size, or zero for a nil message/header.
 func (m *{{.Name}}) MarshalLen() int {
  if m==nil || m.Header==nil {return 0}
- {{if .HeaderOnly}}return 8{{else}}return messageLen(m.Header,m.messageIEs()){{end}}
+ {{if .HeaderOnly}}return 8{{else}}n:=m.Header.headerLen()
+ {{range .Fields}}{{if .Slice}}for _,i:=range m.{{.Name}} {n+=i.MarshalLen(); if n>maxFrameSize {return n}}{{else}}n+=m.{{.Name}}.MarshalLen(){{end}}
+ {{end}}for _,i:=range m.OtherIEs {n+=i.MarshalLen(); if n>maxFrameSize {return n}}
+ return n{{end}}
 }
 
 // MessageTypeName returns the message's specification name.
@@ -335,11 +349,27 @@ func (m *{{.Name}}) MP() uint8 {if m==nil {return 0};return m.Header.MP()}
 // String summarizes the header, or returns an empty string for nil.
 func (m *{{.Name}}) String() string {if m==nil {return ""};return m.Header.String()}
 
-{{if not .HeaderOnly}}func (m *{{.Name}}) messageIEs() []*ie.IE {
+// LogValue returns the header metadata and top-level IE count.
+func (m *{{.Name}}) LogValue() slog.Value {
+ if m==nil {return slog.Value{}}
+ return messageLog(m.Header,{{if .HeaderOnly}}0{{else}}m.ieCount(){{end}})
+}
+
+func (m *{{.Name}}) messageHeader() *Header {
  if m==nil {return nil}
- var ies []*ie.IE
- {{range .Fields}}ies=append(ies,m.{{.Name}}{{if .Slice}}...{{end}})
- {{end}}return append(ies,m.OtherIEs...)
+ return m.Header
+}
+
+{{if not .HeaderOnly}}func (m *{{.Name}}) ieCount() int {
+ n:=countIEs(m.OtherIEs)
+ {{range .Fields}}{{if .Slice}}n+=countIEs(m.{{.Name}}){{else}}if m.{{.Name}}!=nil {n++}{{end}}
+ {{end}}return n
+}
+
+func (m *{{.Name}}) messageIEs() []*ie.IE {
+ ies:=make([]*ie.IE,0,m.ieCount())
+ {{range .Fields}}ies=appendIEs(ies,m.{{.Name}}{{if .Slice}}...{{end}})
+ {{end}}return appendIEs(ies,m.OtherIEs...)
 }
 
 func (m *{{.Name}}) addIEs(ies []*ie.IE) {

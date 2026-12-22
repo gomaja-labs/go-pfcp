@@ -176,7 +176,7 @@ func New{{.Name}}(ies ...*IE) *IE {return newGroupedIE({{.Name}},0,ies...)}
 func (i *IE) {{.Name}}() (*{{.Name}}Fields,error) {
  if i==nil {return nil,ErrIENotFound}
  if i.Type!={{.Name}} {return nil,&InvalidTypeError{Type:i.Type}}
- children,err:=groupedChildren(i);if err!=nil {return nil,withDecodePath(i.Type,err)}
+ children,err:=groupedChildren(i);if err!=nil {return nil,err}
  f:=&{{.Name}}Fields{};f.addIEs(children);return f,nil
 }
 
@@ -184,34 +184,54 @@ func (i *IE) {{.Name}}() (*{{.Name}}Fields,error) {
 // A nil receiver builds an IE whose encoding reports ErrIENotFound.
 func (f *{{.Name}}Fields) IE() *IE {
  if f==nil {return newInvalidIE({{.Name}},ErrIENotFound)}
- {{range .Fields}}if err:=validateField({{.Constant}},f.{{.Name}}{{if .Slice}}...{{end}});err!=nil {return newInvalidIE({{$.Name}},err)}
- {{end}}return New{{.Name}}(f.children()...)
+ if err:=f.validateFields();err!=nil {return newInvalidIE({{.Name}},err)}
+ return New{{.Name}}(f.children()...)
+}
+
+func (f *{{.Name}}Fields) validateFields() error {
+ {{range .Fields}}if err:=validateField({{.Constant}},f.{{.Name}}{{if .Slice}}...{{end}});err!=nil {return err}
+ {{end}}return nil
 }
 
 // Parse{{.Name}}Fields decodes the value (concatenated child IEs, without a parent header).
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func Parse{{.Name}}Fields(b []byte) (*{{.Name}}Fields,error) {
- f:=&{{.Name}}Fields{};if err:=f.UnmarshalBinary(b);err!=nil {return nil,err};return f,nil
+ children,err:=parseGroupedFields({{.Name}},b,false);if err!=nil {return nil,err}
+ f:=&{{.Name}}Fields{};f.addIEs(children);return f,nil
 }
 
 // UnmarshalBinary replaces the fields with decoded children, accepting any order.
 // A decoding error leaves the receiver unchanged.
-// Decoding borrows b; keep b unchanged while the fields are in use.
+// All retained children own their input octets.
 func (f *{{.Name}}Fields) UnmarshalBinary(b []byte) error {
  if f==nil {return ErrIENotFound}
- children,err:=parseGroupedFields({{.Name}},b);if err!=nil {return withDecodePath({{.Name}},err)}
+ children,err:=parseGroupedFields({{.Name}},b,true);if err!=nil {return err}
  *f={{.Name}}Fields{};f.addIEs(children);return nil
 }
 
 // MarshalLen returns the size of the concatenated child IEs, or zero for nil.
 func (f *{{.Name}}Fields) MarshalLen() int {
- if f==nil {return 0};return f.IE().MarshalLen()-4
+ if f==nil {return 0}
+ var n int
+ {{range .Fields}}{{if .Slice}}for _,c:=range f.{{.Name}} {n+=c.MarshalLen(); if n>65535 {return n}}{{else}}n+=f.{{.Name}}.MarshalLen(){{end}}
+ {{end}}for _,c:=range f.OtherIEs {n+=c.MarshalLen(); if n>65535 {return n}}
+ return n
 }
 
 // MarshalTo encodes the value in table order without modifying the receiver.
 func (f *{{.Name}}Fields) MarshalTo(b []byte) error {
  if f==nil {return ErrIENotFound}
- return marshalGroupedFields(f.IE(),b)
+ if err:=f.validateFields();err!=nil {return err}
+ e:=groupEncoder{typ:{{.Name}}}
+ if err:=f.encodeChildren(&e);err!=nil {return err}
+ if err:=e.destination(b);err!=nil {return err}
+ return f.encodeChildren(&e)
+}
+
+func (f *{{.Name}}Fields) encodeChildren(e *groupEncoder) error {
+ {{range .Fields}}if err:=e.add(f.{{.Name}}{{if .Slice}}...{{end}}); err!=nil {return err}
+ {{end}}if err:=e.add(f.OtherIEs...);err!=nil {return extraChildError(err,f.children(),len(f.OtherIEs))}
+ return nil
 }
 
 func (f *{{.Name}}Fields) children() []*IE {

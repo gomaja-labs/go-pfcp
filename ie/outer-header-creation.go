@@ -5,6 +5,7 @@
 package ie
 
 import (
+	"bytes"
 	"encoding/binary"
 	"io"
 	"net"
@@ -307,15 +308,19 @@ func NewOuterHeaderCreationFields(desc uint16, teid uint32, v4, v6 string, port 
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseOuterHeaderCreationFields(b []byte) (*OuterHeaderCreationFields, error) {
 	f := &OuterHeaderCreationFields{}
-	if err := f.UnmarshalBinary(b); err != nil {
+	if err := f.unmarshalBorrowed(b); err != nil {
 		return nil, err
 	}
 	return f, nil
 }
 
 // UnmarshalBinary replaces the fields only after successful decoding.
-// Decoding may borrow b; keep b unchanged while the result is in use.
+// The decoded fields retain no references to b.
 func (f *OuterHeaderCreationFields) UnmarshalBinary(b []byte) error {
+	return f.unmarshalBorrowed(bytes.Clone(b))
+}
+
+func (f *OuterHeaderCreationFields) unmarshalBorrowed(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}

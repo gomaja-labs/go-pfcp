@@ -5,6 +5,7 @@
 package ie
 
 import (
+	"bytes"
 	"io"
 	"net"
 )
@@ -160,15 +161,19 @@ func (f *IPMulticastAddressFields) SetIPv6Flag() {
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseIPMulticastAddressFields(b []byte) (*IPMulticastAddressFields, error) {
 	f := &IPMulticastAddressFields{}
-	if err := f.UnmarshalBinary(b); err != nil {
+	if err := f.unmarshalBorrowed(b); err != nil {
 		return nil, err
 	}
 	return f, nil
 }
 
 // UnmarshalBinary replaces the fields only after successful decoding.
-// Decoding may borrow b; keep b unchanged while the result is in use.
+// The decoded fields retain no references to b.
 func (f *IPMulticastAddressFields) UnmarshalBinary(b []byte) error {
+	return f.unmarshalBorrowed(bytes.Clone(b))
+}
+
+func (f *IPMulticastAddressFields) unmarshalBorrowed(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}

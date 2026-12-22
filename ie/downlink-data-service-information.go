@@ -122,7 +122,7 @@ func ParseDownlinkDataServiceInformationFields(b []byte) (*DownlinkDataServiceIn
 }
 
 // UnmarshalBinary decodes values and ignores trailing extension octets.
-// Decoding may borrow b; keep b unchanged while the result is in use.
+// The decoded fields retain no references to b.
 func (f *DownlinkDataServiceInformationFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound

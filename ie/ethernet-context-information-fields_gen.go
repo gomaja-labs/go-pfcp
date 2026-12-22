@@ -30,7 +30,7 @@ func (i *IE) EthernetContextInformation() (*EthernetContextInformationFields, er
 	}
 	children, err := groupedChildren(i)
 	if err != nil {
-		return nil, withDecodePath(i.Type, err)
+		return nil, err
 	}
 	f := &EthernetContextInformationFields{}
 	f.addIEs(children)
@@ -43,32 +43,41 @@ func (f *EthernetContextInformationFields) IE() *IE {
 	if f == nil {
 		return newInvalidIE(EthernetContextInformation, ErrIENotFound)
 	}
-	if err := validateField(MACAddressesDetected, f.MACAddressesDetected...); err != nil {
+	if err := f.validateFields(); err != nil {
 		return newInvalidIE(EthernetContextInformation, err)
 	}
 	return NewEthernetContextInformation(f.children()...)
 }
 
+func (f *EthernetContextInformationFields) validateFields() error {
+	if err := validateField(MACAddressesDetected, f.MACAddressesDetected...); err != nil {
+		return err
+	}
+	return nil
+}
+
 // ParseEthernetContextInformationFields decodes the value (concatenated child IEs, without a parent header).
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseEthernetContextInformationFields(b []byte) (*EthernetContextInformationFields, error) {
-	f := &EthernetContextInformationFields{}
-	if err := f.UnmarshalBinary(b); err != nil {
+	children, err := parseGroupedFields(EthernetContextInformation, b, false)
+	if err != nil {
 		return nil, err
 	}
+	f := &EthernetContextInformationFields{}
+	f.addIEs(children)
 	return f, nil
 }
 
 // UnmarshalBinary replaces the fields with decoded children, accepting any order.
 // A decoding error leaves the receiver unchanged.
-// Decoding borrows b; keep b unchanged while the fields are in use.
+// All retained children own their input octets.
 func (f *EthernetContextInformationFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	children, err := parseGroupedFields(EthernetContextInformation, b)
+	children, err := parseGroupedFields(EthernetContextInformation, b, true)
 	if err != nil {
-		return withDecodePath(EthernetContextInformation, err)
+		return err
 	}
 	*f = EthernetContextInformationFields{}
 	f.addIEs(children)
@@ -80,7 +89,20 @@ func (f *EthernetContextInformationFields) MarshalLen() int {
 	if f == nil {
 		return 0
 	}
-	return f.IE().MarshalLen() - 4
+	var n int
+	for _, c := range f.MACAddressesDetected {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	for _, c := range f.OtherIEs {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	return n
 }
 
 // MarshalTo encodes the value in table order without modifying the receiver.
@@ -88,7 +110,27 @@ func (f *EthernetContextInformationFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	return marshalGroupedFields(f.IE(), b)
+	if err := f.validateFields(); err != nil {
+		return err
+	}
+	e := groupEncoder{typ: EthernetContextInformation}
+	if err := f.encodeChildren(&e); err != nil {
+		return err
+	}
+	if err := e.destination(b); err != nil {
+		return err
+	}
+	return f.encodeChildren(&e)
+}
+
+func (f *EthernetContextInformationFields) encodeChildren(e *groupEncoder) error {
+	if err := e.add(f.MACAddressesDetected...); err != nil {
+		return err
+	}
+	if err := e.add(f.OtherIEs...); err != nil {
+		return extraChildError(err, f.children(), len(f.OtherIEs))
+	}
+	return nil
 }
 
 func (f *EthernetContextInformationFields) children() []*IE {

@@ -116,7 +116,7 @@ func MessageTypeName(t uint8) string {
 	}
 }
 
-func newMessage(t uint8) Message {
+func newMessage(t uint8) frameMessage {
 	switch t {
 	case MsgTypeHeartbeatRequest:
 		return &HeartbeatRequest{}

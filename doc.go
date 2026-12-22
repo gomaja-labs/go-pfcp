@@ -35,8 +35,14 @@
 // value can fail after message framing succeeds; check helper errors too.
 // Invalid arguments retained by constructors surface when encoding.
 //
-// Decoding borrows the input bytes. Keep them unchanged, or copy them before
-// decoding if a receive buffer will be reused. Messages, IEs and their slices
+// Parse functions borrow input by default. Keep it unchanged while using
+// results, including errors with retained headers. UnmarshalBinary owns
+// retained bytes. For reusable buffers, set ie.DecodeOptions.CopyInput or
+// message.ParseOptions.IE.CopyInput to copy once per operation. Limits apply
+// across nested IEs and all frames of a datagram. Use message.WriteSummary
+// for bounded diagnostics without payloads or session identifiers.
+//
+// Messages, IEs and their slices
 // are mutable and have no internal locking. Concurrent encoding is safe when
 // the entire object graph and borrowed input are unchanged and each call uses
 // its own output buffer; synchronize all mutations with readers.

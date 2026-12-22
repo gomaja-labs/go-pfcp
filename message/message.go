@@ -4,14 +4,20 @@
 
 package message
 
+import (
+	"bytes"
+	"errors"
+
+	"github.com/gomaja-labs/go-pfcp/ie"
+)
+
 //go:generate go run ../internal/cmd/pfcpgen -target message
 
 // Message is an interface that defines PFCP messages.
 type Message interface {
 	// MarshalTo encodes the message into a buffer of at least MarshalLen bytes.
 	MarshalTo([]byte) error
-	// UnmarshalBinary replaces the receiver with one decoded frame. Decoding
-	// borrows b; keep b unchanged while the message is in use.
+	// UnmarshalBinary replaces the receiver with one owned frame.
 	UnmarshalBinary(b []byte) error
 	// MarshalLen returns the encoded size in octets.
 	MarshalLen() int
@@ -31,32 +37,94 @@ type Message interface {
 	IsRequest() bool
 }
 
-// parseMessage decodes a framed message whose datagram boundaries were checked.
-func parseMessage(b []byte) (Message, error) {
-	if _, err := parseMessageHeader(b, 0); err != nil {
+// ParseOptions controls standalone and datagram decoding. Negative limits
+// return ie.ErrInvalidValue.
+type ParseOptions struct {
+	// IE applies to all frames combined. CopyInput copies the outer input once.
+	IE ie.DecodeOptions
+	// MaxFrames counts attempted frames, including failures. Zero relies on
+	// the minimum frame size and the input length.
+	MaxFrames int
+	// StrictGrouped rejects malformed grouped values instead of preserving them.
+	StrictGrouped bool
+}
+
+type frameMessage interface {
+	Message
+	setFrame(*Header, []*ie.IE)
+}
+
+func (o ParseOptions) decoder() (ie.Decoder, error) {
+	if o.MaxFrames < 0 {
+		return ie.Decoder{}, ie.ErrInvalidValue
+	}
+	opts := o.IE
+	opts.CopyInput = false
+	return opts.NewDecoder()
+}
+
+// Parse decodes exactly one standalone message, borrowing b. FO is rejected.
+// Use ParseDatagram for UDP payloads that may contain bundles.
+func Parse(b []byte) (Message, error) { return ParseOptions{}.Parse(b) }
+
+// Parse decodes one standalone message, borrowing b unless IE.CopyInput is set.
+func (o ParseOptions) Parse(b []byte) (Message, error) {
+	d, err := o.decoder()
+	if err != nil {
 		return nil, err
 	}
-
-	m := newMessage(b[1])
-
-	if err := m.UnmarshalBinary(b); err != nil {
+	h, err := parseHeader(b, true)
+	if err != nil {
+		return nil, err
+	}
+	if o.IE.CopyInput {
+		h.Payload = bytes.Clone(h.Payload)
+	}
+	m := newMessage(h.Type)
+	if err := unmarshalFrame(m, h, 0, o.StrictGrouped, &d); err != nil {
 		return nil, err
 	}
 	return m, nil
 }
 
-// Parse decodes exactly one standalone PFCP message. FO=1 is rejected with
-// ErrBundledMessage; trailing bytes with FO=0 return InvalidLengthError. Use
-// ParseDatagram for UDP payloads that may contain bundles.
-// A complete header with inconsistent Length returns InvalidLengthError;
-// an incomplete header returns io.ErrUnexpectedEOF (TS 29.244 V20.1.0 clause 7.6.3).
-// Decoding may borrow b; keep b unchanged while the result is in use.
-func Parse(b []byte) (Message, error) {
-	if _, err := frameSize(b); err != nil {
-		return nil, err
+// Typed decoders permit FO on a single, already separated frame.
+func decodeTyped(m frameMessage, b []byte, expected uint8, own bool) error {
+	h, err := ParseHeader(b)
+	if err != nil {
+		return err
 	}
-	if b[0]&4 != 0 {
-		return nil, ErrBundledMessage
+	if own {
+		h.Payload = bytes.Clone(h.Payload)
 	}
-	return parseMessage(b)
+	return unmarshalFrame(m, h, expected, false, &ie.Decoder{})
+}
+
+// unmarshalFrame consumes a framed header exactly once. Only publish fields
+// after the whole body succeeds (TS 29.244 V20.2.0 clauses 7.6.3, 7.6.7).
+func unmarshalFrame(m frameMessage, h *Header, expected uint8, strict bool, d *ie.Decoder) error {
+	if err := h.validate(); err != nil {
+		return err
+	}
+	if expected != 0 && h.Type != expected {
+		return ErrInvalidHeader
+	}
+	if h.Type == MsgTypeVersionNotSupportedResponse && len(h.Payload) != 0 {
+		return ErrInvalidLength
+	}
+	var ies []*ie.IE
+	var err error
+	if strict {
+		ies, err = d.ParseMultiIEs(h.Payload)
+	} else {
+		ies, err = d.ParseMessageIEs(h.Payload)
+	}
+	if err != nil {
+		var de *ie.DecodeError
+		if errors.As(err, &de) && de.HasLocation {
+			de.Offset += h.headerLen()
+		}
+		return err
+	}
+	m.setFrame(h, ies)
+	return nil
 }

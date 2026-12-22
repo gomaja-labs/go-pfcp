@@ -5,6 +5,7 @@
 package message
 
 import (
+	"bytes"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -97,8 +98,8 @@ func (e *InvalidLengthError) Unwrap() error { return ErrInvalidLength }
 // meaningful only when S and MP are set. Payload is the framed message body.
 type Header struct {
 	// Flags contains Version, FO, MP and S wire bits; spare bits are ignored
-	// on receive. Encoding clears FO and spare bits. Only MarshalDatagram
-	// writes FO in bundled output. Direct field assignment does not update flags.
+	// on receive. Encoding clears FO and spare bits. The datagram encoders
+	// write FO in bundled output. Direct field assignment does not update flags.
 	Flags uint8
 	// Type is the wire message type. Typed messages reject a type that differs
 	// from their schema on encode.
@@ -143,7 +144,9 @@ func (h *Header) HasMP() bool { return h != nil && h.Flags&2 != 0 }
 // HasSEID reports whether the SEID field is present.
 func (h *Header) HasSEID() bool { return h != nil && h.Flags&1 != 0 }
 
-func (h *Header) validate() error {
+func (h *Header) validate() error { return h.validateFrame(h.MarshalLen(), true) }
+
+func (h *Header) validateFrame(n int, received bool) error {
 	if h == nil {
 		return ErrNilMessage
 	}
@@ -156,31 +159,21 @@ func (h *Header) validate() error {
 	if isNodeType(h.Type) && h.HasSEID() || knownSessionType(h.Type) && !h.HasSEID() {
 		return ErrInvalidHeader
 	}
-	if !h.HasSEID() && (h.HasFO() || h.HasMP()) {
+	if !h.HasSEID() && (received && h.HasFO() || h.HasMP()) {
 		return ErrInvalidHeader
 	}
 	if h.HasMP() && h.MessagePriority > 15 {
 		return ErrInvalidPriority
 	}
-	if h.MarshalLen()-4 > 0xffff {
+	if n < h.headerLen() || n-4 > 0xffff {
 		return ErrInvalidLength
 	}
 	return nil
 }
 
-// encodingHeader clears the datagram framing bit without changing the receiver.
-func (h *Header) encodingHeader() *Header {
-	if h == nil {
-		return nil
-	}
-	v := *h
-	v.Flags &^= 4
-	return &v
-}
-
 // Marshal returns the complete header and payload encoding with FO cleared.
 func (h *Header) Marshal() ([]byte, error) {
-	if err := h.encodingHeader().validate(); err != nil {
+	if err := h.validateFrame(h.MarshalLen(), false); err != nil {
 		return nil, err
 	}
 	b := make([]byte, h.MarshalLen())
@@ -194,13 +187,22 @@ func (h *Header) Marshal() ([]byte, error) {
 // spare bits. It returns io.ErrShortBuffer without writing if b is too short.
 // TS 29.244 V20.2.0 clauses 7.2.2.1 through 7.2.2.4.1.
 func (h *Header) MarshalTo(b []byte) error {
-	if err := h.encodingHeader().validate(); err != nil {
+	if err := h.validateFrame(h.MarshalLen(), false); err != nil {
 		return err
 	}
 	n := h.MarshalLen()
 	if len(b) < n {
 		return io.ErrShortBuffer
 	}
+	size := h.headerLen()
+	h.writeHeader(b[:size], n)
+	copy(b[size:n], h.Payload)
+	return nil
+}
+
+// writeHeader emits only the fixed fields, clearing FO and spare bits.
+// TS 29.244 V20.2.0 clause 7.2.2.4.1.
+func (h *Header) writeHeader(b []byte, n int) {
 	b[0], b[1] = h.Flags&^0x1c, h.Type
 	binary.BigEndian.PutUint16(b[2:4], uint16(n-4))
 	offset := 4
@@ -213,8 +215,6 @@ func (h *Header) MarshalTo(b []byte) error {
 	if h.HasSEID() && h.HasMP() {
 		b[offset+3] = h.MessagePriority << 4
 	}
-	copy(b[offset+4:n], h.Payload)
-	return nil
 }
 
 // ParseHeader decodes exactly one framed message, including its payload. FO may
@@ -224,11 +224,7 @@ func (h *Header) MarshalTo(b []byte) error {
 // an incomplete header returns io.ErrUnexpectedEOF (TS 29.244 V20.2.0 clause 7.6.3).
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseHeader(b []byte) (*Header, error) {
-	h := &Header{}
-	if err := h.UnmarshalBinary(b); err != nil {
-		return nil, err
-	}
-	return h, nil
+	return parseHeader(b, false)
 }
 
 // frameSize validates the advertised extent without reading beyond it.
@@ -300,26 +296,44 @@ func invalidLength(b []byte) *InvalidLengthError {
 }
 
 // UnmarshalBinary decodes exactly one frame. Unsupported versions return
-// UnsupportedVersionError before any framing check. Payload
-// borrows b; keep b unchanged while using decoded data. Spare bits
-// are ignored. A failed decode leaves the receiver unchanged.
+// UnsupportedVersionError before any framing check. Payload is copied.
+// Spare bits are ignored. A failed decode leaves the receiver unchanged.
 // A complete header with inconsistent Length returns InvalidLengthError;
 // an incomplete header returns io.ErrUnexpectedEOF (TS 29.244 V20.2.0 clause 7.6.3).
 func (h *Header) UnmarshalBinary(b []byte) error {
 	if h == nil {
 		return ErrNilMessage
 	}
-	n, err := frameSize(b)
+	v, err := ParseHeader(b)
 	if err != nil {
 		return err
 	}
+	v.Payload = bytes.Clone(v.Payload)
+	*h = *v
+	return nil
+}
+
+func parseHeader(b []byte, standalone bool) (*Header, error) {
+	n, err := frameSize(b)
+	if err != nil {
+		return nil, err
+	}
+	if standalone && b[0]&4 != 0 {
+		return nil, ErrBundledMessage
+	}
 	if n != len(b) {
-		return invalidLength(b)
+		return nil, invalidLength(b)
 	}
 	v := decodeHeaderFields(b)
-	v.Payload = b[v.MarshalLen():n:n]
-	*h = v
-	return nil
+	v.Payload = b[v.headerLen():n:n]
+	return &v, nil
+}
+
+func (h *Header) headerLen() int {
+	if h.HasSEID() {
+		return 16
+	}
+	return 8
 }
 
 // MarshalLen returns the complete encoded size, or zero for a nil header.
@@ -327,11 +341,7 @@ func (h *Header) MarshalLen() int {
 	if h == nil {
 		return 0
 	}
-	n := 8 + len(h.Payload)
-	if h.HasSEID() {
-		n += 8
-	}
-	return n
+	return h.headerLen() + len(h.Payload)
 }
 
 // Version returns the three-bit version, or zero for nil.
@@ -421,5 +431,9 @@ func (h *Header) String() string {
 	if h == nil {
 		return "<nil>"
 	}
-	return fmt.Sprintf("{Version: %d, FO: %t, MP: %t, S: %t, Type: %d, Length: %d, SEID: %d, Sequence: %d, Priority: %d}", h.Version(), h.HasFO(), h.HasMP(), h.HasSEID(), h.Type, h.MarshalLen()-4, h.SEID, h.SequenceNumber, h.MP())
+	seid := ""
+	if h.HasSEID() {
+		seid = ", SEID: <redacted>"
+	}
+	return fmt.Sprintf("{Version: %d, FO: %t, MP: %t, S: %t, Type: %d (%s), Length: %d%s, Sequence: %d, Priority: %d}", h.Version(), h.HasFO(), h.HasMP(), h.HasSEID(), h.Type, MessageTypeName(h.Type), h.MarshalLen()-4, seid, h.SequenceNumber, h.MP())
 }

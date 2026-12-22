@@ -32,7 +32,7 @@ func (i *IE) CreatedL2TPSession() (*CreatedL2TPSessionFields, error) {
 	}
 	children, err := groupedChildren(i)
 	if err != nil {
-		return nil, withDecodePath(i.Type, err)
+		return nil, err
 	}
 	f := &CreatedL2TPSessionFields{}
 	f.addIEs(children)
@@ -45,38 +45,47 @@ func (f *CreatedL2TPSessionFields) IE() *IE {
 	if f == nil {
 		return newInvalidIE(CreatedL2TPSession, ErrIENotFound)
 	}
-	if err := validateField(DNSServerAddress, f.DNSServerAddress...); err != nil {
-		return newInvalidIE(CreatedL2TPSession, err)
-	}
-	if err := validateField(NBNSServerAddress, f.NBNSServerAddress...); err != nil {
-		return newInvalidIE(CreatedL2TPSession, err)
-	}
-	if err := validateField(LNSAddress, f.LNSAddress); err != nil {
+	if err := f.validateFields(); err != nil {
 		return newInvalidIE(CreatedL2TPSession, err)
 	}
 	return NewCreatedL2TPSession(f.children()...)
 }
 
+func (f *CreatedL2TPSessionFields) validateFields() error {
+	if err := validateField(DNSServerAddress, f.DNSServerAddress...); err != nil {
+		return err
+	}
+	if err := validateField(NBNSServerAddress, f.NBNSServerAddress...); err != nil {
+		return err
+	}
+	if err := validateField(LNSAddress, f.LNSAddress); err != nil {
+		return err
+	}
+	return nil
+}
+
 // ParseCreatedL2TPSessionFields decodes the value (concatenated child IEs, without a parent header).
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseCreatedL2TPSessionFields(b []byte) (*CreatedL2TPSessionFields, error) {
-	f := &CreatedL2TPSessionFields{}
-	if err := f.UnmarshalBinary(b); err != nil {
+	children, err := parseGroupedFields(CreatedL2TPSession, b, false)
+	if err != nil {
 		return nil, err
 	}
+	f := &CreatedL2TPSessionFields{}
+	f.addIEs(children)
 	return f, nil
 }
 
 // UnmarshalBinary replaces the fields with decoded children, accepting any order.
 // A decoding error leaves the receiver unchanged.
-// Decoding borrows b; keep b unchanged while the fields are in use.
+// All retained children own their input octets.
 func (f *CreatedL2TPSessionFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	children, err := parseGroupedFields(CreatedL2TPSession, b)
+	children, err := parseGroupedFields(CreatedL2TPSession, b, true)
 	if err != nil {
-		return withDecodePath(CreatedL2TPSession, err)
+		return err
 	}
 	*f = CreatedL2TPSessionFields{}
 	f.addIEs(children)
@@ -88,7 +97,27 @@ func (f *CreatedL2TPSessionFields) MarshalLen() int {
 	if f == nil {
 		return 0
 	}
-	return f.IE().MarshalLen() - 4
+	var n int
+	for _, c := range f.DNSServerAddress {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	for _, c := range f.NBNSServerAddress {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	n += f.LNSAddress.MarshalLen()
+	for _, c := range f.OtherIEs {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	return n
 }
 
 // MarshalTo encodes the value in table order without modifying the receiver.
@@ -96,7 +125,33 @@ func (f *CreatedL2TPSessionFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	return marshalGroupedFields(f.IE(), b)
+	if err := f.validateFields(); err != nil {
+		return err
+	}
+	e := groupEncoder{typ: CreatedL2TPSession}
+	if err := f.encodeChildren(&e); err != nil {
+		return err
+	}
+	if err := e.destination(b); err != nil {
+		return err
+	}
+	return f.encodeChildren(&e)
+}
+
+func (f *CreatedL2TPSessionFields) encodeChildren(e *groupEncoder) error {
+	if err := e.add(f.DNSServerAddress...); err != nil {
+		return err
+	}
+	if err := e.add(f.NBNSServerAddress...); err != nil {
+		return err
+	}
+	if err := e.add(f.LNSAddress); err != nil {
+		return err
+	}
+	if err := e.add(f.OtherIEs...); err != nil {
+		return extraChildError(err, f.children(), len(f.OtherIEs))
+	}
+	return nil
 }
 
 func (f *CreatedL2TPSessionFields) children() []*IE {

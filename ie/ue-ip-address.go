@@ -5,6 +5,7 @@
 package ie
 
 import (
+	"bytes"
 	"io"
 	"net"
 )
@@ -160,15 +161,19 @@ func NewUEIPAddressFields(flags uint8, v4, v6 string, v6d, v6pl uint8) *UEIPAddr
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseUEIPAddressFields(b []byte) (*UEIPAddressFields, error) {
 	f := &UEIPAddressFields{}
-	if err := f.UnmarshalBinary(b); err != nil {
+	if err := f.unmarshalBorrowed(b); err != nil {
 		return nil, err
 	}
 	return f, nil
 }
 
 // UnmarshalBinary replaces the fields only after successful decoding.
-// Decoding may borrow b; keep b unchanged while the result is in use.
+// The decoded fields retain no references to b.
 func (f *UEIPAddressFields) UnmarshalBinary(b []byte) error {
+	return f.unmarshalBorrowed(bytes.Clone(b))
+}
+
+func (f *UEIPAddressFields) unmarshalBorrowed(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}

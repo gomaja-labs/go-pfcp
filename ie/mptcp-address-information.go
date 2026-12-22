@@ -5,6 +5,7 @@
 package ie
 
 import (
+	"bytes"
 	"encoding/binary"
 	"io"
 	"net"
@@ -121,15 +122,19 @@ func (f *MPTCPAddressInformationFields) SetIPv4Flag() {
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseMPTCPAddressInformationFields(b []byte) (*MPTCPAddressInformationFields, error) {
 	f := &MPTCPAddressInformationFields{}
-	if err := f.UnmarshalBinary(b); err != nil {
+	if err := f.unmarshalBorrowed(b); err != nil {
 		return nil, err
 	}
 	return f, nil
 }
 
 // UnmarshalBinary replaces the fields only after successful decoding.
-// Decoding may borrow b; keep b unchanged while the result is in use.
+// The decoded fields retain no references to b.
 func (f *MPTCPAddressInformationFields) UnmarshalBinary(b []byte) error {
+	return f.unmarshalBorrowed(bytes.Clone(b))
+}
+
+func (f *MPTCPAddressInformationFields) unmarshalBorrowed(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}

@@ -36,7 +36,7 @@ func (i *IE) QoSMonitoringReport() (*QoSMonitoringReportFields, error) {
 	}
 	children, err := groupedChildren(i)
 	if err != nil {
-		return nil, withDecodePath(i.Type, err)
+		return nil, err
 	}
 	f := &QoSMonitoringReportFields{}
 	f.addIEs(children)
@@ -49,44 +49,53 @@ func (f *QoSMonitoringReportFields) IE() *IE {
 	if f == nil {
 		return newInvalidIE(QoSMonitoringReport, ErrIENotFound)
 	}
-	if err := validateField(QFI, f.QFI); err != nil {
-		return newInvalidIE(QoSMonitoringReport, err)
-	}
-	if err := validateField(QoSMonitoringMeasurement, f.QoSMonitoringMeasurement); err != nil {
-		return newInvalidIE(QoSMonitoringReport, err)
-	}
-	if err := validateField(RedundantN3N9TransmissionInformation, f.RedundantN3N9TransmissionInformation); err != nil {
-		return newInvalidIE(QoSMonitoringReport, err)
-	}
-	if err := validateField(EventTimeStamp, f.TimeStamp); err != nil {
-		return newInvalidIE(QoSMonitoringReport, err)
-	}
-	if err := validateField(StartTime, f.StartTime); err != nil {
+	if err := f.validateFields(); err != nil {
 		return newInvalidIE(QoSMonitoringReport, err)
 	}
 	return NewQoSMonitoringReport(f.children()...)
 }
 
+func (f *QoSMonitoringReportFields) validateFields() error {
+	if err := validateField(QFI, f.QFI); err != nil {
+		return err
+	}
+	if err := validateField(QoSMonitoringMeasurement, f.QoSMonitoringMeasurement); err != nil {
+		return err
+	}
+	if err := validateField(RedundantN3N9TransmissionInformation, f.RedundantN3N9TransmissionInformation); err != nil {
+		return err
+	}
+	if err := validateField(EventTimeStamp, f.TimeStamp); err != nil {
+		return err
+	}
+	if err := validateField(StartTime, f.StartTime); err != nil {
+		return err
+	}
+	return nil
+}
+
 // ParseQoSMonitoringReportFields decodes the value (concatenated child IEs, without a parent header).
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseQoSMonitoringReportFields(b []byte) (*QoSMonitoringReportFields, error) {
-	f := &QoSMonitoringReportFields{}
-	if err := f.UnmarshalBinary(b); err != nil {
+	children, err := parseGroupedFields(QoSMonitoringReport, b, false)
+	if err != nil {
 		return nil, err
 	}
+	f := &QoSMonitoringReportFields{}
+	f.addIEs(children)
 	return f, nil
 }
 
 // UnmarshalBinary replaces the fields with decoded children, accepting any order.
 // A decoding error leaves the receiver unchanged.
-// Decoding borrows b; keep b unchanged while the fields are in use.
+// All retained children own their input octets.
 func (f *QoSMonitoringReportFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	children, err := parseGroupedFields(QoSMonitoringReport, b)
+	children, err := parseGroupedFields(QoSMonitoringReport, b, true)
 	if err != nil {
-		return withDecodePath(QoSMonitoringReport, err)
+		return err
 	}
 	*f = QoSMonitoringReportFields{}
 	f.addIEs(children)
@@ -98,7 +107,19 @@ func (f *QoSMonitoringReportFields) MarshalLen() int {
 	if f == nil {
 		return 0
 	}
-	return f.IE().MarshalLen() - 4
+	var n int
+	n += f.QFI.MarshalLen()
+	n += f.QoSMonitoringMeasurement.MarshalLen()
+	n += f.RedundantN3N9TransmissionInformation.MarshalLen()
+	n += f.TimeStamp.MarshalLen()
+	n += f.StartTime.MarshalLen()
+	for _, c := range f.OtherIEs {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	return n
 }
 
 // MarshalTo encodes the value in table order without modifying the receiver.
@@ -106,7 +127,39 @@ func (f *QoSMonitoringReportFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	return marshalGroupedFields(f.IE(), b)
+	if err := f.validateFields(); err != nil {
+		return err
+	}
+	e := groupEncoder{typ: QoSMonitoringReport}
+	if err := f.encodeChildren(&e); err != nil {
+		return err
+	}
+	if err := e.destination(b); err != nil {
+		return err
+	}
+	return f.encodeChildren(&e)
+}
+
+func (f *QoSMonitoringReportFields) encodeChildren(e *groupEncoder) error {
+	if err := e.add(f.QFI); err != nil {
+		return err
+	}
+	if err := e.add(f.QoSMonitoringMeasurement); err != nil {
+		return err
+	}
+	if err := e.add(f.RedundantN3N9TransmissionInformation); err != nil {
+		return err
+	}
+	if err := e.add(f.TimeStamp); err != nil {
+		return err
+	}
+	if err := e.add(f.StartTime); err != nil {
+		return err
+	}
+	if err := e.add(f.OtherIEs...); err != nil {
+		return extraChildError(err, f.children(), len(f.OtherIEs))
+	}
+	return nil
 }
 
 func (f *QoSMonitoringReportFields) children() []*IE {

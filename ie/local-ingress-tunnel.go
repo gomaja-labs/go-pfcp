@@ -61,7 +61,7 @@ func ParseLocalIngressTunnelFields(b []byte) (*LocalIngressTunnelFields, error) 
 }
 
 // UnmarshalBinary replaces the fields only after successful decoding.
-// Decoding may borrow b; keep b unchanged while the result is in use.
+// The decoded fields retain no references to b.
 func (f *LocalIngressTunnelFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound

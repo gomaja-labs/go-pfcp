@@ -60,10 +60,6 @@ func TestDecodeErrorLeafPath(t *testing.T) {
 
 func TestMessageGroupedDecodePolicy(t *testing.T) {
 	malformed := []byte{0, byte(ie.FTEID), 0, 4, 1}
-	deep := policyIE(ie.FTEID, nil)
-	for range 16 {
-		deep = policyIE(ie.CreatePDR, deep)
-	}
 	tests := []struct {
 		name    string
 		typ     uint8
@@ -79,7 +75,6 @@ func TestMessageGroupedDecodePolicy(t *testing.T) {
 		{"repeated", MsgTypeSessionReportRequest, policyIE(ie.DownlinkDataReport, nil), ie.DownlinkDataReport, malformed, io.ErrUnexpectedEOF, ie.FTEID, []ie.IEType{ie.DownlinkDataReport}},
 		{"nested", MsgTypeHeartbeatRequest, nil, ie.CreatePDR, policyIE(ie.PDI, malformed), io.ErrUnexpectedEOF, ie.FTEID, []ie.IEType{ie.CreatePDR, ie.PDI}},
 		{"short_child_header", MsgTypeHeartbeatRequest, nil, ie.CreatePDR, []byte{1, 2, 3}, io.ErrUnexpectedEOF, 258, []ie.IEType{ie.CreatePDR}},
-		{"depth", MsgTypeHeartbeatRequest, nil, ie.CreatePDR, deep, ie.ErrNestingTooDeep, ie.CreatePDR, repeatPolicyType(ie.CreatePDR, 16)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -127,12 +122,16 @@ func TestMessageGroupedDecodePolicy(t *testing.T) {
 	}
 }
 
-func repeatPolicyType(typ ie.IEType, n int) []ie.IEType {
-	p := make([]ie.IEType, n)
-	for i := range p {
-		p[i] = typ
+func TestMessageDefaultDepthLimit(t *testing.T) {
+	deep := policyIE(ie.FTEID, nil)
+	for range 17 {
+		deep = policyIE(ie.CreatePDR, deep)
 	}
-	return p
+	_, err := Parse(policyFrame(MsgTypeHeartbeatRequest, deep))
+	var limit *ie.LimitError
+	if !errors.As(err, &limit) || !errors.Is(err, ie.ErrNestingTooDeep) || limit.Limit != 16 || len(limit.Path) != 16 {
+		t.Fatalf("depth error: %v", err)
+	}
 }
 
 func TestMessageTopLevelFramingStaysStrict(t *testing.T) {

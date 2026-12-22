@@ -32,7 +32,7 @@ func (i *IE) RemoteN3N9TunnelInformation() (*RemoteN3N9TunnelInformationFields, 
 	}
 	children, err := groupedChildren(i)
 	if err != nil {
-		return nil, withDecodePath(i.Type, err)
+		return nil, err
 	}
 	f := &RemoteN3N9TunnelInformationFields{}
 	f.addIEs(children)
@@ -45,35 +45,44 @@ func (f *RemoteN3N9TunnelInformationFields) IE() *IE {
 	if f == nil {
 		return newInvalidIE(RemoteN3N9TunnelInformation, ErrIENotFound)
 	}
-	if err := validateField(FTEID, f.FTEID); err != nil {
-		return newInvalidIE(RemoteN3N9TunnelInformation, err)
-	}
-	if err := validateField(NetworkInstance, f.NetworkInstance); err != nil {
+	if err := f.validateFields(); err != nil {
 		return newInvalidIE(RemoteN3N9TunnelInformation, err)
 	}
 	return NewRemoteN3N9TunnelInformation(f.children()...)
 }
 
+func (f *RemoteN3N9TunnelInformationFields) validateFields() error {
+	if err := validateField(FTEID, f.FTEID); err != nil {
+		return err
+	}
+	if err := validateField(NetworkInstance, f.NetworkInstance); err != nil {
+		return err
+	}
+	return nil
+}
+
 // ParseRemoteN3N9TunnelInformationFields decodes the value (concatenated child IEs, without a parent header).
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseRemoteN3N9TunnelInformationFields(b []byte) (*RemoteN3N9TunnelInformationFields, error) {
-	f := &RemoteN3N9TunnelInformationFields{}
-	if err := f.UnmarshalBinary(b); err != nil {
+	children, err := parseGroupedFields(RemoteN3N9TunnelInformation, b, false)
+	if err != nil {
 		return nil, err
 	}
+	f := &RemoteN3N9TunnelInformationFields{}
+	f.addIEs(children)
 	return f, nil
 }
 
 // UnmarshalBinary replaces the fields with decoded children, accepting any order.
 // A decoding error leaves the receiver unchanged.
-// Decoding borrows b; keep b unchanged while the fields are in use.
+// All retained children own their input octets.
 func (f *RemoteN3N9TunnelInformationFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	children, err := parseGroupedFields(RemoteN3N9TunnelInformation, b)
+	children, err := parseGroupedFields(RemoteN3N9TunnelInformation, b, true)
 	if err != nil {
-		return withDecodePath(RemoteN3N9TunnelInformation, err)
+		return err
 	}
 	*f = RemoteN3N9TunnelInformationFields{}
 	f.addIEs(children)
@@ -85,7 +94,16 @@ func (f *RemoteN3N9TunnelInformationFields) MarshalLen() int {
 	if f == nil {
 		return 0
 	}
-	return f.IE().MarshalLen() - 4
+	var n int
+	n += f.FTEID.MarshalLen()
+	n += f.NetworkInstance.MarshalLen()
+	for _, c := range f.OtherIEs {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	return n
 }
 
 // MarshalTo encodes the value in table order without modifying the receiver.
@@ -93,7 +111,30 @@ func (f *RemoteN3N9TunnelInformationFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	return marshalGroupedFields(f.IE(), b)
+	if err := f.validateFields(); err != nil {
+		return err
+	}
+	e := groupEncoder{typ: RemoteN3N9TunnelInformation}
+	if err := f.encodeChildren(&e); err != nil {
+		return err
+	}
+	if err := e.destination(b); err != nil {
+		return err
+	}
+	return f.encodeChildren(&e)
+}
+
+func (f *RemoteN3N9TunnelInformationFields) encodeChildren(e *groupEncoder) error {
+	if err := e.add(f.FTEID); err != nil {
+		return err
+	}
+	if err := e.add(f.NetworkInstance); err != nil {
+		return err
+	}
+	if err := e.add(f.OtherIEs...); err != nil {
+		return extraChildError(err, f.children(), len(f.OtherIEs))
+	}
+	return nil
 }
 
 func (f *RemoteN3N9TunnelInformationFields) children() []*IE {

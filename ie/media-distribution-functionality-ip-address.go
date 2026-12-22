@@ -58,7 +58,7 @@ func ParseMediaDistributionFunctionalityIPAddressFields(b []byte) (*MediaDistrib
 }
 
 // UnmarshalBinary decodes IPv4 before IPv6, ignoring spare bits and extensions.
-// It does not borrow b and leaves the receiver unchanged on error.
+// It retains no references to b and leaves the receiver unchanged on error.
 func (f *MediaDistributionFunctionalityIPAddressFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound

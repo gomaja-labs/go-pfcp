@@ -141,7 +141,7 @@ func ParseCTAGFields(b []byte) (*CTAGFields, error) {
 }
 
 // UnmarshalBinary decodes a CTAG value, ignoring unselected fields.
-// Decoding may borrow b; keep b unchanged while the result is in use.
+// The decoded fields retain no references to b.
 func (f *CTAGFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound

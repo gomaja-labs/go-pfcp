@@ -88,6 +88,12 @@ func TestNilIEAPIs(t *testing.T) {
 	v := reflect.ValueOf(i)
 	for m := 0; m < v.NumMethod(); m++ {
 		name := v.Type().Method(m).Name
+		if name == "String" {
+			if i.String() != "<nil>" {
+				t.Fatal("nil IE summary")
+			}
+			continue
+		}
 		if name == "Equal" {
 			// A nil IE equals another nil IE; TestIEEqual covers it.
 			continue

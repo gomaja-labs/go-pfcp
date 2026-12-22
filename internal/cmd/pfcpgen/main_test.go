@@ -43,8 +43,12 @@ func TestGenerate(t *testing.T) {
 		}
 	}
 	for name, src := range a {
-		if _, err := os.Stat(filepath.Join("..", "..", "..", filepath.FromSlash(name))); err != nil {
-			t.Error(err)
+		disk, err := os.ReadFile(filepath.Join("..", "..", "..", filepath.FromSlash(name)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(src, disk) {
+			t.Errorf("%s differs from generated output", name)
 		}
 		if !bytes.Equal(src, b[name]) {
 			t.Fatal("nondeterministic", name)

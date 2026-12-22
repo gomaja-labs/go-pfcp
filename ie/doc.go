@@ -17,7 +17,10 @@
 // Marshal allocates an encoding; MarshalTo writes into a caller's buffer of
 // at least MarshalLen bytes. Lengths are calculated, not stored. Parse and
 // UnmarshalBinary require exactly one IE; ParseMultiIEs reads an entire
-// sequence. Parsed leaf values borrow the input, which must remain unchanged.
+// sequence. Parse functions may borrow input, so keep it unchanged for the
+// lifetime of the results. UnmarshalBinary copies all retained octets, including
+// those of typed fields. DecodeOptions.CopyInput copies the input once before
+// decoding a tree or sequence.
 // New also retains the supplied value slice without copying it. Identifier and
 // text APIs use string, which preserves arbitrary octets unchanged without
 // requiring UTF-8. Only fields with an explicit grammar (such as URI, JSON or
@@ -58,7 +61,10 @@
 // The IE method builds children in table order followed by OtherIEs. Its
 // result reports the same error wrapped in *EncodeError when marshaled.
 // Keep the original IE to retain its received child ordering.
-// Encoding and decoding limit nesting to 16 groups (ErrNestingTooDeep).
+// Encoding limits nesting to 16 groups (ErrNestingTooDeep). DecodeOptions
+// defaults to the same depth and can bound the total IE count. LimitError
+// matches ErrLimitExceeded and, for depth, ErrNestingTooDeep. Limits also
+// apply inside groups that would otherwise be retained as opaque payloads.
 // Encoding rejects cycles with ErrInvalidValue. Siblings may share children.
 //
 // # Null-length and vendor-specific IEs

@@ -58,7 +58,7 @@ func ParseDroppedDLTrafficThresholdFields(b []byte) (*DroppedDLTrafficThresholdF
 }
 
 // UnmarshalBinary decodes thresholds and ignores trailing extension octets.
-// Decoding may borrow b; keep b unchanged while the result is in use.
+// The decoded fields retain no references to b.
 func (f *DroppedDLTrafficThresholdFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound

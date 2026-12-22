@@ -2,7 +2,11 @@
 
 package message
 
-import "github.com/gomaja-labs/go-pfcp/ie"
+import (
+	"log/slog"
+
+	"github.com/gomaja-labs/go-pfcp/ie"
+)
 
 // HeartbeatResponse represents PFCP Heartbeat Response.
 // TS 29.244 V20.2.0 Table 7.4.2.2-1, clause 7.4.2.2.
@@ -32,17 +36,28 @@ func (m *HeartbeatResponse) MarshalTo(b []byte) error {
 	if m == nil || m.Header == nil {
 		return ErrNilMessage
 	}
-	if err := validateField(ie.RecoveryTimeStamp, m.RecoveryTimeStamp); err != nil {
+	order := wireOrder(m.Header.Payload)
+	if err := order.validateField(ie.RecoveryTimeStamp, m.RecoveryTimeStamp); err != nil {
 		return err
 	}
-	return marshalMessageTo(m.Header, MsgTypeHeartbeatResponse, m.messageIEs(), b)
+	e, err := marshalMessageTo(m.Header, MsgTypeHeartbeatResponse, m.MarshalLen(), b)
+	if err != nil {
+		return err
+	}
+	if len(m.Header.Payload) != 0 && !order.matches(m.OtherIEs) {
+		return e.write(mergeIEs(m.Header, m.messageIEs())...)
+	}
+	if err := e.write(m.RecoveryTimeStamp); err != nil {
+		return err
+	}
+	return e.write(m.OtherIEs...)
 }
 
 // ParseHeartbeatResponse decodes one complete PFCP Heartbeat Response frame.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseHeartbeatResponse(b []byte) (*HeartbeatResponse, error) {
 	m := &HeartbeatResponse{}
-	if err := m.UnmarshalBinary(b); err != nil {
+	if err := decodeTyped(m, b, MsgTypeHeartbeatResponse, false); err != nil {
 		return nil, err
 	}
 	return m, nil
@@ -50,22 +65,17 @@ func ParseHeartbeatResponse(b []byte) (*HeartbeatResponse, error) {
 
 // UnmarshalBinary replaces the message with one decoded frame. IE presence and
 // conditional applicability remain the application's responsibility.
-// Decoding borrows b; keep b unchanged while the message is in use.
+// All retained octets are copied. A failed decode leaves the receiver unchanged.
 func (m *HeartbeatResponse) UnmarshalBinary(b []byte) error {
 	if m == nil {
 		return ErrNilMessage
 	}
-	h, err := parseMessageHeader(b, MsgTypeHeartbeatResponse)
-	if err != nil {
-		return err
-	}
-	ies, err := ie.ParseMessageIEs(h.Payload)
-	if err != nil {
-		return err
-	}
+	return decodeTyped(m, b, MsgTypeHeartbeatResponse, true)
+}
+
+func (m *HeartbeatResponse) setFrame(h *Header, ies []*ie.IE) {
 	*m = HeartbeatResponse{Header: h}
 	m.addIEs(ies)
-	return nil
 }
 
 // MarshalLen returns the encoded size, or zero for a nil message/header.
@@ -73,7 +83,15 @@ func (m *HeartbeatResponse) MarshalLen() int {
 	if m == nil || m.Header == nil {
 		return 0
 	}
-	return messageLen(m.Header, m.messageIEs())
+	n := m.Header.headerLen()
+	n += m.RecoveryTimeStamp.MarshalLen()
+	for _, i := range m.OtherIEs {
+		n += i.MarshalLen()
+		if n > maxFrameSize {
+			return n
+		}
+	}
+	return n
 }
 
 // MessageTypeName returns the message's specification name.
@@ -174,13 +192,33 @@ func (m *HeartbeatResponse) String() string {
 	return m.Header.String()
 }
 
-func (m *HeartbeatResponse) messageIEs() []*ie.IE {
+// LogValue returns the header metadata and top-level IE count.
+func (m *HeartbeatResponse) LogValue() slog.Value {
+	if m == nil {
+		return slog.Value{}
+	}
+	return messageLog(m.Header, m.ieCount())
+}
+
+func (m *HeartbeatResponse) messageHeader() *Header {
 	if m == nil {
 		return nil
 	}
-	var ies []*ie.IE
-	ies = append(ies, m.RecoveryTimeStamp)
-	return append(ies, m.OtherIEs...)
+	return m.Header
+}
+
+func (m *HeartbeatResponse) ieCount() int {
+	n := countIEs(m.OtherIEs)
+	if m.RecoveryTimeStamp != nil {
+		n++
+	}
+	return n
+}
+
+func (m *HeartbeatResponse) messageIEs() []*ie.IE {
+	ies := make([]*ie.IE, 0, m.ieCount())
+	ies = appendIEs(ies, m.RecoveryTimeStamp)
+	return appendIEs(ies, m.OtherIEs...)
 }
 
 func (m *HeartbeatResponse) addIEs(ies []*ie.IE) {

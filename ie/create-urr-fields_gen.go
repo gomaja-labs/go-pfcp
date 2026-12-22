@@ -90,7 +90,7 @@ func (i *IE) CreateURR() (*CreateURRFields, error) {
 	}
 	children, err := groupedChildren(i)
 	if err != nil {
-		return nil, withDecodePath(i.Type, err)
+		return nil, err
 	}
 	f := &CreateURRFields{}
 	f.addIEs(children)
@@ -103,125 +103,134 @@ func (f *CreateURRFields) IE() *IE {
 	if f == nil {
 		return newInvalidIE(CreateURR, ErrIENotFound)
 	}
-	if err := validateField(URRID, f.URRID); err != nil {
-		return newInvalidIE(CreateURR, err)
-	}
-	if err := validateField(MeasurementMethod, f.MeasurementMethod); err != nil {
-		return newInvalidIE(CreateURR, err)
-	}
-	if err := validateField(ReportingTriggers, f.ReportingTriggers); err != nil {
-		return newInvalidIE(CreateURR, err)
-	}
-	if err := validateField(MeasurementPeriod, f.MeasurementPeriod); err != nil {
-		return newInvalidIE(CreateURR, err)
-	}
-	if err := validateField(VolumeThreshold, f.VolumeThreshold); err != nil {
-		return newInvalidIE(CreateURR, err)
-	}
-	if err := validateField(VolumeQuota, f.VolumeQuota); err != nil {
-		return newInvalidIE(CreateURR, err)
-	}
-	if err := validateField(EventThreshold, f.EventThreshold); err != nil {
-		return newInvalidIE(CreateURR, err)
-	}
-	if err := validateField(EventQuota, f.EventQuota); err != nil {
-		return newInvalidIE(CreateURR, err)
-	}
-	if err := validateField(TimeThreshold, f.TimeThreshold); err != nil {
-		return newInvalidIE(CreateURR, err)
-	}
-	if err := validateField(TimeQuota, f.TimeQuota); err != nil {
-		return newInvalidIE(CreateURR, err)
-	}
-	if err := validateField(QuotaHoldingTime, f.QuotaHoldingTime); err != nil {
-		return newInvalidIE(CreateURR, err)
-	}
-	if err := validateField(DroppedDLTrafficThreshold, f.DroppedDLTrafficThreshold); err != nil {
-		return newInvalidIE(CreateURR, err)
-	}
-	if err := validateField(QuotaValidityTime, f.QuotaValidityTime); err != nil {
-		return newInvalidIE(CreateURR, err)
-	}
-	if err := validateField(MonitoringTime, f.MonitoringTime); err != nil {
-		return newInvalidIE(CreateURR, err)
-	}
-	if err := validateField(SubsequentVolumeThreshold, f.SubsequentVolumeThreshold); err != nil {
-		return newInvalidIE(CreateURR, err)
-	}
-	if err := validateField(SubsequentTimeThreshold, f.SubsequentTimeThreshold); err != nil {
-		return newInvalidIE(CreateURR, err)
-	}
-	if err := validateField(SubsequentVolumeQuota, f.SubsequentVolumeQuota); err != nil {
-		return newInvalidIE(CreateURR, err)
-	}
-	if err := validateField(SubsequentTimeQuota, f.SubsequentTimeQuota); err != nil {
-		return newInvalidIE(CreateURR, err)
-	}
-	if err := validateField(SubsequentEventThreshold, f.SubsequentEventThreshold); err != nil {
-		return newInvalidIE(CreateURR, err)
-	}
-	if err := validateField(SubsequentEventQuota, f.SubsequentEventQuota); err != nil {
-		return newInvalidIE(CreateURR, err)
-	}
-	if err := validateField(InactivityDetectionTime, f.InactivityDetectionTime); err != nil {
-		return newInvalidIE(CreateURR, err)
-	}
-	if err := validateField(LinkedURRID, f.LinkedURRID...); err != nil {
-		return newInvalidIE(CreateURR, err)
-	}
-	if err := validateField(MeasurementInformation, f.MeasurementInformation); err != nil {
-		return newInvalidIE(CreateURR, err)
-	}
-	if err := validateField(TimeQuotaMechanism, f.TimeQuotaMechanism); err != nil {
-		return newInvalidIE(CreateURR, err)
-	}
-	if err := validateField(AggregatedURRs, f.AggregatedURRs...); err != nil {
-		return newInvalidIE(CreateURR, err)
-	}
-	if err := validateField(FARID, f.FARIDForQuotaAction); err != nil {
-		return newInvalidIE(CreateURR, err)
-	}
-	if err := validateField(EthernetInactivityTimer, f.EthernetInactivityTimer); err != nil {
-		return newInvalidIE(CreateURR, err)
-	}
-	if err := validateField(AdditionalMonitoringTime, f.AdditionalMonitoringTime...); err != nil {
-		return newInvalidIE(CreateURR, err)
-	}
-	if err := validateField(NumberOfReports, f.NumberOfReports); err != nil {
-		return newInvalidIE(CreateURR, err)
-	}
-	if err := validateField(ApplicationID, f.ExemptedApplicationIDForQuotaAction...); err != nil {
-		return newInvalidIE(CreateURR, err)
-	}
-	if err := validateField(SDFFilter, f.ExemptedSDFFilterForQuotaAction...); err != nil {
-		return newInvalidIE(CreateURR, err)
-	}
-	if err := validateField(UserPlaneInactivityTimer, f.UserPlaneInactivityTimer); err != nil {
+	if err := f.validateFields(); err != nil {
 		return newInvalidIE(CreateURR, err)
 	}
 	return NewCreateURR(f.children()...)
 }
 
+func (f *CreateURRFields) validateFields() error {
+	if err := validateField(URRID, f.URRID); err != nil {
+		return err
+	}
+	if err := validateField(MeasurementMethod, f.MeasurementMethod); err != nil {
+		return err
+	}
+	if err := validateField(ReportingTriggers, f.ReportingTriggers); err != nil {
+		return err
+	}
+	if err := validateField(MeasurementPeriod, f.MeasurementPeriod); err != nil {
+		return err
+	}
+	if err := validateField(VolumeThreshold, f.VolumeThreshold); err != nil {
+		return err
+	}
+	if err := validateField(VolumeQuota, f.VolumeQuota); err != nil {
+		return err
+	}
+	if err := validateField(EventThreshold, f.EventThreshold); err != nil {
+		return err
+	}
+	if err := validateField(EventQuota, f.EventQuota); err != nil {
+		return err
+	}
+	if err := validateField(TimeThreshold, f.TimeThreshold); err != nil {
+		return err
+	}
+	if err := validateField(TimeQuota, f.TimeQuota); err != nil {
+		return err
+	}
+	if err := validateField(QuotaHoldingTime, f.QuotaHoldingTime); err != nil {
+		return err
+	}
+	if err := validateField(DroppedDLTrafficThreshold, f.DroppedDLTrafficThreshold); err != nil {
+		return err
+	}
+	if err := validateField(QuotaValidityTime, f.QuotaValidityTime); err != nil {
+		return err
+	}
+	if err := validateField(MonitoringTime, f.MonitoringTime); err != nil {
+		return err
+	}
+	if err := validateField(SubsequentVolumeThreshold, f.SubsequentVolumeThreshold); err != nil {
+		return err
+	}
+	if err := validateField(SubsequentTimeThreshold, f.SubsequentTimeThreshold); err != nil {
+		return err
+	}
+	if err := validateField(SubsequentVolumeQuota, f.SubsequentVolumeQuota); err != nil {
+		return err
+	}
+	if err := validateField(SubsequentTimeQuota, f.SubsequentTimeQuota); err != nil {
+		return err
+	}
+	if err := validateField(SubsequentEventThreshold, f.SubsequentEventThreshold); err != nil {
+		return err
+	}
+	if err := validateField(SubsequentEventQuota, f.SubsequentEventQuota); err != nil {
+		return err
+	}
+	if err := validateField(InactivityDetectionTime, f.InactivityDetectionTime); err != nil {
+		return err
+	}
+	if err := validateField(LinkedURRID, f.LinkedURRID...); err != nil {
+		return err
+	}
+	if err := validateField(MeasurementInformation, f.MeasurementInformation); err != nil {
+		return err
+	}
+	if err := validateField(TimeQuotaMechanism, f.TimeQuotaMechanism); err != nil {
+		return err
+	}
+	if err := validateField(AggregatedURRs, f.AggregatedURRs...); err != nil {
+		return err
+	}
+	if err := validateField(FARID, f.FARIDForQuotaAction); err != nil {
+		return err
+	}
+	if err := validateField(EthernetInactivityTimer, f.EthernetInactivityTimer); err != nil {
+		return err
+	}
+	if err := validateField(AdditionalMonitoringTime, f.AdditionalMonitoringTime...); err != nil {
+		return err
+	}
+	if err := validateField(NumberOfReports, f.NumberOfReports); err != nil {
+		return err
+	}
+	if err := validateField(ApplicationID, f.ExemptedApplicationIDForQuotaAction...); err != nil {
+		return err
+	}
+	if err := validateField(SDFFilter, f.ExemptedSDFFilterForQuotaAction...); err != nil {
+		return err
+	}
+	if err := validateField(UserPlaneInactivityTimer, f.UserPlaneInactivityTimer); err != nil {
+		return err
+	}
+	return nil
+}
+
 // ParseCreateURRFields decodes the value (concatenated child IEs, without a parent header).
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseCreateURRFields(b []byte) (*CreateURRFields, error) {
-	f := &CreateURRFields{}
-	if err := f.UnmarshalBinary(b); err != nil {
+	children, err := parseGroupedFields(CreateURR, b, false)
+	if err != nil {
 		return nil, err
 	}
+	f := &CreateURRFields{}
+	f.addIEs(children)
 	return f, nil
 }
 
 // UnmarshalBinary replaces the fields with decoded children, accepting any order.
 // A decoding error leaves the receiver unchanged.
-// Decoding borrows b; keep b unchanged while the fields are in use.
+// All retained children own their input octets.
 func (f *CreateURRFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	children, err := parseGroupedFields(CreateURR, b)
+	children, err := parseGroupedFields(CreateURR, b, true)
 	if err != nil {
-		return withDecodePath(CreateURR, err)
+		return err
 	}
 	*f = CreateURRFields{}
 	f.addIEs(children)
@@ -233,7 +242,71 @@ func (f *CreateURRFields) MarshalLen() int {
 	if f == nil {
 		return 0
 	}
-	return f.IE().MarshalLen() - 4
+	var n int
+	n += f.URRID.MarshalLen()
+	n += f.MeasurementMethod.MarshalLen()
+	n += f.ReportingTriggers.MarshalLen()
+	n += f.MeasurementPeriod.MarshalLen()
+	n += f.VolumeThreshold.MarshalLen()
+	n += f.VolumeQuota.MarshalLen()
+	n += f.EventThreshold.MarshalLen()
+	n += f.EventQuota.MarshalLen()
+	n += f.TimeThreshold.MarshalLen()
+	n += f.TimeQuota.MarshalLen()
+	n += f.QuotaHoldingTime.MarshalLen()
+	n += f.DroppedDLTrafficThreshold.MarshalLen()
+	n += f.QuotaValidityTime.MarshalLen()
+	n += f.MonitoringTime.MarshalLen()
+	n += f.SubsequentVolumeThreshold.MarshalLen()
+	n += f.SubsequentTimeThreshold.MarshalLen()
+	n += f.SubsequentVolumeQuota.MarshalLen()
+	n += f.SubsequentTimeQuota.MarshalLen()
+	n += f.SubsequentEventThreshold.MarshalLen()
+	n += f.SubsequentEventQuota.MarshalLen()
+	n += f.InactivityDetectionTime.MarshalLen()
+	for _, c := range f.LinkedURRID {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	n += f.MeasurementInformation.MarshalLen()
+	n += f.TimeQuotaMechanism.MarshalLen()
+	for _, c := range f.AggregatedURRs {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	n += f.FARIDForQuotaAction.MarshalLen()
+	n += f.EthernetInactivityTimer.MarshalLen()
+	for _, c := range f.AdditionalMonitoringTime {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	n += f.NumberOfReports.MarshalLen()
+	for _, c := range f.ExemptedApplicationIDForQuotaAction {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	for _, c := range f.ExemptedSDFFilterForQuotaAction {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	n += f.UserPlaneInactivityTimer.MarshalLen()
+	for _, c := range f.OtherIEs {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	return n
 }
 
 // MarshalTo encodes the value in table order without modifying the receiver.
@@ -241,7 +314,120 @@ func (f *CreateURRFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	return marshalGroupedFields(f.IE(), b)
+	if err := f.validateFields(); err != nil {
+		return err
+	}
+	e := groupEncoder{typ: CreateURR}
+	if err := f.encodeChildren(&e); err != nil {
+		return err
+	}
+	if err := e.destination(b); err != nil {
+		return err
+	}
+	return f.encodeChildren(&e)
+}
+
+func (f *CreateURRFields) encodeChildren(e *groupEncoder) error {
+	if err := e.add(f.URRID); err != nil {
+		return err
+	}
+	if err := e.add(f.MeasurementMethod); err != nil {
+		return err
+	}
+	if err := e.add(f.ReportingTriggers); err != nil {
+		return err
+	}
+	if err := e.add(f.MeasurementPeriod); err != nil {
+		return err
+	}
+	if err := e.add(f.VolumeThreshold); err != nil {
+		return err
+	}
+	if err := e.add(f.VolumeQuota); err != nil {
+		return err
+	}
+	if err := e.add(f.EventThreshold); err != nil {
+		return err
+	}
+	if err := e.add(f.EventQuota); err != nil {
+		return err
+	}
+	if err := e.add(f.TimeThreshold); err != nil {
+		return err
+	}
+	if err := e.add(f.TimeQuota); err != nil {
+		return err
+	}
+	if err := e.add(f.QuotaHoldingTime); err != nil {
+		return err
+	}
+	if err := e.add(f.DroppedDLTrafficThreshold); err != nil {
+		return err
+	}
+	if err := e.add(f.QuotaValidityTime); err != nil {
+		return err
+	}
+	if err := e.add(f.MonitoringTime); err != nil {
+		return err
+	}
+	if err := e.add(f.SubsequentVolumeThreshold); err != nil {
+		return err
+	}
+	if err := e.add(f.SubsequentTimeThreshold); err != nil {
+		return err
+	}
+	if err := e.add(f.SubsequentVolumeQuota); err != nil {
+		return err
+	}
+	if err := e.add(f.SubsequentTimeQuota); err != nil {
+		return err
+	}
+	if err := e.add(f.SubsequentEventThreshold); err != nil {
+		return err
+	}
+	if err := e.add(f.SubsequentEventQuota); err != nil {
+		return err
+	}
+	if err := e.add(f.InactivityDetectionTime); err != nil {
+		return err
+	}
+	if err := e.add(f.LinkedURRID...); err != nil {
+		return err
+	}
+	if err := e.add(f.MeasurementInformation); err != nil {
+		return err
+	}
+	if err := e.add(f.TimeQuotaMechanism); err != nil {
+		return err
+	}
+	if err := e.add(f.AggregatedURRs...); err != nil {
+		return err
+	}
+	if err := e.add(f.FARIDForQuotaAction); err != nil {
+		return err
+	}
+	if err := e.add(f.EthernetInactivityTimer); err != nil {
+		return err
+	}
+	if err := e.add(f.AdditionalMonitoringTime...); err != nil {
+		return err
+	}
+	if err := e.add(f.NumberOfReports); err != nil {
+		return err
+	}
+	if err := e.add(f.ExemptedApplicationIDForQuotaAction...); err != nil {
+		return err
+	}
+	if err := e.add(f.ExemptedSDFFilterForQuotaAction...); err != nil {
+		return err
+	}
+	if err := e.add(f.UserPlaneInactivityTimer); err != nil {
+		return err
+	}
+	if err := e.add(f.OtherIEs...); err != nil {
+		return extraChildError(err, f.children(), len(f.OtherIEs))
+	}
+	return nil
 }
 
 func (f *CreateURRFields) children() []*IE {

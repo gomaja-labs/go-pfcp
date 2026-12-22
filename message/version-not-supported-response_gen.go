@@ -2,6 +2,12 @@
 
 package message
 
+import (
+	"log/slog"
+
+	"github.com/gomaja-labs/go-pfcp/ie"
+)
+
 // VersionNotSupportedResponse represents PFCP Version Not Supported Response.
 // TS 29.244 V20.2.0 clause 7.4.4.7.
 type VersionNotSupportedResponse struct {
@@ -30,14 +36,15 @@ func (m *VersionNotSupportedResponse) MarshalTo(b []byte) error {
 	if len(m.Header.Payload) != 0 {
 		return ErrInvalidLength
 	}
-	return marshalMessageTo(m.Header, MsgTypeVersionNotSupportedResponse, nil, b)
+	_, err := marshalMessageTo(m.Header, MsgTypeVersionNotSupportedResponse, 8, b)
+	return err
 }
 
 // ParseVersionNotSupportedResponse decodes one complete PFCP Version Not Supported Response frame.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseVersionNotSupportedResponse(b []byte) (*VersionNotSupportedResponse, error) {
 	m := &VersionNotSupportedResponse{}
-	if err := m.UnmarshalBinary(b); err != nil {
+	if err := decodeTyped(m, b, MsgTypeVersionNotSupportedResponse, false); err != nil {
 		return nil, err
 	}
 	return m, nil
@@ -45,20 +52,17 @@ func ParseVersionNotSupportedResponse(b []byte) (*VersionNotSupportedResponse, e
 
 // UnmarshalBinary replaces the message with one decoded frame.
 // TS 29.244 V20.2.0 clause 7.4.4.7 forbids a body.
-// Decoding borrows b; keep b unchanged while the message is in use.
+// All retained octets are copied. A failed decode leaves the receiver unchanged.
 func (m *VersionNotSupportedResponse) UnmarshalBinary(b []byte) error {
 	if m == nil {
 		return ErrNilMessage
 	}
-	h, err := parseMessageHeader(b, MsgTypeVersionNotSupportedResponse)
-	if err != nil {
-		return err
-	}
-	if len(h.Payload) != 0 {
-		return ErrInvalidLength
-	}
+	return decodeTyped(m, b, MsgTypeVersionNotSupportedResponse, true)
+}
+
+func (m *VersionNotSupportedResponse) setFrame(h *Header, ies []*ie.IE) {
 	*m = VersionNotSupportedResponse{Header: h}
-	return nil
+
 }
 
 // MarshalLen returns the encoded size, or zero for a nil message/header.
@@ -165,4 +169,19 @@ func (m *VersionNotSupportedResponse) String() string {
 		return ""
 	}
 	return m.Header.String()
+}
+
+// LogValue returns the header metadata and top-level IE count.
+func (m *VersionNotSupportedResponse) LogValue() slog.Value {
+	if m == nil {
+		return slog.Value{}
+	}
+	return messageLog(m.Header, 0)
+}
+
+func (m *VersionNotSupportedResponse) messageHeader() *Header {
+	if m == nil {
+		return nil
+	}
+	return m.Header
 }

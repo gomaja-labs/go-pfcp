@@ -34,7 +34,7 @@ func (i *IE) PFCPSessionChangeInfo() (*PFCPSessionChangeInfoFields, error) {
 	}
 	children, err := groupedChildren(i)
 	if err != nil {
-		return nil, withDecodePath(i.Type, err)
+		return nil, err
 	}
 	f := &PFCPSessionChangeInfoFields{}
 	f.addIEs(children)
@@ -47,41 +47,50 @@ func (f *PFCPSessionChangeInfoFields) IE() *IE {
 	if f == nil {
 		return newInvalidIE(PFCPSessionChangeInfo, ErrIENotFound)
 	}
-	if err := validateField(FQCSID, f.PGWCSMFFQCSID...); err != nil {
-		return newInvalidIE(PFCPSessionChangeInfo, err)
-	}
-	if err := validateField(GroupID, f.GroupId...); err != nil {
-		return newInvalidIE(PFCPSessionChangeInfo, err)
-	}
-	if err := validateField(CPIPAddress, f.CPIPAddress...); err != nil {
-		return newInvalidIE(PFCPSessionChangeInfo, err)
-	}
-	if err := validateField(AlternativeSMFIPAddress, f.AlternativeSMFPGWCIPAddress); err != nil {
+	if err := f.validateFields(); err != nil {
 		return newInvalidIE(PFCPSessionChangeInfo, err)
 	}
 	return NewPFCPSessionChangeInfo(f.children()...)
 }
 
+func (f *PFCPSessionChangeInfoFields) validateFields() error {
+	if err := validateField(FQCSID, f.PGWCSMFFQCSID...); err != nil {
+		return err
+	}
+	if err := validateField(GroupID, f.GroupId...); err != nil {
+		return err
+	}
+	if err := validateField(CPIPAddress, f.CPIPAddress...); err != nil {
+		return err
+	}
+	if err := validateField(AlternativeSMFIPAddress, f.AlternativeSMFPGWCIPAddress); err != nil {
+		return err
+	}
+	return nil
+}
+
 // ParsePFCPSessionChangeInfoFields decodes the value (concatenated child IEs, without a parent header).
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParsePFCPSessionChangeInfoFields(b []byte) (*PFCPSessionChangeInfoFields, error) {
-	f := &PFCPSessionChangeInfoFields{}
-	if err := f.UnmarshalBinary(b); err != nil {
+	children, err := parseGroupedFields(PFCPSessionChangeInfo, b, false)
+	if err != nil {
 		return nil, err
 	}
+	f := &PFCPSessionChangeInfoFields{}
+	f.addIEs(children)
 	return f, nil
 }
 
 // UnmarshalBinary replaces the fields with decoded children, accepting any order.
 // A decoding error leaves the receiver unchanged.
-// Decoding borrows b; keep b unchanged while the fields are in use.
+// All retained children own their input octets.
 func (f *PFCPSessionChangeInfoFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	children, err := parseGroupedFields(PFCPSessionChangeInfo, b)
+	children, err := parseGroupedFields(PFCPSessionChangeInfo, b, true)
 	if err != nil {
-		return withDecodePath(PFCPSessionChangeInfo, err)
+		return err
 	}
 	*f = PFCPSessionChangeInfoFields{}
 	f.addIEs(children)
@@ -93,7 +102,33 @@ func (f *PFCPSessionChangeInfoFields) MarshalLen() int {
 	if f == nil {
 		return 0
 	}
-	return f.IE().MarshalLen() - 4
+	var n int
+	for _, c := range f.PGWCSMFFQCSID {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	for _, c := range f.GroupId {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	for _, c := range f.CPIPAddress {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	n += f.AlternativeSMFPGWCIPAddress.MarshalLen()
+	for _, c := range f.OtherIEs {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	return n
 }
 
 // MarshalTo encodes the value in table order without modifying the receiver.
@@ -101,7 +136,36 @@ func (f *PFCPSessionChangeInfoFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	return marshalGroupedFields(f.IE(), b)
+	if err := f.validateFields(); err != nil {
+		return err
+	}
+	e := groupEncoder{typ: PFCPSessionChangeInfo}
+	if err := f.encodeChildren(&e); err != nil {
+		return err
+	}
+	if err := e.destination(b); err != nil {
+		return err
+	}
+	return f.encodeChildren(&e)
+}
+
+func (f *PFCPSessionChangeInfoFields) encodeChildren(e *groupEncoder) error {
+	if err := e.add(f.PGWCSMFFQCSID...); err != nil {
+		return err
+	}
+	if err := e.add(f.GroupId...); err != nil {
+		return err
+	}
+	if err := e.add(f.CPIPAddress...); err != nil {
+		return err
+	}
+	if err := e.add(f.AlternativeSMFPGWCIPAddress); err != nil {
+		return err
+	}
+	if err := e.add(f.OtherIEs...); err != nil {
+		return extraChildError(err, f.children(), len(f.OtherIEs))
+	}
+	return nil
 }
 
 func (f *PFCPSessionChangeInfoFields) children() []*IE {

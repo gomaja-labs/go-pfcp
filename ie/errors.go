@@ -7,6 +7,7 @@ package ie
 import (
 	"errors"
 	"fmt"
+	"strings"
 )
 
 // Error definitions.
@@ -22,7 +23,7 @@ var (
 	// ErrMalformed reports a malformed IE value.
 	ErrMalformed = errors.New("malformed IE")
 
-	// ErrInvalidValue reports a constructor argument that cannot be encoded,
+	// ErrInvalidValue reports a negative decode limit or invalid constructor argument,
 	// such as a malformed domain name or a time outside the 3GPP timestamp
 	// window. The constructor still returns an IE; Marshal reports the error.
 	ErrInvalidValue = errors.New("value cannot be encoded")
@@ -50,6 +51,12 @@ type DecodeError struct {
 	TypeUnknown bool
 	// Path lists enclosing grouped types, outermost first; it excludes Type.
 	Path []IEType
+	// Offset counts octets from the start of the input or containing message.
+	Offset int
+	// Occurrence counts preceding siblings of this type, starting at zero.
+	Occurrence int
+	// HasLocation distinguishes the first IE at offset zero from an unknown location.
+	HasLocation bool
 	// Err is the underlying failure, never another DecodeError.
 	Err error
 }
@@ -60,16 +67,33 @@ func (e *DecodeError) Error() string {
 		return "<nil>"
 	}
 
-	if e.TypeUnknown {
-		if len(e.Path) != 0 {
-			return fmt.Sprintf("decode IE (type unknown) in groups %v: %v", e.Path, e.Err)
+	return describeError("decode", e.Type, e.TypeUnknown, e.Path, e.Offset, e.Occurrence, e.HasLocation, e.Err)
+}
+
+func describeError(op string, typ IEType, unknown bool, path []IEType, offset, occurrence int, located bool, err error) string {
+	var text strings.Builder
+	text.WriteString(op)
+	text.WriteString(" IE ")
+	if unknown {
+		text.WriteString("(type unknown)")
+	} else {
+		fmt.Fprintf(&text, "%d (%s)", typ, typ)
+	}
+	if located {
+		fmt.Fprintf(&text, " at offset %d (occurrence %d)", offset, occurrence)
+	}
+	if len(path) > 0 {
+		text.WriteString(" in groups [")
+		for n, t := range path {
+			if n > 0 {
+				text.WriteByte(' ')
+			}
+			fmt.Fprintf(&text, "%s(%d)", t, t)
 		}
-		return fmt.Sprintf("decode IE (type unknown): %v", e.Err)
+		text.WriteByte(']')
 	}
-	if len(e.Path) != 0 {
-		return fmt.Sprintf("decode IE %d in groups %v: %v", e.Type, e.Path, e.Err)
-	}
-	return fmt.Sprintf("decode IE %d: %v", e.Type, e.Err)
+	fmt.Fprintf(&text, ": %v", err)
+	return text.String()
 }
 
 // Unwrap returns the underlying decoding failure.
@@ -94,6 +118,14 @@ func (e *DecodeError) IEType() IEType {
 type EncodeError struct {
 	// Type identifies the IE that could not be encoded.
 	Type IEType
+	// Path lists enclosing grouped types, outermost first.
+	Path []IEType
+	// Offset counts octets from the start of the input or containing message.
+	Offset int
+	// Occurrence counts preceding siblings of this type, starting at zero.
+	Occurrence int
+	// HasLocation distinguishes the first IE at offset zero from an unknown location.
+	HasLocation bool
 	// Err is the underlying failure.
 	Err error
 }
@@ -104,7 +136,7 @@ func (e *EncodeError) Error() string {
 		return "<nil>"
 	}
 
-	return fmt.Sprintf("encode IE %d: %v", e.Type, e.Err)
+	return describeError("encode", e.Type, false, e.Path, e.Offset, e.Occurrence, e.HasLocation, e.Err)
 }
 
 // Unwrap returns the underlying encoding failure.
@@ -135,7 +167,7 @@ func (e *InvalidTypeError) Error() string {
 		return "<nil>"
 	}
 
-	return fmt.Sprintf("got invalid type: %d", e.Type)
+	return fmt.Sprintf("got invalid type: %d (%s)", e.Type, e.Type)
 }
 
 // InvalidNodeIDError indicates the NodeID value is invalid.
@@ -153,15 +185,61 @@ func (e *InvalidNodeIDError) Error() string {
 	return fmt.Sprintf("got invalid NodeID: %d", e.ID)
 }
 
-// withDecodePath preserves one offending IE, adding its enclosing group.
-// TS 29.244 V20.2.0 clause 7.6.7 requires the offending type, not a parent.
-func withDecodePath(parent IEType, err error) error {
-	var leaf *DecodeError
-	if errors.As(err, &leaf) {
-		path := make([]IEType, 1, len(leaf.Path)+1)
-		path[0] = parent
-		path = append(path, leaf.Path...)
-		return &DecodeError{Type: leaf.Type, TypeUnknown: leaf.TypeUnknown, Path: path, Err: leaf.Err}
+// ErrLimitExceeded reports exhaustion of a configured decode budget.
+var ErrLimitExceeded = errors.New("PFCP decode limit exceeded")
+
+// LimitError identifies the first item beyond a decode budget.
+type LimitError struct {
+	// Resource names the exhausted budget.
+	Resource string
+	// Limit is the maximum permitted value.
+	Limit int
+	// Type is the offending IE type, or zero for a frame limit.
+	Type IEType
+	// Path lists enclosing grouped types, outermost first.
+	Path []IEType
+}
+
+// Error describes the exhausted budget without including payload bytes.
+func (e *LimitError) Error() string {
+	if e == nil {
+		return "<nil>"
 	}
-	return &DecodeError{Type: parent, Err: err}
+	text := fmt.Sprintf("%s: %s (limit %d)", ErrLimitExceeded, e.Resource, e.Limit)
+	if e.Resource != "frame count" {
+		text += fmt.Sprintf(" at IE %d (%s)", e.Type, e.Type)
+		if len(e.Path) > 0 {
+			text += fmt.Sprintf(" in groups %v", e.Path)
+		}
+	}
+	return text
+}
+
+// Unwrap returns ErrLimitExceeded, or nil for a nil receiver.
+func (e *LimitError) Unwrap() error {
+	if e == nil {
+		return nil
+	}
+	return ErrLimitExceeded
+}
+
+// Is also matches ErrNestingTooDeep for grouped depth failures.
+func (e *LimitError) Is(target error) bool {
+	return e != nil && e.Resource == "grouped depth" && target == ErrNestingTooDeep
+}
+
+// childError adds the parent and its preceding wire bytes to an error
+// created by the current sizing pass. No sibling counting on success.
+func childError(parent IEType, prior []*IE, offset int, err error) error {
+	var e *EncodeError
+	if !errors.As(err, &e) {
+		return err
+	}
+	if len(e.Path) == 0 {
+		e.Occurrence = occurrence(prior, e.Type)
+	}
+	e.Path = append([]IEType{parent}, e.Path...)
+	e.Offset += offset
+	e.HasLocation = true
+	return e
 }

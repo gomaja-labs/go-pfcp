@@ -2,7 +2,11 @@
 
 package message
 
-import "github.com/gomaja-labs/go-pfcp/ie"
+import (
+	"log/slog"
+
+	"github.com/gomaja-labs/go-pfcp/ie"
+)
 
 // SessionReportRequest represents PFCP Session Report Request.
 // TS 29.244 V20.2.0 Table 7.5.8.1-1, clause 7.5.8.1.
@@ -58,56 +62,106 @@ func (m *SessionReportRequest) MarshalTo(b []byte) error {
 	if m == nil || m.Header == nil {
 		return ErrNilMessage
 	}
-	if err := validateField(ie.ReportType, m.ReportType); err != nil {
+	order := wireOrder(m.Header.Payload)
+	if err := order.validateField(ie.ReportType, m.ReportType); err != nil {
 		return err
 	}
-	if err := validateField(ie.DownlinkDataReport, m.DownlinkDataReport); err != nil {
+	if err := order.validateField(ie.DownlinkDataReport, m.DownlinkDataReport); err != nil {
 		return err
 	}
-	if err := validateField(ie.UsageReportWithinSessionReportRequest, m.UsageReport...); err != nil {
+	if err := order.validateField(ie.UsageReportWithinSessionReportRequest, m.UsageReport...); err != nil {
 		return err
 	}
-	if err := validateField(ie.ErrorIndicationReport, m.ErrorIndicationReport); err != nil {
+	if err := order.validateField(ie.ErrorIndicationReport, m.ErrorIndicationReport); err != nil {
 		return err
 	}
-	if err := validateField(ie.LoadControlInformation, m.LoadControlInformation); err != nil {
+	if err := order.validateField(ie.LoadControlInformation, m.LoadControlInformation); err != nil {
 		return err
 	}
-	if err := validateField(ie.OverloadControlInformation, m.OverloadControlInformation); err != nil {
+	if err := order.validateField(ie.OverloadControlInformation, m.OverloadControlInformation); err != nil {
 		return err
 	}
-	if err := validateField(ie.AdditionalUsageReportsInformation, m.AdditionalUsageReportsInformation); err != nil {
+	if err := order.validateField(ie.AdditionalUsageReportsInformation, m.AdditionalUsageReportsInformation); err != nil {
 		return err
 	}
-	if err := validateField(ie.PFCPSRReqFlags, m.PFCPSRReqFlags); err != nil {
+	if err := order.validateField(ie.PFCPSRReqFlags, m.PFCPSRReqFlags); err != nil {
 		return err
 	}
-	if err := validateField(ie.FSEID, m.OldCPFSEID); err != nil {
+	if err := order.validateField(ie.FSEID, m.OldCPFSEID); err != nil {
 		return err
 	}
-	if err := validateField(ie.SMFChangeReason, m.SMFChangeReason); err != nil {
+	if err := order.validateField(ie.SMFChangeReason, m.SMFChangeReason); err != nil {
 		return err
 	}
-	if err := validateField(ie.PacketRateStatusReport, m.PacketRateStatusReport); err != nil {
+	if err := order.validateField(ie.PacketRateStatusReport, m.PacketRateStatusReport); err != nil {
 		return err
 	}
-	if err := validateField(ie.TSCManagementInformationWithinSessionReportRequest, m.TSCManagementInformation...); err != nil {
+	if err := order.validateField(ie.TSCManagementInformationWithinSessionReportRequest, m.TSCManagementInformation...); err != nil {
 		return err
 	}
-	if err := validateField(ie.SessionReport, m.SessionReport...); err != nil {
+	if err := order.validateField(ie.SessionReport, m.SessionReport...); err != nil {
 		return err
 	}
-	if err := validateField(ie.Cause, m.Cause); err != nil {
+	if err := order.validateField(ie.Cause, m.Cause); err != nil {
 		return err
 	}
-	return marshalMessageTo(m.Header, MsgTypeSessionReportRequest, m.messageIEs(), b)
+	e, err := marshalMessageTo(m.Header, MsgTypeSessionReportRequest, m.MarshalLen(), b)
+	if err != nil {
+		return err
+	}
+	if len(m.Header.Payload) != 0 && !order.matches(m.OtherIEs) {
+		return e.write(mergeIEs(m.Header, m.messageIEs())...)
+	}
+	if err := e.write(m.ReportType); err != nil {
+		return err
+	}
+	if err := e.write(m.DownlinkDataReport); err != nil {
+		return err
+	}
+	if err := e.write(m.UsageReport...); err != nil {
+		return err
+	}
+	if err := e.write(m.ErrorIndicationReport); err != nil {
+		return err
+	}
+	if err := e.write(m.LoadControlInformation); err != nil {
+		return err
+	}
+	if err := e.write(m.OverloadControlInformation); err != nil {
+		return err
+	}
+	if err := e.write(m.AdditionalUsageReportsInformation); err != nil {
+		return err
+	}
+	if err := e.write(m.PFCPSRReqFlags); err != nil {
+		return err
+	}
+	if err := e.write(m.OldCPFSEID); err != nil {
+		return err
+	}
+	if err := e.write(m.SMFChangeReason); err != nil {
+		return err
+	}
+	if err := e.write(m.PacketRateStatusReport); err != nil {
+		return err
+	}
+	if err := e.write(m.TSCManagementInformation...); err != nil {
+		return err
+	}
+	if err := e.write(m.SessionReport...); err != nil {
+		return err
+	}
+	if err := e.write(m.Cause); err != nil {
+		return err
+	}
+	return e.write(m.OtherIEs...)
 }
 
 // ParseSessionReportRequest decodes one complete PFCP Session Report Request frame.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseSessionReportRequest(b []byte) (*SessionReportRequest, error) {
 	m := &SessionReportRequest{}
-	if err := m.UnmarshalBinary(b); err != nil {
+	if err := decodeTyped(m, b, MsgTypeSessionReportRequest, false); err != nil {
 		return nil, err
 	}
 	return m, nil
@@ -115,22 +169,17 @@ func ParseSessionReportRequest(b []byte) (*SessionReportRequest, error) {
 
 // UnmarshalBinary replaces the message with one decoded frame. IE presence and
 // conditional applicability remain the application's responsibility.
-// Decoding borrows b; keep b unchanged while the message is in use.
+// All retained octets are copied. A failed decode leaves the receiver unchanged.
 func (m *SessionReportRequest) UnmarshalBinary(b []byte) error {
 	if m == nil {
 		return ErrNilMessage
 	}
-	h, err := parseMessageHeader(b, MsgTypeSessionReportRequest)
-	if err != nil {
-		return err
-	}
-	ies, err := ie.ParseMessageIEs(h.Payload)
-	if err != nil {
-		return err
-	}
+	return decodeTyped(m, b, MsgTypeSessionReportRequest, true)
+}
+
+func (m *SessionReportRequest) setFrame(h *Header, ies []*ie.IE) {
 	*m = SessionReportRequest{Header: h}
 	m.addIEs(ies)
-	return nil
 }
 
 // MarshalLen returns the encoded size, or zero for a nil message/header.
@@ -138,7 +187,43 @@ func (m *SessionReportRequest) MarshalLen() int {
 	if m == nil || m.Header == nil {
 		return 0
 	}
-	return messageLen(m.Header, m.messageIEs())
+	n := m.Header.headerLen()
+	n += m.ReportType.MarshalLen()
+	n += m.DownlinkDataReport.MarshalLen()
+	for _, i := range m.UsageReport {
+		n += i.MarshalLen()
+		if n > maxFrameSize {
+			return n
+		}
+	}
+	n += m.ErrorIndicationReport.MarshalLen()
+	n += m.LoadControlInformation.MarshalLen()
+	n += m.OverloadControlInformation.MarshalLen()
+	n += m.AdditionalUsageReportsInformation.MarshalLen()
+	n += m.PFCPSRReqFlags.MarshalLen()
+	n += m.OldCPFSEID.MarshalLen()
+	n += m.SMFChangeReason.MarshalLen()
+	n += m.PacketRateStatusReport.MarshalLen()
+	for _, i := range m.TSCManagementInformation {
+		n += i.MarshalLen()
+		if n > maxFrameSize {
+			return n
+		}
+	}
+	for _, i := range m.SessionReport {
+		n += i.MarshalLen()
+		if n > maxFrameSize {
+			return n
+		}
+	}
+	n += m.Cause.MarshalLen()
+	for _, i := range m.OtherIEs {
+		n += i.MarshalLen()
+		if n > maxFrameSize {
+			return n
+		}
+	}
+	return n
 }
 
 // MessageTypeName returns the message's specification name.
@@ -239,26 +324,79 @@ func (m *SessionReportRequest) String() string {
 	return m.Header.String()
 }
 
-func (m *SessionReportRequest) messageIEs() []*ie.IE {
+// LogValue returns the header metadata and top-level IE count.
+func (m *SessionReportRequest) LogValue() slog.Value {
+	if m == nil {
+		return slog.Value{}
+	}
+	return messageLog(m.Header, m.ieCount())
+}
+
+func (m *SessionReportRequest) messageHeader() *Header {
 	if m == nil {
 		return nil
 	}
-	var ies []*ie.IE
-	ies = append(ies, m.ReportType)
-	ies = append(ies, m.DownlinkDataReport)
-	ies = append(ies, m.UsageReport...)
-	ies = append(ies, m.ErrorIndicationReport)
-	ies = append(ies, m.LoadControlInformation)
-	ies = append(ies, m.OverloadControlInformation)
-	ies = append(ies, m.AdditionalUsageReportsInformation)
-	ies = append(ies, m.PFCPSRReqFlags)
-	ies = append(ies, m.OldCPFSEID)
-	ies = append(ies, m.SMFChangeReason)
-	ies = append(ies, m.PacketRateStatusReport)
-	ies = append(ies, m.TSCManagementInformation...)
-	ies = append(ies, m.SessionReport...)
-	ies = append(ies, m.Cause)
-	return append(ies, m.OtherIEs...)
+	return m.Header
+}
+
+func (m *SessionReportRequest) ieCount() int {
+	n := countIEs(m.OtherIEs)
+	if m.ReportType != nil {
+		n++
+	}
+	if m.DownlinkDataReport != nil {
+		n++
+	}
+	n += countIEs(m.UsageReport)
+	if m.ErrorIndicationReport != nil {
+		n++
+	}
+	if m.LoadControlInformation != nil {
+		n++
+	}
+	if m.OverloadControlInformation != nil {
+		n++
+	}
+	if m.AdditionalUsageReportsInformation != nil {
+		n++
+	}
+	if m.PFCPSRReqFlags != nil {
+		n++
+	}
+	if m.OldCPFSEID != nil {
+		n++
+	}
+	if m.SMFChangeReason != nil {
+		n++
+	}
+	if m.PacketRateStatusReport != nil {
+		n++
+	}
+	n += countIEs(m.TSCManagementInformation)
+	n += countIEs(m.SessionReport)
+	if m.Cause != nil {
+		n++
+	}
+	return n
+}
+
+func (m *SessionReportRequest) messageIEs() []*ie.IE {
+	ies := make([]*ie.IE, 0, m.ieCount())
+	ies = appendIEs(ies, m.ReportType)
+	ies = appendIEs(ies, m.DownlinkDataReport)
+	ies = appendIEs(ies, m.UsageReport...)
+	ies = appendIEs(ies, m.ErrorIndicationReport)
+	ies = appendIEs(ies, m.LoadControlInformation)
+	ies = appendIEs(ies, m.OverloadControlInformation)
+	ies = appendIEs(ies, m.AdditionalUsageReportsInformation)
+	ies = appendIEs(ies, m.PFCPSRReqFlags)
+	ies = appendIEs(ies, m.OldCPFSEID)
+	ies = appendIEs(ies, m.SMFChangeReason)
+	ies = appendIEs(ies, m.PacketRateStatusReport)
+	ies = appendIEs(ies, m.TSCManagementInformation...)
+	ies = appendIEs(ies, m.SessionReport...)
+	ies = appendIEs(ies, m.Cause)
+	return appendIEs(ies, m.OtherIEs...)
 }
 
 func (m *SessionReportRequest) addIEs(ies []*ie.IE) {

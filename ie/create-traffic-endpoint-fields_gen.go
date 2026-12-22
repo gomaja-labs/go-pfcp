@@ -62,7 +62,7 @@ func (i *IE) CreateTrafficEndpoint() (*CreateTrafficEndpointFields, error) {
 	}
 	children, err := groupedChildren(i)
 	if err != nil {
-		return nil, withDecodePath(i.Type, err)
+		return nil, err
 	}
 	f := &CreateTrafficEndpointFields{}
 	f.addIEs(children)
@@ -75,83 +75,92 @@ func (f *CreateTrafficEndpointFields) IE() *IE {
 	if f == nil {
 		return newInvalidIE(CreateTrafficEndpoint, ErrIENotFound)
 	}
-	if err := validateField(TrafficEndpointID, f.TrafficEndpointID); err != nil {
-		return newInvalidIE(CreateTrafficEndpoint, err)
-	}
-	if err := validateField(FTEID, f.LocalFTEID); err != nil {
-		return newInvalidIE(CreateTrafficEndpoint, err)
-	}
-	if err := validateField(NetworkInstance, f.NetworkInstance); err != nil {
-		return newInvalidIE(CreateTrafficEndpoint, err)
-	}
-	if err := validateField(RedundantTransmissionParameters, f.RedundantTransmissionDetectionParameters); err != nil {
-		return newInvalidIE(CreateTrafficEndpoint, err)
-	}
-	if err := validateField(UEIPAddress, f.UEIPAddress...); err != nil {
-		return newInvalidIE(CreateTrafficEndpoint, err)
-	}
-	if err := validateField(MappedN6IPAddress, f.MappedN6IPAddress); err != nil {
-		return newInvalidIE(CreateTrafficEndpoint, err)
-	}
-	if err := validateField(N6RoutingInformation, f.N6RoutingInformation); err != nil {
-		return newInvalidIE(CreateTrafficEndpoint, err)
-	}
-	if err := validateField(EthernetPDUSessionInformation, f.EthernetPDUSessionInformation); err != nil {
-		return newInvalidIE(CreateTrafficEndpoint, err)
-	}
-	if err := validateField(FramedRoute, f.FramedRoute...); err != nil {
-		return newInvalidIE(CreateTrafficEndpoint, err)
-	}
-	if err := validateField(FramedRouting, f.FramedRouting); err != nil {
-		return newInvalidIE(CreateTrafficEndpoint, err)
-	}
-	if err := validateField(FramedIPv6Route, f.FramedIPv6Route...); err != nil {
-		return newInvalidIE(CreateTrafficEndpoint, err)
-	}
-	if err := validateField(QFI, f.QFI...); err != nil {
-		return newInvalidIE(CreateTrafficEndpoint, err)
-	}
-	if err := validateField(TGPPInterfaceType, f.SourceInterfaceType); err != nil {
-		return newInvalidIE(CreateTrafficEndpoint, err)
-	}
-	if err := validateField(LocalIngressTunnel, f.LocalIngressTunnel); err != nil {
-		return newInvalidIE(CreateTrafficEndpoint, err)
-	}
-	if err := validateField(IPMulticastAddressingInfo, f.IPMulticastAddressingInfo); err != nil {
-		return newInvalidIE(CreateTrafficEndpoint, err)
-	}
-	if err := validateField(MBSSessionIdentifier, f.MBSSessionIdentifier); err != nil {
-		return newInvalidIE(CreateTrafficEndpoint, err)
-	}
-	if err := validateField(AreaSessionID, f.AreaSessionID); err != nil {
-		return newInvalidIE(CreateTrafficEndpoint, err)
-	}
-	if err := validateField(RATType, f.RATType); err != nil {
+	if err := f.validateFields(); err != nil {
 		return newInvalidIE(CreateTrafficEndpoint, err)
 	}
 	return NewCreateTrafficEndpoint(f.children()...)
 }
 
+func (f *CreateTrafficEndpointFields) validateFields() error {
+	if err := validateField(TrafficEndpointID, f.TrafficEndpointID); err != nil {
+		return err
+	}
+	if err := validateField(FTEID, f.LocalFTEID); err != nil {
+		return err
+	}
+	if err := validateField(NetworkInstance, f.NetworkInstance); err != nil {
+		return err
+	}
+	if err := validateField(RedundantTransmissionParameters, f.RedundantTransmissionDetectionParameters); err != nil {
+		return err
+	}
+	if err := validateField(UEIPAddress, f.UEIPAddress...); err != nil {
+		return err
+	}
+	if err := validateField(MappedN6IPAddress, f.MappedN6IPAddress); err != nil {
+		return err
+	}
+	if err := validateField(N6RoutingInformation, f.N6RoutingInformation); err != nil {
+		return err
+	}
+	if err := validateField(EthernetPDUSessionInformation, f.EthernetPDUSessionInformation); err != nil {
+		return err
+	}
+	if err := validateField(FramedRoute, f.FramedRoute...); err != nil {
+		return err
+	}
+	if err := validateField(FramedRouting, f.FramedRouting); err != nil {
+		return err
+	}
+	if err := validateField(FramedIPv6Route, f.FramedIPv6Route...); err != nil {
+		return err
+	}
+	if err := validateField(QFI, f.QFI...); err != nil {
+		return err
+	}
+	if err := validateField(TGPPInterfaceType, f.SourceInterfaceType); err != nil {
+		return err
+	}
+	if err := validateField(LocalIngressTunnel, f.LocalIngressTunnel); err != nil {
+		return err
+	}
+	if err := validateField(IPMulticastAddressingInfo, f.IPMulticastAddressingInfo); err != nil {
+		return err
+	}
+	if err := validateField(MBSSessionIdentifier, f.MBSSessionIdentifier); err != nil {
+		return err
+	}
+	if err := validateField(AreaSessionID, f.AreaSessionID); err != nil {
+		return err
+	}
+	if err := validateField(RATType, f.RATType); err != nil {
+		return err
+	}
+	return nil
+}
+
 // ParseCreateTrafficEndpointFields decodes the value (concatenated child IEs, without a parent header).
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseCreateTrafficEndpointFields(b []byte) (*CreateTrafficEndpointFields, error) {
-	f := &CreateTrafficEndpointFields{}
-	if err := f.UnmarshalBinary(b); err != nil {
+	children, err := parseGroupedFields(CreateTrafficEndpoint, b, false)
+	if err != nil {
 		return nil, err
 	}
+	f := &CreateTrafficEndpointFields{}
+	f.addIEs(children)
 	return f, nil
 }
 
 // UnmarshalBinary replaces the fields with decoded children, accepting any order.
 // A decoding error leaves the receiver unchanged.
-// Decoding borrows b; keep b unchanged while the fields are in use.
+// All retained children own their input octets.
 func (f *CreateTrafficEndpointFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	children, err := parseGroupedFields(CreateTrafficEndpoint, b)
+	children, err := parseGroupedFields(CreateTrafficEndpoint, b, true)
 	if err != nil {
-		return withDecodePath(CreateTrafficEndpoint, err)
+		return err
 	}
 	*f = CreateTrafficEndpointFields{}
 	f.addIEs(children)
@@ -163,7 +172,52 @@ func (f *CreateTrafficEndpointFields) MarshalLen() int {
 	if f == nil {
 		return 0
 	}
-	return f.IE().MarshalLen() - 4
+	var n int
+	n += f.TrafficEndpointID.MarshalLen()
+	n += f.LocalFTEID.MarshalLen()
+	n += f.NetworkInstance.MarshalLen()
+	n += f.RedundantTransmissionDetectionParameters.MarshalLen()
+	for _, c := range f.UEIPAddress {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	n += f.MappedN6IPAddress.MarshalLen()
+	n += f.N6RoutingInformation.MarshalLen()
+	n += f.EthernetPDUSessionInformation.MarshalLen()
+	for _, c := range f.FramedRoute {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	n += f.FramedRouting.MarshalLen()
+	for _, c := range f.FramedIPv6Route {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	for _, c := range f.QFI {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	n += f.SourceInterfaceType.MarshalLen()
+	n += f.LocalIngressTunnel.MarshalLen()
+	n += f.IPMulticastAddressingInfo.MarshalLen()
+	n += f.MBSSessionIdentifier.MarshalLen()
+	n += f.AreaSessionID.MarshalLen()
+	n += f.RATType.MarshalLen()
+	for _, c := range f.OtherIEs {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	return n
 }
 
 // MarshalTo encodes the value in table order without modifying the receiver.
@@ -171,7 +225,78 @@ func (f *CreateTrafficEndpointFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	return marshalGroupedFields(f.IE(), b)
+	if err := f.validateFields(); err != nil {
+		return err
+	}
+	e := groupEncoder{typ: CreateTrafficEndpoint}
+	if err := f.encodeChildren(&e); err != nil {
+		return err
+	}
+	if err := e.destination(b); err != nil {
+		return err
+	}
+	return f.encodeChildren(&e)
+}
+
+func (f *CreateTrafficEndpointFields) encodeChildren(e *groupEncoder) error {
+	if err := e.add(f.TrafficEndpointID); err != nil {
+		return err
+	}
+	if err := e.add(f.LocalFTEID); err != nil {
+		return err
+	}
+	if err := e.add(f.NetworkInstance); err != nil {
+		return err
+	}
+	if err := e.add(f.RedundantTransmissionDetectionParameters); err != nil {
+		return err
+	}
+	if err := e.add(f.UEIPAddress...); err != nil {
+		return err
+	}
+	if err := e.add(f.MappedN6IPAddress); err != nil {
+		return err
+	}
+	if err := e.add(f.N6RoutingInformation); err != nil {
+		return err
+	}
+	if err := e.add(f.EthernetPDUSessionInformation); err != nil {
+		return err
+	}
+	if err := e.add(f.FramedRoute...); err != nil {
+		return err
+	}
+	if err := e.add(f.FramedRouting); err != nil {
+		return err
+	}
+	if err := e.add(f.FramedIPv6Route...); err != nil {
+		return err
+	}
+	if err := e.add(f.QFI...); err != nil {
+		return err
+	}
+	if err := e.add(f.SourceInterfaceType); err != nil {
+		return err
+	}
+	if err := e.add(f.LocalIngressTunnel); err != nil {
+		return err
+	}
+	if err := e.add(f.IPMulticastAddressingInfo); err != nil {
+		return err
+	}
+	if err := e.add(f.MBSSessionIdentifier); err != nil {
+		return err
+	}
+	if err := e.add(f.AreaSessionID); err != nil {
+		return err
+	}
+	if err := e.add(f.RATType); err != nil {
+		return err
+	}
+	if err := e.add(f.OtherIEs...); err != nil {
+		return extraChildError(err, f.children(), len(f.OtherIEs))
+	}
+	return nil
 }
 
 func (f *CreateTrafficEndpointFields) children() []*IE {

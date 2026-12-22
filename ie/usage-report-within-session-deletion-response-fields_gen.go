@@ -50,7 +50,7 @@ func (i *IE) UsageReportWithinSessionDeletionResponse() (*UsageReportWithinSessi
 	}
 	children, err := groupedChildren(i)
 	if err != nil {
-		return nil, withDecodePath(i.Type, err)
+		return nil, err
 	}
 	f := &UsageReportWithinSessionDeletionResponseFields{}
 	f.addIEs(children)
@@ -63,62 +63,71 @@ func (f *UsageReportWithinSessionDeletionResponseFields) IE() *IE {
 	if f == nil {
 		return newInvalidIE(UsageReportWithinSessionDeletionResponse, ErrIENotFound)
 	}
-	if err := validateField(URRID, f.URRID); err != nil {
-		return newInvalidIE(UsageReportWithinSessionDeletionResponse, err)
-	}
-	if err := validateField(URSEQN, f.URSEQN); err != nil {
-		return newInvalidIE(UsageReportWithinSessionDeletionResponse, err)
-	}
-	if err := validateField(UsageReportTrigger, f.UsageReportTrigger); err != nil {
-		return newInvalidIE(UsageReportWithinSessionDeletionResponse, err)
-	}
-	if err := validateField(StartTime, f.StartTime); err != nil {
-		return newInvalidIE(UsageReportWithinSessionDeletionResponse, err)
-	}
-	if err := validateField(EndTime, f.EndTime); err != nil {
-		return newInvalidIE(UsageReportWithinSessionDeletionResponse, err)
-	}
-	if err := validateField(VolumeMeasurement, f.VolumeMeasurement); err != nil {
-		return newInvalidIE(UsageReportWithinSessionDeletionResponse, err)
-	}
-	if err := validateField(DurationMeasurement, f.DurationMeasurement); err != nil {
-		return newInvalidIE(UsageReportWithinSessionDeletionResponse, err)
-	}
-	if err := validateField(TimeOfFirstPacket, f.TimeOfFirstPacket); err != nil {
-		return newInvalidIE(UsageReportWithinSessionDeletionResponse, err)
-	}
-	if err := validateField(TimeOfLastPacket, f.TimeOfLastPacket); err != nil {
-		return newInvalidIE(UsageReportWithinSessionDeletionResponse, err)
-	}
-	if err := validateField(UsageInformation, f.UsageInformation); err != nil {
-		return newInvalidIE(UsageReportWithinSessionDeletionResponse, err)
-	}
-	if err := validateField(EthernetTrafficInformation, f.EthernetTrafficInformation); err != nil {
+	if err := f.validateFields(); err != nil {
 		return newInvalidIE(UsageReportWithinSessionDeletionResponse, err)
 	}
 	return NewUsageReportWithinSessionDeletionResponse(f.children()...)
 }
 
+func (f *UsageReportWithinSessionDeletionResponseFields) validateFields() error {
+	if err := validateField(URRID, f.URRID); err != nil {
+		return err
+	}
+	if err := validateField(URSEQN, f.URSEQN); err != nil {
+		return err
+	}
+	if err := validateField(UsageReportTrigger, f.UsageReportTrigger); err != nil {
+		return err
+	}
+	if err := validateField(StartTime, f.StartTime); err != nil {
+		return err
+	}
+	if err := validateField(EndTime, f.EndTime); err != nil {
+		return err
+	}
+	if err := validateField(VolumeMeasurement, f.VolumeMeasurement); err != nil {
+		return err
+	}
+	if err := validateField(DurationMeasurement, f.DurationMeasurement); err != nil {
+		return err
+	}
+	if err := validateField(TimeOfFirstPacket, f.TimeOfFirstPacket); err != nil {
+		return err
+	}
+	if err := validateField(TimeOfLastPacket, f.TimeOfLastPacket); err != nil {
+		return err
+	}
+	if err := validateField(UsageInformation, f.UsageInformation); err != nil {
+		return err
+	}
+	if err := validateField(EthernetTrafficInformation, f.EthernetTrafficInformation); err != nil {
+		return err
+	}
+	return nil
+}
+
 // ParseUsageReportWithinSessionDeletionResponseFields decodes the value (concatenated child IEs, without a parent header).
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseUsageReportWithinSessionDeletionResponseFields(b []byte) (*UsageReportWithinSessionDeletionResponseFields, error) {
-	f := &UsageReportWithinSessionDeletionResponseFields{}
-	if err := f.UnmarshalBinary(b); err != nil {
+	children, err := parseGroupedFields(UsageReportWithinSessionDeletionResponse, b, false)
+	if err != nil {
 		return nil, err
 	}
+	f := &UsageReportWithinSessionDeletionResponseFields{}
+	f.addIEs(children)
 	return f, nil
 }
 
 // UnmarshalBinary replaces the fields with decoded children, accepting any order.
 // A decoding error leaves the receiver unchanged.
-// Decoding borrows b; keep b unchanged while the fields are in use.
+// All retained children own their input octets.
 func (f *UsageReportWithinSessionDeletionResponseFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	children, err := parseGroupedFields(UsageReportWithinSessionDeletionResponse, b)
+	children, err := parseGroupedFields(UsageReportWithinSessionDeletionResponse, b, true)
 	if err != nil {
-		return withDecodePath(UsageReportWithinSessionDeletionResponse, err)
+		return err
 	}
 	*f = UsageReportWithinSessionDeletionResponseFields{}
 	f.addIEs(children)
@@ -130,7 +139,25 @@ func (f *UsageReportWithinSessionDeletionResponseFields) MarshalLen() int {
 	if f == nil {
 		return 0
 	}
-	return f.IE().MarshalLen() - 4
+	var n int
+	n += f.URRID.MarshalLen()
+	n += f.URSEQN.MarshalLen()
+	n += f.UsageReportTrigger.MarshalLen()
+	n += f.StartTime.MarshalLen()
+	n += f.EndTime.MarshalLen()
+	n += f.VolumeMeasurement.MarshalLen()
+	n += f.DurationMeasurement.MarshalLen()
+	n += f.TimeOfFirstPacket.MarshalLen()
+	n += f.TimeOfLastPacket.MarshalLen()
+	n += f.UsageInformation.MarshalLen()
+	n += f.EthernetTrafficInformation.MarshalLen()
+	for _, c := range f.OtherIEs {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	return n
 }
 
 // MarshalTo encodes the value in table order without modifying the receiver.
@@ -138,7 +165,57 @@ func (f *UsageReportWithinSessionDeletionResponseFields) MarshalTo(b []byte) err
 	if f == nil {
 		return ErrIENotFound
 	}
-	return marshalGroupedFields(f.IE(), b)
+	if err := f.validateFields(); err != nil {
+		return err
+	}
+	e := groupEncoder{typ: UsageReportWithinSessionDeletionResponse}
+	if err := f.encodeChildren(&e); err != nil {
+		return err
+	}
+	if err := e.destination(b); err != nil {
+		return err
+	}
+	return f.encodeChildren(&e)
+}
+
+func (f *UsageReportWithinSessionDeletionResponseFields) encodeChildren(e *groupEncoder) error {
+	if err := e.add(f.URRID); err != nil {
+		return err
+	}
+	if err := e.add(f.URSEQN); err != nil {
+		return err
+	}
+	if err := e.add(f.UsageReportTrigger); err != nil {
+		return err
+	}
+	if err := e.add(f.StartTime); err != nil {
+		return err
+	}
+	if err := e.add(f.EndTime); err != nil {
+		return err
+	}
+	if err := e.add(f.VolumeMeasurement); err != nil {
+		return err
+	}
+	if err := e.add(f.DurationMeasurement); err != nil {
+		return err
+	}
+	if err := e.add(f.TimeOfFirstPacket); err != nil {
+		return err
+	}
+	if err := e.add(f.TimeOfLastPacket); err != nil {
+		return err
+	}
+	if err := e.add(f.UsageInformation); err != nil {
+		return err
+	}
+	if err := e.add(f.EthernetTrafficInformation); err != nil {
+		return err
+	}
+	if err := e.add(f.OtherIEs...); err != nil {
+		return extraChildError(err, f.children(), len(f.OtherIEs))
+	}
+	return nil
 }
 
 func (f *UsageReportWithinSessionDeletionResponseFields) children() []*IE {

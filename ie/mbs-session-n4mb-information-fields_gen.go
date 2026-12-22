@@ -30,7 +30,7 @@ func (i *IE) MBSSessionN4mbInformation() (*MBSSessionN4mbInformationFields, erro
 	}
 	children, err := groupedChildren(i)
 	if err != nil {
-		return nil, withDecodePath(i.Type, err)
+		return nil, err
 	}
 	f := &MBSSessionN4mbInformationFields{}
 	f.addIEs(children)
@@ -43,32 +43,41 @@ func (f *MBSSessionN4mbInformationFields) IE() *IE {
 	if f == nil {
 		return newInvalidIE(MBSSessionN4mbInformation, ErrIENotFound)
 	}
-	if err := validateField(MulticastTransportInformation, f.MulticastTransportInformation); err != nil {
+	if err := f.validateFields(); err != nil {
 		return newInvalidIE(MBSSessionN4mbInformation, err)
 	}
 	return NewMBSSessionN4mbInformation(f.children()...)
 }
 
+func (f *MBSSessionN4mbInformationFields) validateFields() error {
+	if err := validateField(MulticastTransportInformation, f.MulticastTransportInformation); err != nil {
+		return err
+	}
+	return nil
+}
+
 // ParseMBSSessionN4mbInformationFields decodes the value (concatenated child IEs, without a parent header).
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseMBSSessionN4mbInformationFields(b []byte) (*MBSSessionN4mbInformationFields, error) {
-	f := &MBSSessionN4mbInformationFields{}
-	if err := f.UnmarshalBinary(b); err != nil {
+	children, err := parseGroupedFields(MBSSessionN4mbInformation, b, false)
+	if err != nil {
 		return nil, err
 	}
+	f := &MBSSessionN4mbInformationFields{}
+	f.addIEs(children)
 	return f, nil
 }
 
 // UnmarshalBinary replaces the fields with decoded children, accepting any order.
 // A decoding error leaves the receiver unchanged.
-// Decoding borrows b; keep b unchanged while the fields are in use.
+// All retained children own their input octets.
 func (f *MBSSessionN4mbInformationFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	children, err := parseGroupedFields(MBSSessionN4mbInformation, b)
+	children, err := parseGroupedFields(MBSSessionN4mbInformation, b, true)
 	if err != nil {
-		return withDecodePath(MBSSessionN4mbInformation, err)
+		return err
 	}
 	*f = MBSSessionN4mbInformationFields{}
 	f.addIEs(children)
@@ -80,7 +89,15 @@ func (f *MBSSessionN4mbInformationFields) MarshalLen() int {
 	if f == nil {
 		return 0
 	}
-	return f.IE().MarshalLen() - 4
+	var n int
+	n += f.MulticastTransportInformation.MarshalLen()
+	for _, c := range f.OtherIEs {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	return n
 }
 
 // MarshalTo encodes the value in table order without modifying the receiver.
@@ -88,7 +105,27 @@ func (f *MBSSessionN4mbInformationFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	return marshalGroupedFields(f.IE(), b)
+	if err := f.validateFields(); err != nil {
+		return err
+	}
+	e := groupEncoder{typ: MBSSessionN4mbInformation}
+	if err := f.encodeChildren(&e); err != nil {
+		return err
+	}
+	if err := e.destination(b); err != nil {
+		return err
+	}
+	return f.encodeChildren(&e)
+}
+
+func (f *MBSSessionN4mbInformationFields) encodeChildren(e *groupEncoder) error {
+	if err := e.add(f.MulticastTransportInformation); err != nil {
+		return err
+	}
+	if err := e.add(f.OtherIEs...); err != nil {
+		return extraChildError(err, f.children(), len(f.OtherIEs))
+	}
+	return nil
 }
 
 func (f *MBSSessionN4mbInformationFields) children() []*IE {

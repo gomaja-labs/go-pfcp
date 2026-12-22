@@ -7,6 +7,7 @@ package ie
 // TS 29.244 V20.2.0 clause 8.2.158.
 
 import (
+	"bytes"
 	"io"
 	"net"
 )
@@ -157,15 +158,19 @@ func (f *LinkSpecificMultipathIPAddressFields) SetIPv4Flag() {
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseLinkSpecificMultipathIPAddressFields(b []byte) (*LinkSpecificMultipathIPAddressFields, error) {
 	f := &LinkSpecificMultipathIPAddressFields{}
-	if err := f.UnmarshalBinary(b); err != nil {
+	if err := f.unmarshalBorrowed(b); err != nil {
 		return nil, err
 	}
 	return f, nil
 }
 
 // UnmarshalBinary replaces the fields only after successful decoding.
-// Decoding may borrow b; keep b unchanged while the result is in use.
+// The decoded fields retain no references to b.
 func (f *LinkSpecificMultipathIPAddressFields) UnmarshalBinary(b []byte) error {
+	return f.unmarshalBorrowed(bytes.Clone(b))
+}
+
+func (f *LinkSpecificMultipathIPAddressFields) unmarshalBorrowed(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}

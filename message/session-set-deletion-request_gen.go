@@ -2,7 +2,11 @@
 
 package message
 
-import "github.com/gomaja-labs/go-pfcp/ie"
+import (
+	"log/slog"
+
+	"github.com/gomaja-labs/go-pfcp/ie"
+)
 
 // SessionSetDeletionRequest represents PFCP Session Set Deletion Request.
 // TS 29.244 V20.2.0 Table 7.4.6.1-1, clause 7.4.6.1.
@@ -34,20 +38,34 @@ func (m *SessionSetDeletionRequest) MarshalTo(b []byte) error {
 	if m == nil || m.Header == nil {
 		return ErrNilMessage
 	}
-	if err := validateField(ie.NodeID, m.NodeID); err != nil {
+	order := wireOrder(m.Header.Payload)
+	if err := order.validateField(ie.NodeID, m.NodeID); err != nil {
 		return err
 	}
-	if err := validateField(ie.FQCSID, m.FQCSID...); err != nil {
+	if err := order.validateField(ie.FQCSID, m.FQCSID...); err != nil {
 		return err
 	}
-	return marshalMessageTo(m.Header, MsgTypeSessionSetDeletionRequest, m.messageIEs(), b)
+	e, err := marshalMessageTo(m.Header, MsgTypeSessionSetDeletionRequest, m.MarshalLen(), b)
+	if err != nil {
+		return err
+	}
+	if len(m.Header.Payload) != 0 && !order.matches(m.OtherIEs) {
+		return e.write(mergeIEs(m.Header, m.messageIEs())...)
+	}
+	if err := e.write(m.NodeID); err != nil {
+		return err
+	}
+	if err := e.write(m.FQCSID...); err != nil {
+		return err
+	}
+	return e.write(m.OtherIEs...)
 }
 
 // ParseSessionSetDeletionRequest decodes one complete PFCP Session Set Deletion Request frame.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseSessionSetDeletionRequest(b []byte) (*SessionSetDeletionRequest, error) {
 	m := &SessionSetDeletionRequest{}
-	if err := m.UnmarshalBinary(b); err != nil {
+	if err := decodeTyped(m, b, MsgTypeSessionSetDeletionRequest, false); err != nil {
 		return nil, err
 	}
 	return m, nil
@@ -55,22 +73,17 @@ func ParseSessionSetDeletionRequest(b []byte) (*SessionSetDeletionRequest, error
 
 // UnmarshalBinary replaces the message with one decoded frame. IE presence and
 // conditional applicability remain the application's responsibility.
-// Decoding borrows b; keep b unchanged while the message is in use.
+// All retained octets are copied. A failed decode leaves the receiver unchanged.
 func (m *SessionSetDeletionRequest) UnmarshalBinary(b []byte) error {
 	if m == nil {
 		return ErrNilMessage
 	}
-	h, err := parseMessageHeader(b, MsgTypeSessionSetDeletionRequest)
-	if err != nil {
-		return err
-	}
-	ies, err := ie.ParseMessageIEs(h.Payload)
-	if err != nil {
-		return err
-	}
+	return decodeTyped(m, b, MsgTypeSessionSetDeletionRequest, true)
+}
+
+func (m *SessionSetDeletionRequest) setFrame(h *Header, ies []*ie.IE) {
 	*m = SessionSetDeletionRequest{Header: h}
 	m.addIEs(ies)
-	return nil
 }
 
 // MarshalLen returns the encoded size, or zero for a nil message/header.
@@ -78,7 +91,21 @@ func (m *SessionSetDeletionRequest) MarshalLen() int {
 	if m == nil || m.Header == nil {
 		return 0
 	}
-	return messageLen(m.Header, m.messageIEs())
+	n := m.Header.headerLen()
+	n += m.NodeID.MarshalLen()
+	for _, i := range m.FQCSID {
+		n += i.MarshalLen()
+		if n > maxFrameSize {
+			return n
+		}
+	}
+	for _, i := range m.OtherIEs {
+		n += i.MarshalLen()
+		if n > maxFrameSize {
+			return n
+		}
+	}
+	return n
 }
 
 // MessageTypeName returns the message's specification name.
@@ -179,14 +206,35 @@ func (m *SessionSetDeletionRequest) String() string {
 	return m.Header.String()
 }
 
-func (m *SessionSetDeletionRequest) messageIEs() []*ie.IE {
+// LogValue returns the header metadata and top-level IE count.
+func (m *SessionSetDeletionRequest) LogValue() slog.Value {
+	if m == nil {
+		return slog.Value{}
+	}
+	return messageLog(m.Header, m.ieCount())
+}
+
+func (m *SessionSetDeletionRequest) messageHeader() *Header {
 	if m == nil {
 		return nil
 	}
-	var ies []*ie.IE
-	ies = append(ies, m.NodeID)
-	ies = append(ies, m.FQCSID...)
-	return append(ies, m.OtherIEs...)
+	return m.Header
+}
+
+func (m *SessionSetDeletionRequest) ieCount() int {
+	n := countIEs(m.OtherIEs)
+	if m.NodeID != nil {
+		n++
+	}
+	n += countIEs(m.FQCSID)
+	return n
+}
+
+func (m *SessionSetDeletionRequest) messageIEs() []*ie.IE {
+	ies := make([]*ie.IE, 0, m.ieCount())
+	ies = appendIEs(ies, m.NodeID)
+	ies = appendIEs(ies, m.FQCSID...)
+	return appendIEs(ies, m.OtherIEs...)
 }
 
 func (m *SessionSetDeletionRequest) addIEs(ies []*ie.IE) {

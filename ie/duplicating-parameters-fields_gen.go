@@ -34,7 +34,7 @@ func (i *IE) DuplicatingParameters() (*DuplicatingParametersFields, error) {
 	}
 	children, err := groupedChildren(i)
 	if err != nil {
-		return nil, withDecodePath(i.Type, err)
+		return nil, err
 	}
 	f := &DuplicatingParametersFields{}
 	f.addIEs(children)
@@ -47,41 +47,50 @@ func (f *DuplicatingParametersFields) IE() *IE {
 	if f == nil {
 		return newInvalidIE(DuplicatingParameters, ErrIENotFound)
 	}
-	if err := validateField(DestinationInterface, f.DestinationInterface); err != nil {
-		return newInvalidIE(DuplicatingParameters, err)
-	}
-	if err := validateField(OuterHeaderCreation, f.OuterHeaderCreation); err != nil {
-		return newInvalidIE(DuplicatingParameters, err)
-	}
-	if err := validateField(TransportLevelMarking, f.TransportLevelMarking); err != nil {
-		return newInvalidIE(DuplicatingParameters, err)
-	}
-	if err := validateField(ForwardingPolicy, f.ForwardingPolicy); err != nil {
+	if err := f.validateFields(); err != nil {
 		return newInvalidIE(DuplicatingParameters, err)
 	}
 	return NewDuplicatingParameters(f.children()...)
 }
 
+func (f *DuplicatingParametersFields) validateFields() error {
+	if err := validateField(DestinationInterface, f.DestinationInterface); err != nil {
+		return err
+	}
+	if err := validateField(OuterHeaderCreation, f.OuterHeaderCreation); err != nil {
+		return err
+	}
+	if err := validateField(TransportLevelMarking, f.TransportLevelMarking); err != nil {
+		return err
+	}
+	if err := validateField(ForwardingPolicy, f.ForwardingPolicy); err != nil {
+		return err
+	}
+	return nil
+}
+
 // ParseDuplicatingParametersFields decodes the value (concatenated child IEs, without a parent header).
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseDuplicatingParametersFields(b []byte) (*DuplicatingParametersFields, error) {
-	f := &DuplicatingParametersFields{}
-	if err := f.UnmarshalBinary(b); err != nil {
+	children, err := parseGroupedFields(DuplicatingParameters, b, false)
+	if err != nil {
 		return nil, err
 	}
+	f := &DuplicatingParametersFields{}
+	f.addIEs(children)
 	return f, nil
 }
 
 // UnmarshalBinary replaces the fields with decoded children, accepting any order.
 // A decoding error leaves the receiver unchanged.
-// Decoding borrows b; keep b unchanged while the fields are in use.
+// All retained children own their input octets.
 func (f *DuplicatingParametersFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	children, err := parseGroupedFields(DuplicatingParameters, b)
+	children, err := parseGroupedFields(DuplicatingParameters, b, true)
 	if err != nil {
-		return withDecodePath(DuplicatingParameters, err)
+		return err
 	}
 	*f = DuplicatingParametersFields{}
 	f.addIEs(children)
@@ -93,7 +102,18 @@ func (f *DuplicatingParametersFields) MarshalLen() int {
 	if f == nil {
 		return 0
 	}
-	return f.IE().MarshalLen() - 4
+	var n int
+	n += f.DestinationInterface.MarshalLen()
+	n += f.OuterHeaderCreation.MarshalLen()
+	n += f.TransportLevelMarking.MarshalLen()
+	n += f.ForwardingPolicy.MarshalLen()
+	for _, c := range f.OtherIEs {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	return n
 }
 
 // MarshalTo encodes the value in table order without modifying the receiver.
@@ -101,7 +121,36 @@ func (f *DuplicatingParametersFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	return marshalGroupedFields(f.IE(), b)
+	if err := f.validateFields(); err != nil {
+		return err
+	}
+	e := groupEncoder{typ: DuplicatingParameters}
+	if err := f.encodeChildren(&e); err != nil {
+		return err
+	}
+	if err := e.destination(b); err != nil {
+		return err
+	}
+	return f.encodeChildren(&e)
+}
+
+func (f *DuplicatingParametersFields) encodeChildren(e *groupEncoder) error {
+	if err := e.add(f.DestinationInterface); err != nil {
+		return err
+	}
+	if err := e.add(f.OuterHeaderCreation); err != nil {
+		return err
+	}
+	if err := e.add(f.TransportLevelMarking); err != nil {
+		return err
+	}
+	if err := e.add(f.ForwardingPolicy); err != nil {
+		return err
+	}
+	if err := e.add(f.OtherIEs...); err != nil {
+		return extraChildError(err, f.children(), len(f.OtherIEs))
+	}
+	return nil
 }
 
 func (f *DuplicatingParametersFields) children() []*IE {

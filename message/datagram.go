@@ -5,25 +5,31 @@
 package message
 
 import (
+	"bytes"
+	"encoding/binary"
 	"errors"
 	"fmt"
+	"io"
+	"math"
+
+	"github.com/gomaja-labs/go-pfcp/ie"
 )
 
 // DatagramError identifies a failed frame in a UDP payload.
 // ParseDatagram returns these in DatagramErrors so each failed Request can be
-// answered and each failed Response reported (TS 29.244 V20.1.0 clauses 6.5,
+// answered and each failed Response reported (TS 29.244 V20.2.0 clauses 6.5,
 // 7.6.7 and 7.6.8).
 // Index is zero-based; Offset counts octets from the start of the datagram.
-// Header is nil only when the input ended before the frame's complete header
-// (TS 29.244 V20.1.0 clause 7.6.3: silently discard it). For an unsupported
+// Header is nil on a frame-count limit or when the input ended before the frame's complete header
+// (TS 29.244 V20.2.0 clause 7.6.3: silently discard it). For an unsupported
 // version it holds the readable prefix; see UnsupportedVersionError.
 type DatagramError struct {
 	// Index is the zero-based frame index.
 	Index int
 	// Offset is the frame start in octets from the datagram start.
 	Offset int
-	// Header is the received header or unsupported-version prefix; nil means
-	// the input ended before the complete frame header.
+	// Header is the received header or unsupported-version prefix; nil for a
+	// frame-count limit or incomplete header.
 	Header *Header
 	// Err is the underlying decoding or framing failure.
 	Err error
@@ -94,8 +100,21 @@ func (e DatagramErrors) Unwrap() []error {
 // A frame with FO=1 that ends the datagram is decoded, and the frame it
 // announces is reported missing at the datagram end with a nil Header.
 // Applications must process both the returned messages and the error.
-// TS 29.244 V20.1.0 clauses 6.5, 7.2.1A, 7.2.2.4.1 and 7.6.2–7.6.7.
+// TS 29.244 V20.2.0 clauses 6.5, 7.2.1A, 7.2.2.4.1 and 7.6.2–7.6.7.
 func ParseDatagram(b []byte) ([]Message, error) {
+	return ParseOptions{}.ParseDatagram(b)
+}
+
+// ParseDatagram borrows b unless IE.CopyInput is set. Budget exhaustion
+// stops the datagram and returns the successful prefix and indexed failures.
+func (o ParseOptions) ParseDatagram(b []byte) ([]Message, error) {
+	d, err := o.decoder()
+	if err != nil {
+		return nil, err
+	}
+	if o.IE.CopyInput {
+		b = bytes.Clone(b)
+	}
 	var messages []Message
 	var failures DatagramErrors
 	index, offset := 0, 0
@@ -103,6 +122,10 @@ func ParseDatagram(b []byte) ([]Message, error) {
 		failures = append(failures, &DatagramError{Index: index, Offset: offset, Header: h, Err: err})
 	}
 	for {
+		if o.MaxFrames > 0 && index >= o.MaxFrames {
+			fail(nil, &ie.LimitError{Resource: "frame count", Limit: o.MaxFrames})
+			break
+		}
 		n, err := frameSize(b)
 		if err != nil {
 			var v *UnsupportedVersionError
@@ -118,20 +141,24 @@ func ParseDatagram(b []byte) ([]Message, error) {
 		}
 		frame := b[:n:n]
 		h := decodeHeaderFields(frame)
-		h.Payload = frame[h.MarshalLen():n:n]
+		h.Payload = frame[h.headerLen():n:n]
 		if (h.HasFO() || index > 0) && !h.HasSEID() {
 			fail(&h, ErrInvalidHeader)
 			break
 		}
 		if !h.HasFO() && n != len(b) {
-			err := invalidLength(b)
+			h.Payload = nil
+			err := &InvalidLengthError{Header: &h, Length: n - 4, Received: len(b) - 4}
 			fail(err.Header, err)
 			break
 		}
 		// Clause 6.5: handle each framed message as if sent on its own.
-		m, err := parseMessage(frame)
-		if err != nil {
+		m := newMessage(h.Type)
+		if err := unmarshalFrame(m, &h, 0, o.StrictGrouped, &d); err != nil {
 			fail(&h, err)
+			if errors.Is(err, ie.ErrLimitExceeded) {
+				break
+			}
 		} else {
 			messages = append(messages, m)
 		}
@@ -153,36 +180,87 @@ func ParseDatagram(b []byte) ([]Message, error) {
 // requires session messages and prior peer support negotiation; callers must
 // ensure all messages target the same peer. Transport size and IP fragmentation
 // policy are the caller's responsibility.
-// TS 29.244 V20.1.0 clauses 6.5 and 7.2.1A.
+// TS 29.244 V20.2.0 clauses 6.5 and 7.2.1A.
 func MarshalDatagram(messages ...Message) ([]byte, error) {
-	if len(messages) == 0 {
-		return nil, ErrInvalidLength
+	total, err := datagramSize(messages)
+	if err != nil {
+		return nil, err
 	}
-	var b []byte
-	for n, m := range messages {
+	dst := make([]byte, total)
+	if _, err := MarshalDatagramTo(dst, messages...); err != nil {
+		return nil, err
+	}
+	return dst, nil
+}
+
+// TS 29.244 V20.2.0 clause 7.2.2.4.1 excludes the first four octets.
+const maxFrameSize = 4 + 0xffff
+
+func datagramSize(messages []Message) (int, error) {
+	if len(messages) == 0 {
+		return 0, ErrInvalidLength
+	}
+	total := 0
+	for _, m := range messages {
 		if m == nil {
-			return nil, ErrNilMessage
+			return 0, ErrNilMessage
 		}
 		size := m.MarshalLen()
 		if size < 8 {
-			return nil, ErrNilMessage
+			return 0, ErrNilMessage
 		}
-		frame := make([]byte, size)
+		if size > maxFrameSize || size > math.MaxInt-total {
+			return 0, ErrInvalidLength
+		}
+		total += size
+	}
+	return total, nil
+}
+
+// MarshalDatagramTo writes one UDP payload into dst without changing the
+// input messages. Use disjoint storage and discard dst on encoding errors.
+// Only session messages can be bundled (TS 29.244 V20.2.0 clauses 6.5 and 7.2.1A).
+func MarshalDatagramTo(dst []byte, messages ...Message) (int, error) {
+	total, err := datagramSize(messages)
+	if err != nil {
+		return 0, err
+	}
+	if len(dst) < total {
+		return 0, io.ErrShortBuffer
+	}
+	offset := 0
+	for k, m := range messages {
+		size := m.MarshalLen()
+		if size < 8 || size > maxFrameSize || size > total-offset {
+			return 0, ErrInvalidLength
+		}
+		end := offset + size
+		frame := dst[offset:end:end]
 		if err := m.MarshalTo(frame); err != nil {
-			return nil, err
+			return 0, err
 		}
-		h, err := parseMessageHeader(frame, 0)
-		if err != nil {
-			return nil, err
+		if len(messages) > 1 && frame[0]&1 == 0 {
+			return 0, ErrInvalidHeader
 		}
-		if len(messages) > 1 && !h.HasSEID() {
-			return nil, ErrInvalidHeader
+		// External Message implementations do not pass through marshalMessageTo.
+		// Check their wire flags and length without decoding the frame again.
+		if _, builtIn := m.(frameMessage); !builtIn {
+			h := Header{Flags: frame[0], Type: frame[1]}
+			if err := h.validateFrame(size, true); err != nil {
+				return 0, err
+			}
+			if int(binary.BigEndian.Uint16(frame[2:4])) != size-4 || h.Type == MsgTypeVersionNotSupportedResponse && size != 8 {
+				return 0, ErrInvalidLength
+			}
 		}
 		frame[0] &^= 4
-		if n < len(messages)-1 {
+		if k < len(messages)-1 {
 			frame[0] |= 4
 		}
-		b = append(b, frame...)
+		offset = end
 	}
-	return b, nil
+	if offset != total {
+		return 0, ErrInvalidLength
+	}
+	return total, nil
 }

@@ -2,7 +2,11 @@
 
 package message
 
-import "github.com/gomaja-labs/go-pfcp/ie"
+import (
+	"log/slog"
+
+	"github.com/gomaja-labs/go-pfcp/ie"
+)
 
 // SessionModificationResponse represents PFCP Session Modification Response.
 // TS 29.244 V20.2.0 Table 7.5.5.1-1, clause 7.5.5.1.
@@ -66,68 +70,130 @@ func (m *SessionModificationResponse) MarshalTo(b []byte) error {
 	if m == nil || m.Header == nil {
 		return ErrNilMessage
 	}
-	if err := validateField(ie.Cause, m.Cause); err != nil {
+	order := wireOrder(m.Header.Payload)
+	if err := order.validateField(ie.Cause, m.Cause); err != nil {
 		return err
 	}
-	if err := validateField(ie.OffendingIE, m.OffendingIE); err != nil {
+	if err := order.validateField(ie.OffendingIE, m.OffendingIE); err != nil {
 		return err
 	}
-	if err := validateField(ie.CreatedPDR, m.CreatedPDR...); err != nil {
+	if err := order.validateField(ie.CreatedPDR, m.CreatedPDR...); err != nil {
 		return err
 	}
-	if err := validateField(ie.LoadControlInformation, m.LoadControlInformation); err != nil {
+	if err := order.validateField(ie.LoadControlInformation, m.LoadControlInformation); err != nil {
 		return err
 	}
-	if err := validateField(ie.OverloadControlInformation, m.OverloadControlInformation); err != nil {
+	if err := order.validateField(ie.OverloadControlInformation, m.OverloadControlInformation); err != nil {
 		return err
 	}
-	if err := validateField(ie.UsageReportWithinSessionModificationResponse, m.UsageReport...); err != nil {
+	if err := order.validateField(ie.UsageReportWithinSessionModificationResponse, m.UsageReport...); err != nil {
 		return err
 	}
-	if err := validateField(ie.FailedRuleID, m.FailedRuleID); err != nil {
+	if err := order.validateField(ie.FailedRuleID, m.FailedRuleID); err != nil {
 		return err
 	}
-	if err := validateField(ie.AdditionalUsageReportsInformation, m.AdditionalUsageReportsInformation); err != nil {
+	if err := order.validateField(ie.AdditionalUsageReportsInformation, m.AdditionalUsageReportsInformation); err != nil {
 		return err
 	}
-	if err := validateField(ie.CreatedTrafficEndpoint, m.CreatedUpdatedTrafficEndpoint...); err != nil {
+	if err := order.validateField(ie.CreatedTrafficEndpoint, m.CreatedUpdatedTrafficEndpoint...); err != nil {
 		return err
 	}
-	if err := validateField(ie.TSCManagementInformationWithinSessionModificationResponse, m.TSCManagementInformation...); err != nil {
+	if err := order.validateField(ie.TSCManagementInformationWithinSessionModificationResponse, m.TSCManagementInformation...); err != nil {
 		return err
 	}
-	if err := validateField(ie.ATSSSControlParameters, m.ATSSSControlParameters); err != nil {
+	if err := order.validateField(ie.ATSSSControlParameters, m.ATSSSControlParameters); err != nil {
 		return err
 	}
-	if err := validateField(ie.UpdatedPDR, m.UpdatedPDR...); err != nil {
+	if err := order.validateField(ie.UpdatedPDR, m.UpdatedPDR...); err != nil {
 		return err
 	}
-	if err := validateField(ie.PacketRateStatusReportWithinSessionModificationResponse, m.PacketRateStatusReport...); err != nil {
+	if err := order.validateField(ie.PacketRateStatusReportWithinSessionModificationResponse, m.PacketRateStatusReport...); err != nil {
 		return err
 	}
-	if err := validateField(ie.PartialFailureInformation, m.PartialFailureInformation...); err != nil {
+	if err := order.validateField(ie.PartialFailureInformation, m.PartialFailureInformation...); err != nil {
 		return err
 	}
-	if err := validateField(ie.MBSSessionN4Information, m.MBSSessionN4Information...); err != nil {
+	if err := order.validateField(ie.MBSSessionN4Information, m.MBSSessionN4Information...); err != nil {
 		return err
 	}
-	if err := validateField(ie.TLContainer, m.TLContainer...); err != nil {
+	if err := order.validateField(ie.TLContainer, m.TLContainer...); err != nil {
 		return err
 	}
-	if err := validateField(ie.MoQInformation, m.MoQInformation); err != nil {
+	if err := order.validateField(ie.MoQInformation, m.MoQInformation); err != nil {
 		return err
 	}
-	if err := validateField(ie.MediaDistributionInformation, m.MediaDistributionInformation); err != nil {
+	if err := order.validateField(ie.MediaDistributionInformation, m.MediaDistributionInformation); err != nil {
 		return err
 	}
-	return marshalMessageTo(m.Header, MsgTypeSessionModificationResponse, m.messageIEs(), b)
+	e, err := marshalMessageTo(m.Header, MsgTypeSessionModificationResponse, m.MarshalLen(), b)
+	if err != nil {
+		return err
+	}
+	if len(m.Header.Payload) != 0 && !order.matches(m.OtherIEs) {
+		return e.write(mergeIEs(m.Header, m.messageIEs())...)
+	}
+	if err := e.write(m.Cause); err != nil {
+		return err
+	}
+	if err := e.write(m.OffendingIE); err != nil {
+		return err
+	}
+	if err := e.write(m.CreatedPDR...); err != nil {
+		return err
+	}
+	if err := e.write(m.LoadControlInformation); err != nil {
+		return err
+	}
+	if err := e.write(m.OverloadControlInformation); err != nil {
+		return err
+	}
+	if err := e.write(m.UsageReport...); err != nil {
+		return err
+	}
+	if err := e.write(m.FailedRuleID); err != nil {
+		return err
+	}
+	if err := e.write(m.AdditionalUsageReportsInformation); err != nil {
+		return err
+	}
+	if err := e.write(m.CreatedUpdatedTrafficEndpoint...); err != nil {
+		return err
+	}
+	if err := e.write(m.TSCManagementInformation...); err != nil {
+		return err
+	}
+	if err := e.write(m.ATSSSControlParameters); err != nil {
+		return err
+	}
+	if err := e.write(m.UpdatedPDR...); err != nil {
+		return err
+	}
+	if err := e.write(m.PacketRateStatusReport...); err != nil {
+		return err
+	}
+	if err := e.write(m.PartialFailureInformation...); err != nil {
+		return err
+	}
+	if err := e.write(m.MBSSessionN4Information...); err != nil {
+		return err
+	}
+	if err := e.write(m.TLContainer...); err != nil {
+		return err
+	}
+	if err := e.write(m.MoQInformation); err != nil {
+		return err
+	}
+	if err := e.write(m.MediaDistributionInformation); err != nil {
+		return err
+	}
+	return e.write(m.OtherIEs...)
 }
 
 // ParseSessionModificationResponse decodes one complete PFCP Session Modification Response frame.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseSessionModificationResponse(b []byte) (*SessionModificationResponse, error) {
 	m := &SessionModificationResponse{}
-	if err := m.UnmarshalBinary(b); err != nil {
+	if err := decodeTyped(m, b, MsgTypeSessionModificationResponse, false); err != nil {
 		return nil, err
 	}
 	return m, nil
@@ -135,22 +201,17 @@ func ParseSessionModificationResponse(b []byte) (*SessionModificationResponse, e
 
 // UnmarshalBinary replaces the message with one decoded frame. IE presence and
 // conditional applicability remain the application's responsibility.
-// Decoding borrows b; keep b unchanged while the message is in use.
+// All retained octets are copied. A failed decode leaves the receiver unchanged.
 func (m *SessionModificationResponse) UnmarshalBinary(b []byte) error {
 	if m == nil {
 		return ErrNilMessage
 	}
-	h, err := parseMessageHeader(b, MsgTypeSessionModificationResponse)
-	if err != nil {
-		return err
-	}
-	ies, err := ie.ParseMessageIEs(h.Payload)
-	if err != nil {
-		return err
-	}
+	return decodeTyped(m, b, MsgTypeSessionModificationResponse, true)
+}
+
+func (m *SessionModificationResponse) setFrame(h *Header, ies []*ie.IE) {
 	*m = SessionModificationResponse{Header: h}
 	m.addIEs(ies)
-	return nil
 }
 
 // MarshalLen returns the encoded size, or zero for a nil message/header.
@@ -158,7 +219,77 @@ func (m *SessionModificationResponse) MarshalLen() int {
 	if m == nil || m.Header == nil {
 		return 0
 	}
-	return messageLen(m.Header, m.messageIEs())
+	n := m.Header.headerLen()
+	n += m.Cause.MarshalLen()
+	n += m.OffendingIE.MarshalLen()
+	for _, i := range m.CreatedPDR {
+		n += i.MarshalLen()
+		if n > maxFrameSize {
+			return n
+		}
+	}
+	n += m.LoadControlInformation.MarshalLen()
+	n += m.OverloadControlInformation.MarshalLen()
+	for _, i := range m.UsageReport {
+		n += i.MarshalLen()
+		if n > maxFrameSize {
+			return n
+		}
+	}
+	n += m.FailedRuleID.MarshalLen()
+	n += m.AdditionalUsageReportsInformation.MarshalLen()
+	for _, i := range m.CreatedUpdatedTrafficEndpoint {
+		n += i.MarshalLen()
+		if n > maxFrameSize {
+			return n
+		}
+	}
+	for _, i := range m.TSCManagementInformation {
+		n += i.MarshalLen()
+		if n > maxFrameSize {
+			return n
+		}
+	}
+	n += m.ATSSSControlParameters.MarshalLen()
+	for _, i := range m.UpdatedPDR {
+		n += i.MarshalLen()
+		if n > maxFrameSize {
+			return n
+		}
+	}
+	for _, i := range m.PacketRateStatusReport {
+		n += i.MarshalLen()
+		if n > maxFrameSize {
+			return n
+		}
+	}
+	for _, i := range m.PartialFailureInformation {
+		n += i.MarshalLen()
+		if n > maxFrameSize {
+			return n
+		}
+	}
+	for _, i := range m.MBSSessionN4Information {
+		n += i.MarshalLen()
+		if n > maxFrameSize {
+			return n
+		}
+	}
+	for _, i := range m.TLContainer {
+		n += i.MarshalLen()
+		if n > maxFrameSize {
+			return n
+		}
+	}
+	n += m.MoQInformation.MarshalLen()
+	n += m.MediaDistributionInformation.MarshalLen()
+	for _, i := range m.OtherIEs {
+		n += i.MarshalLen()
+		if n > maxFrameSize {
+			return n
+		}
+	}
+	return n
 }
 
 // MessageTypeName returns the message's specification name.
@@ -259,30 +390,83 @@ func (m *SessionModificationResponse) String() string {
 	return m.Header.String()
 }
 
-func (m *SessionModificationResponse) messageIEs() []*ie.IE {
+// LogValue returns the header metadata and top-level IE count.
+func (m *SessionModificationResponse) LogValue() slog.Value {
+	if m == nil {
+		return slog.Value{}
+	}
+	return messageLog(m.Header, m.ieCount())
+}
+
+func (m *SessionModificationResponse) messageHeader() *Header {
 	if m == nil {
 		return nil
 	}
-	var ies []*ie.IE
-	ies = append(ies, m.Cause)
-	ies = append(ies, m.OffendingIE)
-	ies = append(ies, m.CreatedPDR...)
-	ies = append(ies, m.LoadControlInformation)
-	ies = append(ies, m.OverloadControlInformation)
-	ies = append(ies, m.UsageReport...)
-	ies = append(ies, m.FailedRuleID)
-	ies = append(ies, m.AdditionalUsageReportsInformation)
-	ies = append(ies, m.CreatedUpdatedTrafficEndpoint...)
-	ies = append(ies, m.TSCManagementInformation...)
-	ies = append(ies, m.ATSSSControlParameters)
-	ies = append(ies, m.UpdatedPDR...)
-	ies = append(ies, m.PacketRateStatusReport...)
-	ies = append(ies, m.PartialFailureInformation...)
-	ies = append(ies, m.MBSSessionN4Information...)
-	ies = append(ies, m.TLContainer...)
-	ies = append(ies, m.MoQInformation)
-	ies = append(ies, m.MediaDistributionInformation)
-	return append(ies, m.OtherIEs...)
+	return m.Header
+}
+
+func (m *SessionModificationResponse) ieCount() int {
+	n := countIEs(m.OtherIEs)
+	if m.Cause != nil {
+		n++
+	}
+	if m.OffendingIE != nil {
+		n++
+	}
+	n += countIEs(m.CreatedPDR)
+	if m.LoadControlInformation != nil {
+		n++
+	}
+	if m.OverloadControlInformation != nil {
+		n++
+	}
+	n += countIEs(m.UsageReport)
+	if m.FailedRuleID != nil {
+		n++
+	}
+	if m.AdditionalUsageReportsInformation != nil {
+		n++
+	}
+	n += countIEs(m.CreatedUpdatedTrafficEndpoint)
+	n += countIEs(m.TSCManagementInformation)
+	if m.ATSSSControlParameters != nil {
+		n++
+	}
+	n += countIEs(m.UpdatedPDR)
+	n += countIEs(m.PacketRateStatusReport)
+	n += countIEs(m.PartialFailureInformation)
+	n += countIEs(m.MBSSessionN4Information)
+	n += countIEs(m.TLContainer)
+	if m.MoQInformation != nil {
+		n++
+	}
+	if m.MediaDistributionInformation != nil {
+		n++
+	}
+	return n
+}
+
+func (m *SessionModificationResponse) messageIEs() []*ie.IE {
+	ies := make([]*ie.IE, 0, m.ieCount())
+	ies = appendIEs(ies, m.Cause)
+	ies = appendIEs(ies, m.OffendingIE)
+	ies = appendIEs(ies, m.CreatedPDR...)
+	ies = appendIEs(ies, m.LoadControlInformation)
+	ies = appendIEs(ies, m.OverloadControlInformation)
+	ies = appendIEs(ies, m.UsageReport...)
+	ies = appendIEs(ies, m.FailedRuleID)
+	ies = appendIEs(ies, m.AdditionalUsageReportsInformation)
+	ies = appendIEs(ies, m.CreatedUpdatedTrafficEndpoint...)
+	ies = appendIEs(ies, m.TSCManagementInformation...)
+	ies = appendIEs(ies, m.ATSSSControlParameters)
+	ies = appendIEs(ies, m.UpdatedPDR...)
+	ies = appendIEs(ies, m.PacketRateStatusReport...)
+	ies = appendIEs(ies, m.PartialFailureInformation...)
+	ies = appendIEs(ies, m.MBSSessionN4Information...)
+	ies = appendIEs(ies, m.TLContainer...)
+	ies = appendIEs(ies, m.MoQInformation)
+	ies = appendIEs(ies, m.MediaDistributionInformation)
+	return appendIEs(ies, m.OtherIEs...)
 }
 
 func (m *SessionModificationResponse) addIEs(ies []*ie.IE) {

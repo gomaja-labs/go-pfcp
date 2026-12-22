@@ -2,7 +2,11 @@
 
 package message
 
-import "github.com/gomaja-labs/go-pfcp/ie"
+import (
+	"log/slog"
+
+	"github.com/gomaja-labs/go-pfcp/ie"
+)
 
 // SessionReportResponse represents PFCP Session Report Response.
 // TS 29.244 V20.2.0 Table 7.5.9.1-1, clause 7.5.9.1.
@@ -52,47 +56,88 @@ func (m *SessionReportResponse) MarshalTo(b []byte) error {
 	if m == nil || m.Header == nil {
 		return ErrNilMessage
 	}
-	if err := validateField(ie.Cause, m.Cause); err != nil {
+	order := wireOrder(m.Header.Payload)
+	if err := order.validateField(ie.Cause, m.Cause); err != nil {
 		return err
 	}
-	if err := validateField(ie.OffendingIE, m.OffendingIE); err != nil {
+	if err := order.validateField(ie.OffendingIE, m.OffendingIE); err != nil {
 		return err
 	}
-	if err := validateField(ie.UpdateBARWithinSessionReportResponse, m.UpdateBAR); err != nil {
+	if err := order.validateField(ie.UpdateBARWithinSessionReportResponse, m.UpdateBAR); err != nil {
 		return err
 	}
-	if err := validateField(ie.PFCPSRRspFlags, m.PFCPSRRspFlags); err != nil {
+	if err := order.validateField(ie.PFCPSRRspFlags, m.PFCPSRRspFlags); err != nil {
 		return err
 	}
-	if err := validateField(ie.FSEID, m.CPFSEID); err != nil {
+	if err := order.validateField(ie.FSEID, m.CPFSEID); err != nil {
 		return err
 	}
-	if err := validateField(ie.FTEID, m.N4UFTEID); err != nil {
+	if err := order.validateField(ie.FTEID, m.N4UFTEID); err != nil {
 		return err
 	}
-	if err := validateField(ie.AlternativeSMFIPAddress, m.AlternativeSMFIPAddress...); err != nil {
+	if err := order.validateField(ie.AlternativeSMFIPAddress, m.AlternativeSMFIPAddress...); err != nil {
 		return err
 	}
-	if err := validateField(ie.FQCSID, m.PGWCSMFFQCSID); err != nil {
+	if err := order.validateField(ie.FQCSID, m.PGWCSMFFQCSID); err != nil {
 		return err
 	}
-	if err := validateField(ie.GroupID, m.GroupId); err != nil {
+	if err := order.validateField(ie.GroupID, m.GroupId); err != nil {
 		return err
 	}
-	if err := validateField(ie.NodeID, m.NodeID); err != nil {
+	if err := order.validateField(ie.NodeID, m.NodeID); err != nil {
 		return err
 	}
-	if err := validateField(ie.AdditionalFailureInformation, m.AdditionalFailureInformation...); err != nil {
+	if err := order.validateField(ie.AdditionalFailureInformation, m.AdditionalFailureInformation...); err != nil {
 		return err
 	}
-	return marshalMessageTo(m.Header, MsgTypeSessionReportResponse, m.messageIEs(), b)
+	e, err := marshalMessageTo(m.Header, MsgTypeSessionReportResponse, m.MarshalLen(), b)
+	if err != nil {
+		return err
+	}
+	if len(m.Header.Payload) != 0 && !order.matches(m.OtherIEs) {
+		return e.write(mergeIEs(m.Header, m.messageIEs())...)
+	}
+	if err := e.write(m.Cause); err != nil {
+		return err
+	}
+	if err := e.write(m.OffendingIE); err != nil {
+		return err
+	}
+	if err := e.write(m.UpdateBAR); err != nil {
+		return err
+	}
+	if err := e.write(m.PFCPSRRspFlags); err != nil {
+		return err
+	}
+	if err := e.write(m.CPFSEID); err != nil {
+		return err
+	}
+	if err := e.write(m.N4UFTEID); err != nil {
+		return err
+	}
+	if err := e.write(m.AlternativeSMFIPAddress...); err != nil {
+		return err
+	}
+	if err := e.write(m.PGWCSMFFQCSID); err != nil {
+		return err
+	}
+	if err := e.write(m.GroupId); err != nil {
+		return err
+	}
+	if err := e.write(m.NodeID); err != nil {
+		return err
+	}
+	if err := e.write(m.AdditionalFailureInformation...); err != nil {
+		return err
+	}
+	return e.write(m.OtherIEs...)
 }
 
 // ParseSessionReportResponse decodes one complete PFCP Session Report Response frame.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseSessionReportResponse(b []byte) (*SessionReportResponse, error) {
 	m := &SessionReportResponse{}
-	if err := m.UnmarshalBinary(b); err != nil {
+	if err := decodeTyped(m, b, MsgTypeSessionReportResponse, false); err != nil {
 		return nil, err
 	}
 	return m, nil
@@ -100,22 +145,17 @@ func ParseSessionReportResponse(b []byte) (*SessionReportResponse, error) {
 
 // UnmarshalBinary replaces the message with one decoded frame. IE presence and
 // conditional applicability remain the application's responsibility.
-// Decoding borrows b; keep b unchanged while the message is in use.
+// All retained octets are copied. A failed decode leaves the receiver unchanged.
 func (m *SessionReportResponse) UnmarshalBinary(b []byte) error {
 	if m == nil {
 		return ErrNilMessage
 	}
-	h, err := parseMessageHeader(b, MsgTypeSessionReportResponse)
-	if err != nil {
-		return err
-	}
-	ies, err := ie.ParseMessageIEs(h.Payload)
-	if err != nil {
-		return err
-	}
+	return decodeTyped(m, b, MsgTypeSessionReportResponse, true)
+}
+
+func (m *SessionReportResponse) setFrame(h *Header, ies []*ie.IE) {
 	*m = SessionReportResponse{Header: h}
 	m.addIEs(ies)
-	return nil
 }
 
 // MarshalLen returns the encoded size, or zero for a nil message/header.
@@ -123,7 +163,35 @@ func (m *SessionReportResponse) MarshalLen() int {
 	if m == nil || m.Header == nil {
 		return 0
 	}
-	return messageLen(m.Header, m.messageIEs())
+	n := m.Header.headerLen()
+	n += m.Cause.MarshalLen()
+	n += m.OffendingIE.MarshalLen()
+	n += m.UpdateBAR.MarshalLen()
+	n += m.PFCPSRRspFlags.MarshalLen()
+	n += m.CPFSEID.MarshalLen()
+	n += m.N4UFTEID.MarshalLen()
+	for _, i := range m.AlternativeSMFIPAddress {
+		n += i.MarshalLen()
+		if n > maxFrameSize {
+			return n
+		}
+	}
+	n += m.PGWCSMFFQCSID.MarshalLen()
+	n += m.GroupId.MarshalLen()
+	n += m.NodeID.MarshalLen()
+	for _, i := range m.AdditionalFailureInformation {
+		n += i.MarshalLen()
+		if n > maxFrameSize {
+			return n
+		}
+	}
+	for _, i := range m.OtherIEs {
+		n += i.MarshalLen()
+		if n > maxFrameSize {
+			return n
+		}
+	}
+	return n
 }
 
 // MessageTypeName returns the message's specification name.
@@ -224,23 +292,69 @@ func (m *SessionReportResponse) String() string {
 	return m.Header.String()
 }
 
-func (m *SessionReportResponse) messageIEs() []*ie.IE {
+// LogValue returns the header metadata and top-level IE count.
+func (m *SessionReportResponse) LogValue() slog.Value {
+	if m == nil {
+		return slog.Value{}
+	}
+	return messageLog(m.Header, m.ieCount())
+}
+
+func (m *SessionReportResponse) messageHeader() *Header {
 	if m == nil {
 		return nil
 	}
-	var ies []*ie.IE
-	ies = append(ies, m.Cause)
-	ies = append(ies, m.OffendingIE)
-	ies = append(ies, m.UpdateBAR)
-	ies = append(ies, m.PFCPSRRspFlags)
-	ies = append(ies, m.CPFSEID)
-	ies = append(ies, m.N4UFTEID)
-	ies = append(ies, m.AlternativeSMFIPAddress...)
-	ies = append(ies, m.PGWCSMFFQCSID)
-	ies = append(ies, m.GroupId)
-	ies = append(ies, m.NodeID)
-	ies = append(ies, m.AdditionalFailureInformation...)
-	return append(ies, m.OtherIEs...)
+	return m.Header
+}
+
+func (m *SessionReportResponse) ieCount() int {
+	n := countIEs(m.OtherIEs)
+	if m.Cause != nil {
+		n++
+	}
+	if m.OffendingIE != nil {
+		n++
+	}
+	if m.UpdateBAR != nil {
+		n++
+	}
+	if m.PFCPSRRspFlags != nil {
+		n++
+	}
+	if m.CPFSEID != nil {
+		n++
+	}
+	if m.N4UFTEID != nil {
+		n++
+	}
+	n += countIEs(m.AlternativeSMFIPAddress)
+	if m.PGWCSMFFQCSID != nil {
+		n++
+	}
+	if m.GroupId != nil {
+		n++
+	}
+	if m.NodeID != nil {
+		n++
+	}
+	n += countIEs(m.AdditionalFailureInformation)
+	return n
+}
+
+func (m *SessionReportResponse) messageIEs() []*ie.IE {
+	ies := make([]*ie.IE, 0, m.ieCount())
+	ies = appendIEs(ies, m.Cause)
+	ies = appendIEs(ies, m.OffendingIE)
+	ies = appendIEs(ies, m.UpdateBAR)
+	ies = appendIEs(ies, m.PFCPSRRspFlags)
+	ies = appendIEs(ies, m.CPFSEID)
+	ies = appendIEs(ies, m.N4UFTEID)
+	ies = appendIEs(ies, m.AlternativeSMFIPAddress...)
+	ies = appendIEs(ies, m.PGWCSMFFQCSID)
+	ies = appendIEs(ies, m.GroupId)
+	ies = appendIEs(ies, m.NodeID)
+	ies = appendIEs(ies, m.AdditionalFailureInformation...)
+	return appendIEs(ies, m.OtherIEs...)
 }
 
 func (m *SessionReportResponse) addIEs(ies []*ie.IE) {

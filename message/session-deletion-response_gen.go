@@ -2,7 +2,11 @@
 
 package message
 
-import "github.com/gomaja-labs/go-pfcp/ie"
+import (
+	"log/slog"
+
+	"github.com/gomaja-labs/go-pfcp/ie"
+)
 
 // SessionDeletionResponse represents PFCP Session Deletion Response.
 // TS 29.244 V20.2.0 Table 7.5.7.1-1, clause 7.5.7.1.
@@ -52,47 +56,88 @@ func (m *SessionDeletionResponse) MarshalTo(b []byte) error {
 	if m == nil || m.Header == nil {
 		return ErrNilMessage
 	}
-	if err := validateField(ie.Cause, m.Cause); err != nil {
+	order := wireOrder(m.Header.Payload)
+	if err := order.validateField(ie.Cause, m.Cause); err != nil {
 		return err
 	}
-	if err := validateField(ie.OffendingIE, m.OffendingIE); err != nil {
+	if err := order.validateField(ie.OffendingIE, m.OffendingIE); err != nil {
 		return err
 	}
-	if err := validateField(ie.LoadControlInformation, m.LoadControlInformation); err != nil {
+	if err := order.validateField(ie.LoadControlInformation, m.LoadControlInformation); err != nil {
 		return err
 	}
-	if err := validateField(ie.OverloadControlInformation, m.OverloadControlInformation); err != nil {
+	if err := order.validateField(ie.OverloadControlInformation, m.OverloadControlInformation); err != nil {
 		return err
 	}
-	if err := validateField(ie.UsageReportWithinSessionDeletionResponse, m.UsageReport...); err != nil {
+	if err := order.validateField(ie.UsageReportWithinSessionDeletionResponse, m.UsageReport...); err != nil {
 		return err
 	}
-	if err := validateField(ie.AdditionalUsageReportsInformation, m.AdditionalUsageReportsInformation); err != nil {
+	if err := order.validateField(ie.AdditionalUsageReportsInformation, m.AdditionalUsageReportsInformation); err != nil {
 		return err
 	}
-	if err := validateField(ie.PacketRateStatusReport, m.PacketRateStatusReport); err != nil {
+	if err := order.validateField(ie.PacketRateStatusReport, m.PacketRateStatusReport); err != nil {
 		return err
 	}
-	if err := validateField(ie.MBSSessionN4Information, m.MBSSessionN4Information...); err != nil {
+	if err := order.validateField(ie.MBSSessionN4Information, m.MBSSessionN4Information...); err != nil {
 		return err
 	}
-	if err := validateField(ie.PFCPSDRspFlags, m.PFCPSDRspFlags); err != nil {
+	if err := order.validateField(ie.PFCPSDRspFlags, m.PFCPSDRspFlags); err != nil {
 		return err
 	}
-	if err := validateField(ie.TLContainer, m.TLContainer...); err != nil {
+	if err := order.validateField(ie.TLContainer, m.TLContainer...); err != nil {
 		return err
 	}
-	if err := validateField(ie.SessionReport, m.SessionReport...); err != nil {
+	if err := order.validateField(ie.SessionReport, m.SessionReport...); err != nil {
 		return err
 	}
-	return marshalMessageTo(m.Header, MsgTypeSessionDeletionResponse, m.messageIEs(), b)
+	e, err := marshalMessageTo(m.Header, MsgTypeSessionDeletionResponse, m.MarshalLen(), b)
+	if err != nil {
+		return err
+	}
+	if len(m.Header.Payload) != 0 && !order.matches(m.OtherIEs) {
+		return e.write(mergeIEs(m.Header, m.messageIEs())...)
+	}
+	if err := e.write(m.Cause); err != nil {
+		return err
+	}
+	if err := e.write(m.OffendingIE); err != nil {
+		return err
+	}
+	if err := e.write(m.LoadControlInformation); err != nil {
+		return err
+	}
+	if err := e.write(m.OverloadControlInformation); err != nil {
+		return err
+	}
+	if err := e.write(m.UsageReport...); err != nil {
+		return err
+	}
+	if err := e.write(m.AdditionalUsageReportsInformation); err != nil {
+		return err
+	}
+	if err := e.write(m.PacketRateStatusReport); err != nil {
+		return err
+	}
+	if err := e.write(m.MBSSessionN4Information...); err != nil {
+		return err
+	}
+	if err := e.write(m.PFCPSDRspFlags); err != nil {
+		return err
+	}
+	if err := e.write(m.TLContainer...); err != nil {
+		return err
+	}
+	if err := e.write(m.SessionReport...); err != nil {
+		return err
+	}
+	return e.write(m.OtherIEs...)
 }
 
 // ParseSessionDeletionResponse decodes one complete PFCP Session Deletion Response frame.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseSessionDeletionResponse(b []byte) (*SessionDeletionResponse, error) {
 	m := &SessionDeletionResponse{}
-	if err := m.UnmarshalBinary(b); err != nil {
+	if err := decodeTyped(m, b, MsgTypeSessionDeletionResponse, false); err != nil {
 		return nil, err
 	}
 	return m, nil
@@ -100,22 +145,17 @@ func ParseSessionDeletionResponse(b []byte) (*SessionDeletionResponse, error) {
 
 // UnmarshalBinary replaces the message with one decoded frame. IE presence and
 // conditional applicability remain the application's responsibility.
-// Decoding borrows b; keep b unchanged while the message is in use.
+// All retained octets are copied. A failed decode leaves the receiver unchanged.
 func (m *SessionDeletionResponse) UnmarshalBinary(b []byte) error {
 	if m == nil {
 		return ErrNilMessage
 	}
-	h, err := parseMessageHeader(b, MsgTypeSessionDeletionResponse)
-	if err != nil {
-		return err
-	}
-	ies, err := ie.ParseMessageIEs(h.Payload)
-	if err != nil {
-		return err
-	}
+	return decodeTyped(m, b, MsgTypeSessionDeletionResponse, true)
+}
+
+func (m *SessionDeletionResponse) setFrame(h *Header, ies []*ie.IE) {
 	*m = SessionDeletionResponse{Header: h}
 	m.addIEs(ies)
-	return nil
 }
 
 // MarshalLen returns the encoded size, or zero for a nil message/header.
@@ -123,7 +163,45 @@ func (m *SessionDeletionResponse) MarshalLen() int {
 	if m == nil || m.Header == nil {
 		return 0
 	}
-	return messageLen(m.Header, m.messageIEs())
+	n := m.Header.headerLen()
+	n += m.Cause.MarshalLen()
+	n += m.OffendingIE.MarshalLen()
+	n += m.LoadControlInformation.MarshalLen()
+	n += m.OverloadControlInformation.MarshalLen()
+	for _, i := range m.UsageReport {
+		n += i.MarshalLen()
+		if n > maxFrameSize {
+			return n
+		}
+	}
+	n += m.AdditionalUsageReportsInformation.MarshalLen()
+	n += m.PacketRateStatusReport.MarshalLen()
+	for _, i := range m.MBSSessionN4Information {
+		n += i.MarshalLen()
+		if n > maxFrameSize {
+			return n
+		}
+	}
+	n += m.PFCPSDRspFlags.MarshalLen()
+	for _, i := range m.TLContainer {
+		n += i.MarshalLen()
+		if n > maxFrameSize {
+			return n
+		}
+	}
+	for _, i := range m.SessionReport {
+		n += i.MarshalLen()
+		if n > maxFrameSize {
+			return n
+		}
+	}
+	for _, i := range m.OtherIEs {
+		n += i.MarshalLen()
+		if n > maxFrameSize {
+			return n
+		}
+	}
+	return n
 }
 
 // MessageTypeName returns the message's specification name.
@@ -224,23 +302,65 @@ func (m *SessionDeletionResponse) String() string {
 	return m.Header.String()
 }
 
-func (m *SessionDeletionResponse) messageIEs() []*ie.IE {
+// LogValue returns the header metadata and top-level IE count.
+func (m *SessionDeletionResponse) LogValue() slog.Value {
+	if m == nil {
+		return slog.Value{}
+	}
+	return messageLog(m.Header, m.ieCount())
+}
+
+func (m *SessionDeletionResponse) messageHeader() *Header {
 	if m == nil {
 		return nil
 	}
-	var ies []*ie.IE
-	ies = append(ies, m.Cause)
-	ies = append(ies, m.OffendingIE)
-	ies = append(ies, m.LoadControlInformation)
-	ies = append(ies, m.OverloadControlInformation)
-	ies = append(ies, m.UsageReport...)
-	ies = append(ies, m.AdditionalUsageReportsInformation)
-	ies = append(ies, m.PacketRateStatusReport)
-	ies = append(ies, m.MBSSessionN4Information...)
-	ies = append(ies, m.PFCPSDRspFlags)
-	ies = append(ies, m.TLContainer...)
-	ies = append(ies, m.SessionReport...)
-	return append(ies, m.OtherIEs...)
+	return m.Header
+}
+
+func (m *SessionDeletionResponse) ieCount() int {
+	n := countIEs(m.OtherIEs)
+	if m.Cause != nil {
+		n++
+	}
+	if m.OffendingIE != nil {
+		n++
+	}
+	if m.LoadControlInformation != nil {
+		n++
+	}
+	if m.OverloadControlInformation != nil {
+		n++
+	}
+	n += countIEs(m.UsageReport)
+	if m.AdditionalUsageReportsInformation != nil {
+		n++
+	}
+	if m.PacketRateStatusReport != nil {
+		n++
+	}
+	n += countIEs(m.MBSSessionN4Information)
+	if m.PFCPSDRspFlags != nil {
+		n++
+	}
+	n += countIEs(m.TLContainer)
+	n += countIEs(m.SessionReport)
+	return n
+}
+
+func (m *SessionDeletionResponse) messageIEs() []*ie.IE {
+	ies := make([]*ie.IE, 0, m.ieCount())
+	ies = appendIEs(ies, m.Cause)
+	ies = appendIEs(ies, m.OffendingIE)
+	ies = appendIEs(ies, m.LoadControlInformation)
+	ies = appendIEs(ies, m.OverloadControlInformation)
+	ies = appendIEs(ies, m.UsageReport...)
+	ies = appendIEs(ies, m.AdditionalUsageReportsInformation)
+	ies = appendIEs(ies, m.PacketRateStatusReport)
+	ies = appendIEs(ies, m.MBSSessionN4Information...)
+	ies = appendIEs(ies, m.PFCPSDRspFlags)
+	ies = appendIEs(ies, m.TLContainer...)
+	ies = appendIEs(ies, m.SessionReport...)
+	return appendIEs(ies, m.OtherIEs...)
 }
 
 func (m *SessionDeletionResponse) addIEs(ies []*ie.IE) {

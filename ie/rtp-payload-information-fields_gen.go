@@ -30,7 +30,7 @@ func (i *IE) RTPPayloadInformation() (*RTPPayloadInformationFields, error) {
 	}
 	children, err := groupedChildren(i)
 	if err != nil {
-		return nil, withDecodePath(i.Type, err)
+		return nil, err
 	}
 	f := &RTPPayloadInformationFields{}
 	f.addIEs(children)
@@ -43,35 +43,44 @@ func (f *RTPPayloadInformationFields) IE() *IE {
 	if f == nil {
 		return newInvalidIE(RTPPayloadInformation, ErrIENotFound)
 	}
-	if err := validateField(RTPPayloadType, f.RTPPayloadType...); err != nil {
-		return newInvalidIE(RTPPayloadInformation, err)
-	}
-	if err := validateField(RTPPayloadFormat, f.RTPPayloadFormat); err != nil {
+	if err := f.validateFields(); err != nil {
 		return newInvalidIE(RTPPayloadInformation, err)
 	}
 	return NewRTPPayloadInformation(f.children()...)
 }
 
+func (f *RTPPayloadInformationFields) validateFields() error {
+	if err := validateField(RTPPayloadType, f.RTPPayloadType...); err != nil {
+		return err
+	}
+	if err := validateField(RTPPayloadFormat, f.RTPPayloadFormat); err != nil {
+		return err
+	}
+	return nil
+}
+
 // ParseRTPPayloadInformationFields decodes the value (concatenated child IEs, without a parent header).
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseRTPPayloadInformationFields(b []byte) (*RTPPayloadInformationFields, error) {
-	f := &RTPPayloadInformationFields{}
-	if err := f.UnmarshalBinary(b); err != nil {
+	children, err := parseGroupedFields(RTPPayloadInformation, b, false)
+	if err != nil {
 		return nil, err
 	}
+	f := &RTPPayloadInformationFields{}
+	f.addIEs(children)
 	return f, nil
 }
 
 // UnmarshalBinary replaces the fields with decoded children, accepting any order.
 // A decoding error leaves the receiver unchanged.
-// Decoding borrows b; keep b unchanged while the fields are in use.
+// All retained children own their input octets.
 func (f *RTPPayloadInformationFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	children, err := parseGroupedFields(RTPPayloadInformation, b)
+	children, err := parseGroupedFields(RTPPayloadInformation, b, true)
 	if err != nil {
-		return withDecodePath(RTPPayloadInformation, err)
+		return err
 	}
 	*f = RTPPayloadInformationFields{}
 	f.addIEs(children)
@@ -83,7 +92,21 @@ func (f *RTPPayloadInformationFields) MarshalLen() int {
 	if f == nil {
 		return 0
 	}
-	return f.IE().MarshalLen() - 4
+	var n int
+	for _, c := range f.RTPPayloadType {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	n += f.RTPPayloadFormat.MarshalLen()
+	for _, c := range f.OtherIEs {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	return n
 }
 
 // MarshalTo encodes the value in table order without modifying the receiver.
@@ -91,7 +114,30 @@ func (f *RTPPayloadInformationFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	return marshalGroupedFields(f.IE(), b)
+	if err := f.validateFields(); err != nil {
+		return err
+	}
+	e := groupEncoder{typ: RTPPayloadInformation}
+	if err := f.encodeChildren(&e); err != nil {
+		return err
+	}
+	if err := e.destination(b); err != nil {
+		return err
+	}
+	return f.encodeChildren(&e)
+}
+
+func (f *RTPPayloadInformationFields) encodeChildren(e *groupEncoder) error {
+	if err := e.add(f.RTPPayloadType...); err != nil {
+		return err
+	}
+	if err := e.add(f.RTPPayloadFormat); err != nil {
+		return err
+	}
+	if err := e.add(f.OtherIEs...); err != nil {
+		return extraChildError(err, f.children(), len(f.OtherIEs))
+	}
+	return nil
 }
 
 func (f *RTPPayloadInformationFields) children() []*IE {

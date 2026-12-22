@@ -28,7 +28,7 @@ func (i *IE) RemoveBAR() (*RemoveBARFields, error) {
 	}
 	children, err := groupedChildren(i)
 	if err != nil {
-		return nil, withDecodePath(i.Type, err)
+		return nil, err
 	}
 	f := &RemoveBARFields{}
 	f.addIEs(children)
@@ -41,32 +41,41 @@ func (f *RemoveBARFields) IE() *IE {
 	if f == nil {
 		return newInvalidIE(RemoveBAR, ErrIENotFound)
 	}
-	if err := validateField(BARID, f.BARID); err != nil {
+	if err := f.validateFields(); err != nil {
 		return newInvalidIE(RemoveBAR, err)
 	}
 	return NewRemoveBAR(f.children()...)
 }
 
+func (f *RemoveBARFields) validateFields() error {
+	if err := validateField(BARID, f.BARID); err != nil {
+		return err
+	}
+	return nil
+}
+
 // ParseRemoveBARFields decodes the value (concatenated child IEs, without a parent header).
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseRemoveBARFields(b []byte) (*RemoveBARFields, error) {
-	f := &RemoveBARFields{}
-	if err := f.UnmarshalBinary(b); err != nil {
+	children, err := parseGroupedFields(RemoveBAR, b, false)
+	if err != nil {
 		return nil, err
 	}
+	f := &RemoveBARFields{}
+	f.addIEs(children)
 	return f, nil
 }
 
 // UnmarshalBinary replaces the fields with decoded children, accepting any order.
 // A decoding error leaves the receiver unchanged.
-// Decoding borrows b; keep b unchanged while the fields are in use.
+// All retained children own their input octets.
 func (f *RemoveBARFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	children, err := parseGroupedFields(RemoveBAR, b)
+	children, err := parseGroupedFields(RemoveBAR, b, true)
 	if err != nil {
-		return withDecodePath(RemoveBAR, err)
+		return err
 	}
 	*f = RemoveBARFields{}
 	f.addIEs(children)
@@ -78,7 +87,15 @@ func (f *RemoveBARFields) MarshalLen() int {
 	if f == nil {
 		return 0
 	}
-	return f.IE().MarshalLen() - 4
+	var n int
+	n += f.BARID.MarshalLen()
+	for _, c := range f.OtherIEs {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	return n
 }
 
 // MarshalTo encodes the value in table order without modifying the receiver.
@@ -86,7 +103,27 @@ func (f *RemoveBARFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	return marshalGroupedFields(f.IE(), b)
+	if err := f.validateFields(); err != nil {
+		return err
+	}
+	e := groupEncoder{typ: RemoveBAR}
+	if err := f.encodeChildren(&e); err != nil {
+		return err
+	}
+	if err := e.destination(b); err != nil {
+		return err
+	}
+	return f.encodeChildren(&e)
+}
+
+func (f *RemoveBARFields) encodeChildren(e *groupEncoder) error {
+	if err := e.add(f.BARID); err != nil {
+		return err
+	}
+	if err := e.add(f.OtherIEs...); err != nil {
+		return extraChildError(err, f.children(), len(f.OtherIEs))
+	}
+	return nil
 }
 
 func (f *RemoveBARFields) children() []*IE {

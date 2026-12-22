@@ -38,7 +38,7 @@ func (i *IE) ClockDriftControlInformation() (*ClockDriftControlInformationFields
 	}
 	children, err := groupedChildren(i)
 	if err != nil {
-		return nil, withDecodePath(i.Type, err)
+		return nil, err
 	}
 	f := &ClockDriftControlInformationFields{}
 	f.addIEs(children)
@@ -51,44 +51,53 @@ func (f *ClockDriftControlInformationFields) IE() *IE {
 	if f == nil {
 		return newInvalidIE(ClockDriftControlInformation, ErrIENotFound)
 	}
-	if err := validateField(RequestedClockDriftInformation, f.RequestedClockDriftInformation); err != nil {
-		return newInvalidIE(ClockDriftControlInformation, err)
-	}
-	if err := validateField(TimeDomainNumber, f.TimeDomainNumber...); err != nil {
-		return newInvalidIE(ClockDriftControlInformation, err)
-	}
-	if err := validateField(ConfiguredTimeDomain, f.ConfiguredTimeDomain); err != nil {
-		return newInvalidIE(ClockDriftControlInformation, err)
-	}
-	if err := validateField(TimeOffsetThreshold, f.TimeOffsetThreshold); err != nil {
-		return newInvalidIE(ClockDriftControlInformation, err)
-	}
-	if err := validateField(CumulativeRateRatioThreshold, f.CumulativeRateRatioThreshold); err != nil {
+	if err := f.validateFields(); err != nil {
 		return newInvalidIE(ClockDriftControlInformation, err)
 	}
 	return NewClockDriftControlInformation(f.children()...)
 }
 
+func (f *ClockDriftControlInformationFields) validateFields() error {
+	if err := validateField(RequestedClockDriftInformation, f.RequestedClockDriftInformation); err != nil {
+		return err
+	}
+	if err := validateField(TimeDomainNumber, f.TimeDomainNumber...); err != nil {
+		return err
+	}
+	if err := validateField(ConfiguredTimeDomain, f.ConfiguredTimeDomain); err != nil {
+		return err
+	}
+	if err := validateField(TimeOffsetThreshold, f.TimeOffsetThreshold); err != nil {
+		return err
+	}
+	if err := validateField(CumulativeRateRatioThreshold, f.CumulativeRateRatioThreshold); err != nil {
+		return err
+	}
+	return nil
+}
+
 // ParseClockDriftControlInformationFields decodes the value (concatenated child IEs, without a parent header).
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseClockDriftControlInformationFields(b []byte) (*ClockDriftControlInformationFields, error) {
-	f := &ClockDriftControlInformationFields{}
-	if err := f.UnmarshalBinary(b); err != nil {
+	children, err := parseGroupedFields(ClockDriftControlInformation, b, false)
+	if err != nil {
 		return nil, err
 	}
+	f := &ClockDriftControlInformationFields{}
+	f.addIEs(children)
 	return f, nil
 }
 
 // UnmarshalBinary replaces the fields with decoded children, accepting any order.
 // A decoding error leaves the receiver unchanged.
-// Decoding borrows b; keep b unchanged while the fields are in use.
+// All retained children own their input octets.
 func (f *ClockDriftControlInformationFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	children, err := parseGroupedFields(ClockDriftControlInformation, b)
+	children, err := parseGroupedFields(ClockDriftControlInformation, b, true)
 	if err != nil {
-		return withDecodePath(ClockDriftControlInformation, err)
+		return err
 	}
 	*f = ClockDriftControlInformationFields{}
 	f.addIEs(children)
@@ -100,7 +109,24 @@ func (f *ClockDriftControlInformationFields) MarshalLen() int {
 	if f == nil {
 		return 0
 	}
-	return f.IE().MarshalLen() - 4
+	var n int
+	n += f.RequestedClockDriftInformation.MarshalLen()
+	for _, c := range f.TimeDomainNumber {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	n += f.ConfiguredTimeDomain.MarshalLen()
+	n += f.TimeOffsetThreshold.MarshalLen()
+	n += f.CumulativeRateRatioThreshold.MarshalLen()
+	for _, c := range f.OtherIEs {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	return n
 }
 
 // MarshalTo encodes the value in table order without modifying the receiver.
@@ -108,7 +134,39 @@ func (f *ClockDriftControlInformationFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	return marshalGroupedFields(f.IE(), b)
+	if err := f.validateFields(); err != nil {
+		return err
+	}
+	e := groupEncoder{typ: ClockDriftControlInformation}
+	if err := f.encodeChildren(&e); err != nil {
+		return err
+	}
+	if err := e.destination(b); err != nil {
+		return err
+	}
+	return f.encodeChildren(&e)
+}
+
+func (f *ClockDriftControlInformationFields) encodeChildren(e *groupEncoder) error {
+	if err := e.add(f.RequestedClockDriftInformation); err != nil {
+		return err
+	}
+	if err := e.add(f.TimeDomainNumber...); err != nil {
+		return err
+	}
+	if err := e.add(f.ConfiguredTimeDomain); err != nil {
+		return err
+	}
+	if err := e.add(f.TimeOffsetThreshold); err != nil {
+		return err
+	}
+	if err := e.add(f.CumulativeRateRatioThreshold); err != nil {
+		return err
+	}
+	if err := e.add(f.OtherIEs...); err != nil {
+		return extraChildError(err, f.children(), len(f.OtherIEs))
+	}
+	return nil
 }
 
 func (f *ClockDriftControlInformationFields) children() []*IE {

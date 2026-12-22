@@ -78,7 +78,7 @@ func ParseIPAddressAndPortNumberReplacementFields(b []byte) (*IPAddressAndPortNu
 }
 
 // UnmarshalBinary replaces the fields only after successful decoding.
-// Decoding may borrow b; keep b unchanged while the result is in use.
+// The decoded fields retain no references to b.
 func (f *IPAddressAndPortNumberReplacementFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound

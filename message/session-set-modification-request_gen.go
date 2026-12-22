@@ -2,7 +2,11 @@
 
 package message
 
-import "github.com/gomaja-labs/go-pfcp/ie"
+import (
+	"log/slog"
+
+	"github.com/gomaja-labs/go-pfcp/ie"
+)
 
 // SessionSetModificationRequest represents PFCP Session Set Modification Request.
 // TS 29.244 V20.2.0 Table 7.4.7.1-1, clause 7.4.7.1.
@@ -34,20 +38,34 @@ func (m *SessionSetModificationRequest) MarshalTo(b []byte) error {
 	if m == nil || m.Header == nil {
 		return ErrNilMessage
 	}
-	if err := validateField(ie.NodeID, m.NodeID); err != nil {
+	order := wireOrder(m.Header.Payload)
+	if err := order.validateField(ie.NodeID, m.NodeID); err != nil {
 		return err
 	}
-	if err := validateField(ie.PFCPSessionChangeInfo, m.PFCPSessionChangeInfo...); err != nil {
+	if err := order.validateField(ie.PFCPSessionChangeInfo, m.PFCPSessionChangeInfo...); err != nil {
 		return err
 	}
-	return marshalMessageTo(m.Header, MsgTypeSessionSetModificationRequest, m.messageIEs(), b)
+	e, err := marshalMessageTo(m.Header, MsgTypeSessionSetModificationRequest, m.MarshalLen(), b)
+	if err != nil {
+		return err
+	}
+	if len(m.Header.Payload) != 0 && !order.matches(m.OtherIEs) {
+		return e.write(mergeIEs(m.Header, m.messageIEs())...)
+	}
+	if err := e.write(m.NodeID); err != nil {
+		return err
+	}
+	if err := e.write(m.PFCPSessionChangeInfo...); err != nil {
+		return err
+	}
+	return e.write(m.OtherIEs...)
 }
 
 // ParseSessionSetModificationRequest decodes one complete PFCP Session Set Modification Request frame.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseSessionSetModificationRequest(b []byte) (*SessionSetModificationRequest, error) {
 	m := &SessionSetModificationRequest{}
-	if err := m.UnmarshalBinary(b); err != nil {
+	if err := decodeTyped(m, b, MsgTypeSessionSetModificationRequest, false); err != nil {
 		return nil, err
 	}
 	return m, nil
@@ -55,22 +73,17 @@ func ParseSessionSetModificationRequest(b []byte) (*SessionSetModificationReques
 
 // UnmarshalBinary replaces the message with one decoded frame. IE presence and
 // conditional applicability remain the application's responsibility.
-// Decoding borrows b; keep b unchanged while the message is in use.
+// All retained octets are copied. A failed decode leaves the receiver unchanged.
 func (m *SessionSetModificationRequest) UnmarshalBinary(b []byte) error {
 	if m == nil {
 		return ErrNilMessage
 	}
-	h, err := parseMessageHeader(b, MsgTypeSessionSetModificationRequest)
-	if err != nil {
-		return err
-	}
-	ies, err := ie.ParseMessageIEs(h.Payload)
-	if err != nil {
-		return err
-	}
+	return decodeTyped(m, b, MsgTypeSessionSetModificationRequest, true)
+}
+
+func (m *SessionSetModificationRequest) setFrame(h *Header, ies []*ie.IE) {
 	*m = SessionSetModificationRequest{Header: h}
 	m.addIEs(ies)
-	return nil
 }
 
 // MarshalLen returns the encoded size, or zero for a nil message/header.
@@ -78,7 +91,21 @@ func (m *SessionSetModificationRequest) MarshalLen() int {
 	if m == nil || m.Header == nil {
 		return 0
 	}
-	return messageLen(m.Header, m.messageIEs())
+	n := m.Header.headerLen()
+	n += m.NodeID.MarshalLen()
+	for _, i := range m.PFCPSessionChangeInfo {
+		n += i.MarshalLen()
+		if n > maxFrameSize {
+			return n
+		}
+	}
+	for _, i := range m.OtherIEs {
+		n += i.MarshalLen()
+		if n > maxFrameSize {
+			return n
+		}
+	}
+	return n
 }
 
 // MessageTypeName returns the message's specification name.
@@ -179,14 +206,35 @@ func (m *SessionSetModificationRequest) String() string {
 	return m.Header.String()
 }
 
-func (m *SessionSetModificationRequest) messageIEs() []*ie.IE {
+// LogValue returns the header metadata and top-level IE count.
+func (m *SessionSetModificationRequest) LogValue() slog.Value {
+	if m == nil {
+		return slog.Value{}
+	}
+	return messageLog(m.Header, m.ieCount())
+}
+
+func (m *SessionSetModificationRequest) messageHeader() *Header {
 	if m == nil {
 		return nil
 	}
-	var ies []*ie.IE
-	ies = append(ies, m.NodeID)
-	ies = append(ies, m.PFCPSessionChangeInfo...)
-	return append(ies, m.OtherIEs...)
+	return m.Header
+}
+
+func (m *SessionSetModificationRequest) ieCount() int {
+	n := countIEs(m.OtherIEs)
+	if m.NodeID != nil {
+		n++
+	}
+	n += countIEs(m.PFCPSessionChangeInfo)
+	return n
+}
+
+func (m *SessionSetModificationRequest) messageIEs() []*ie.IE {
+	ies := make([]*ie.IE, 0, m.ieCount())
+	ies = appendIEs(ies, m.NodeID)
+	ies = appendIEs(ies, m.PFCPSessionChangeInfo...)
+	return appendIEs(ies, m.OtherIEs...)
 }
 
 func (m *SessionSetModificationRequest) addIEs(ies []*ie.IE) {

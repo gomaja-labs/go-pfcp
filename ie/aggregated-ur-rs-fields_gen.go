@@ -30,7 +30,7 @@ func (i *IE) AggregatedURRs() (*AggregatedURRsFields, error) {
 	}
 	children, err := groupedChildren(i)
 	if err != nil {
-		return nil, withDecodePath(i.Type, err)
+		return nil, err
 	}
 	f := &AggregatedURRsFields{}
 	f.addIEs(children)
@@ -43,35 +43,44 @@ func (f *AggregatedURRsFields) IE() *IE {
 	if f == nil {
 		return newInvalidIE(AggregatedURRs, ErrIENotFound)
 	}
-	if err := validateField(AggregatedURRID, f.AggregatedURRID); err != nil {
-		return newInvalidIE(AggregatedURRs, err)
-	}
-	if err := validateField(Multiplier, f.Multiplier); err != nil {
+	if err := f.validateFields(); err != nil {
 		return newInvalidIE(AggregatedURRs, err)
 	}
 	return NewAggregatedURRs(f.children()...)
 }
 
+func (f *AggregatedURRsFields) validateFields() error {
+	if err := validateField(AggregatedURRID, f.AggregatedURRID); err != nil {
+		return err
+	}
+	if err := validateField(Multiplier, f.Multiplier); err != nil {
+		return err
+	}
+	return nil
+}
+
 // ParseAggregatedURRsFields decodes the value (concatenated child IEs, without a parent header).
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseAggregatedURRsFields(b []byte) (*AggregatedURRsFields, error) {
-	f := &AggregatedURRsFields{}
-	if err := f.UnmarshalBinary(b); err != nil {
+	children, err := parseGroupedFields(AggregatedURRs, b, false)
+	if err != nil {
 		return nil, err
 	}
+	f := &AggregatedURRsFields{}
+	f.addIEs(children)
 	return f, nil
 }
 
 // UnmarshalBinary replaces the fields with decoded children, accepting any order.
 // A decoding error leaves the receiver unchanged.
-// Decoding borrows b; keep b unchanged while the fields are in use.
+// All retained children own their input octets.
 func (f *AggregatedURRsFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	children, err := parseGroupedFields(AggregatedURRs, b)
+	children, err := parseGroupedFields(AggregatedURRs, b, true)
 	if err != nil {
-		return withDecodePath(AggregatedURRs, err)
+		return err
 	}
 	*f = AggregatedURRsFields{}
 	f.addIEs(children)
@@ -83,7 +92,16 @@ func (f *AggregatedURRsFields) MarshalLen() int {
 	if f == nil {
 		return 0
 	}
-	return f.IE().MarshalLen() - 4
+	var n int
+	n += f.AggregatedURRID.MarshalLen()
+	n += f.Multiplier.MarshalLen()
+	for _, c := range f.OtherIEs {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	return n
 }
 
 // MarshalTo encodes the value in table order without modifying the receiver.
@@ -91,7 +109,30 @@ func (f *AggregatedURRsFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	return marshalGroupedFields(f.IE(), b)
+	if err := f.validateFields(); err != nil {
+		return err
+	}
+	e := groupEncoder{typ: AggregatedURRs}
+	if err := f.encodeChildren(&e); err != nil {
+		return err
+	}
+	if err := e.destination(b); err != nil {
+		return err
+	}
+	return f.encodeChildren(&e)
+}
+
+func (f *AggregatedURRsFields) encodeChildren(e *groupEncoder) error {
+	if err := e.add(f.AggregatedURRID); err != nil {
+		return err
+	}
+	if err := e.add(f.Multiplier); err != nil {
+		return err
+	}
+	if err := e.add(f.OtherIEs...); err != nil {
+		return extraChildError(err, f.children(), len(f.OtherIEs))
+	}
+	return nil
 }
 
 func (f *AggregatedURRsFields) children() []*IE {

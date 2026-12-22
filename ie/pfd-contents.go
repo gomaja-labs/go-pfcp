@@ -315,7 +315,7 @@ func ParsePFDContentsFields(b []byte) (*PFDContentsFields, error) {
 // UnmarshalBinary replaces the fields only after successful decoding.
 // TS 29.244 V20.2.0 clause 8.2.39: each present value, including each
 // instance in an additional-values field, is preceded by a two-octet length.
-// Decoding may borrow b; keep b unchanged while the result is in use.
+// The decoded fields retain no references to b.
 func (f *PFDContentsFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound

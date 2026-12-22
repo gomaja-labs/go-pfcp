@@ -42,7 +42,7 @@ func (i *IE) AdditionalMonitoringTime() (*AdditionalMonitoringTimeFields, error)
 	}
 	children, err := groupedChildren(i)
 	if err != nil {
-		return nil, withDecodePath(i.Type, err)
+		return nil, err
 	}
 	f := &AdditionalMonitoringTimeFields{}
 	f.addIEs(children)
@@ -55,50 +55,59 @@ func (f *AdditionalMonitoringTimeFields) IE() *IE {
 	if f == nil {
 		return newInvalidIE(AdditionalMonitoringTime, ErrIENotFound)
 	}
-	if err := validateField(MonitoringTime, f.MonitoringTime); err != nil {
-		return newInvalidIE(AdditionalMonitoringTime, err)
-	}
-	if err := validateField(SubsequentVolumeThreshold, f.SubsequentVolumeThreshold); err != nil {
-		return newInvalidIE(AdditionalMonitoringTime, err)
-	}
-	if err := validateField(SubsequentTimeThreshold, f.SubsequentTimeThreshold); err != nil {
-		return newInvalidIE(AdditionalMonitoringTime, err)
-	}
-	if err := validateField(SubsequentVolumeQuota, f.SubsequentVolumeQuota); err != nil {
-		return newInvalidIE(AdditionalMonitoringTime, err)
-	}
-	if err := validateField(SubsequentTimeQuota, f.SubsequentTimeQuota); err != nil {
-		return newInvalidIE(AdditionalMonitoringTime, err)
-	}
-	if err := validateField(EventThreshold, f.SubsequentEventThreshold); err != nil {
-		return newInvalidIE(AdditionalMonitoringTime, err)
-	}
-	if err := validateField(EventQuota, f.SubsequentEventQuota); err != nil {
+	if err := f.validateFields(); err != nil {
 		return newInvalidIE(AdditionalMonitoringTime, err)
 	}
 	return NewAdditionalMonitoringTime(f.children()...)
 }
 
+func (f *AdditionalMonitoringTimeFields) validateFields() error {
+	if err := validateField(MonitoringTime, f.MonitoringTime); err != nil {
+		return err
+	}
+	if err := validateField(SubsequentVolumeThreshold, f.SubsequentVolumeThreshold); err != nil {
+		return err
+	}
+	if err := validateField(SubsequentTimeThreshold, f.SubsequentTimeThreshold); err != nil {
+		return err
+	}
+	if err := validateField(SubsequentVolumeQuota, f.SubsequentVolumeQuota); err != nil {
+		return err
+	}
+	if err := validateField(SubsequentTimeQuota, f.SubsequentTimeQuota); err != nil {
+		return err
+	}
+	if err := validateField(EventThreshold, f.SubsequentEventThreshold); err != nil {
+		return err
+	}
+	if err := validateField(EventQuota, f.SubsequentEventQuota); err != nil {
+		return err
+	}
+	return nil
+}
+
 // ParseAdditionalMonitoringTimeFields decodes the value (concatenated child IEs, without a parent header).
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseAdditionalMonitoringTimeFields(b []byte) (*AdditionalMonitoringTimeFields, error) {
-	f := &AdditionalMonitoringTimeFields{}
-	if err := f.UnmarshalBinary(b); err != nil {
+	children, err := parseGroupedFields(AdditionalMonitoringTime, b, false)
+	if err != nil {
 		return nil, err
 	}
+	f := &AdditionalMonitoringTimeFields{}
+	f.addIEs(children)
 	return f, nil
 }
 
 // UnmarshalBinary replaces the fields with decoded children, accepting any order.
 // A decoding error leaves the receiver unchanged.
-// Decoding borrows b; keep b unchanged while the fields are in use.
+// All retained children own their input octets.
 func (f *AdditionalMonitoringTimeFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	children, err := parseGroupedFields(AdditionalMonitoringTime, b)
+	children, err := parseGroupedFields(AdditionalMonitoringTime, b, true)
 	if err != nil {
-		return withDecodePath(AdditionalMonitoringTime, err)
+		return err
 	}
 	*f = AdditionalMonitoringTimeFields{}
 	f.addIEs(children)
@@ -110,7 +119,21 @@ func (f *AdditionalMonitoringTimeFields) MarshalLen() int {
 	if f == nil {
 		return 0
 	}
-	return f.IE().MarshalLen() - 4
+	var n int
+	n += f.MonitoringTime.MarshalLen()
+	n += f.SubsequentVolumeThreshold.MarshalLen()
+	n += f.SubsequentTimeThreshold.MarshalLen()
+	n += f.SubsequentVolumeQuota.MarshalLen()
+	n += f.SubsequentTimeQuota.MarshalLen()
+	n += f.SubsequentEventThreshold.MarshalLen()
+	n += f.SubsequentEventQuota.MarshalLen()
+	for _, c := range f.OtherIEs {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	return n
 }
 
 // MarshalTo encodes the value in table order without modifying the receiver.
@@ -118,7 +141,45 @@ func (f *AdditionalMonitoringTimeFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	return marshalGroupedFields(f.IE(), b)
+	if err := f.validateFields(); err != nil {
+		return err
+	}
+	e := groupEncoder{typ: AdditionalMonitoringTime}
+	if err := f.encodeChildren(&e); err != nil {
+		return err
+	}
+	if err := e.destination(b); err != nil {
+		return err
+	}
+	return f.encodeChildren(&e)
+}
+
+func (f *AdditionalMonitoringTimeFields) encodeChildren(e *groupEncoder) error {
+	if err := e.add(f.MonitoringTime); err != nil {
+		return err
+	}
+	if err := e.add(f.SubsequentVolumeThreshold); err != nil {
+		return err
+	}
+	if err := e.add(f.SubsequentTimeThreshold); err != nil {
+		return err
+	}
+	if err := e.add(f.SubsequentVolumeQuota); err != nil {
+		return err
+	}
+	if err := e.add(f.SubsequentTimeQuota); err != nil {
+		return err
+	}
+	if err := e.add(f.SubsequentEventThreshold); err != nil {
+		return err
+	}
+	if err := e.add(f.SubsequentEventQuota); err != nil {
+		return err
+	}
+	if err := e.add(f.OtherIEs...); err != nil {
+		return extraChildError(err, f.children(), len(f.OtherIEs))
+	}
+	return nil
 }
 
 func (f *AdditionalMonitoringTimeFields) children() []*IE {

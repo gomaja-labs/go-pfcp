@@ -36,7 +36,7 @@ func (i *IE) ProvideATSSSControlInformation() (*ProvideATSSSControlInformationFi
 	}
 	children, err := groupedChildren(i)
 	if err != nil {
-		return nil, withDecodePath(i.Type, err)
+		return nil, err
 	}
 	f := &ProvideATSSSControlInformationFields{}
 	f.addIEs(children)
@@ -49,41 +49,50 @@ func (f *ProvideATSSSControlInformationFields) IE() *IE {
 	if f == nil {
 		return newInvalidIE(ProvideATSSSControlInformation, ErrIENotFound)
 	}
-	if err := validateField(MPTCPControlInformation, f.MPTCPControlInformation); err != nil {
-		return newInvalidIE(ProvideATSSSControlInformation, err)
-	}
-	if err := validateField(ATSSSLLControlInformation, f.ATSSSLLControlInformation); err != nil {
-		return newInvalidIE(ProvideATSSSControlInformation, err)
-	}
-	if err := validateField(PMFControlInformation, f.PMFControlInformation); err != nil {
-		return newInvalidIE(ProvideATSSSControlInformation, err)
-	}
-	if err := validateField(MPQUICControlInformation, f.MPQUICControlInformation); err != nil {
+	if err := f.validateFields(); err != nil {
 		return newInvalidIE(ProvideATSSSControlInformation, err)
 	}
 	return NewProvideATSSSControlInformation(f.children()...)
 }
 
+func (f *ProvideATSSSControlInformationFields) validateFields() error {
+	if err := validateField(MPTCPControlInformation, f.MPTCPControlInformation); err != nil {
+		return err
+	}
+	if err := validateField(ATSSSLLControlInformation, f.ATSSSLLControlInformation); err != nil {
+		return err
+	}
+	if err := validateField(PMFControlInformation, f.PMFControlInformation); err != nil {
+		return err
+	}
+	if err := validateField(MPQUICControlInformation, f.MPQUICControlInformation); err != nil {
+		return err
+	}
+	return nil
+}
+
 // ParseProvideATSSSControlInformationFields decodes the value (concatenated child IEs, without a parent header).
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseProvideATSSSControlInformationFields(b []byte) (*ProvideATSSSControlInformationFields, error) {
-	f := &ProvideATSSSControlInformationFields{}
-	if err := f.UnmarshalBinary(b); err != nil {
+	children, err := parseGroupedFields(ProvideATSSSControlInformation, b, false)
+	if err != nil {
 		return nil, err
 	}
+	f := &ProvideATSSSControlInformationFields{}
+	f.addIEs(children)
 	return f, nil
 }
 
 // UnmarshalBinary replaces the fields with decoded children, accepting any order.
 // A decoding error leaves the receiver unchanged.
-// Decoding borrows b; keep b unchanged while the fields are in use.
+// All retained children own their input octets.
 func (f *ProvideATSSSControlInformationFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	children, err := parseGroupedFields(ProvideATSSSControlInformation, b)
+	children, err := parseGroupedFields(ProvideATSSSControlInformation, b, true)
 	if err != nil {
-		return withDecodePath(ProvideATSSSControlInformation, err)
+		return err
 	}
 	*f = ProvideATSSSControlInformationFields{}
 	f.addIEs(children)
@@ -95,7 +104,18 @@ func (f *ProvideATSSSControlInformationFields) MarshalLen() int {
 	if f == nil {
 		return 0
 	}
-	return f.IE().MarshalLen() - 4
+	var n int
+	n += f.MPTCPControlInformation.MarshalLen()
+	n += f.ATSSSLLControlInformation.MarshalLen()
+	n += f.PMFControlInformation.MarshalLen()
+	n += f.MPQUICControlInformation.MarshalLen()
+	for _, c := range f.OtherIEs {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	return n
 }
 
 // MarshalTo encodes the value in table order without modifying the receiver.
@@ -103,7 +123,36 @@ func (f *ProvideATSSSControlInformationFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	return marshalGroupedFields(f.IE(), b)
+	if err := f.validateFields(); err != nil {
+		return err
+	}
+	e := groupEncoder{typ: ProvideATSSSControlInformation}
+	if err := f.encodeChildren(&e); err != nil {
+		return err
+	}
+	if err := e.destination(b); err != nil {
+		return err
+	}
+	return f.encodeChildren(&e)
+}
+
+func (f *ProvideATSSSControlInformationFields) encodeChildren(e *groupEncoder) error {
+	if err := e.add(f.MPTCPControlInformation); err != nil {
+		return err
+	}
+	if err := e.add(f.ATSSSLLControlInformation); err != nil {
+		return err
+	}
+	if err := e.add(f.PMFControlInformation); err != nil {
+		return err
+	}
+	if err := e.add(f.MPQUICControlInformation); err != nil {
+		return err
+	}
+	if err := e.add(f.OtherIEs...); err != nil {
+		return extraChildError(err, f.children(), len(f.OtherIEs))
+	}
+	return nil
 }
 
 func (f *ProvideATSSSControlInformationFields) children() []*IE {

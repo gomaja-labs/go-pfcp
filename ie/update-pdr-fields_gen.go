@@ -54,7 +54,7 @@ func (i *IE) UpdatePDR() (*UpdatePDRFields, error) {
 	}
 	children, err := groupedChildren(i)
 	if err != nil {
-		return nil, withDecodePath(i.Type, err)
+		return nil, err
 	}
 	f := &UpdatePDRFields{}
 	f.addIEs(children)
@@ -67,71 +67,80 @@ func (f *UpdatePDRFields) IE() *IE {
 	if f == nil {
 		return newInvalidIE(UpdatePDR, ErrIENotFound)
 	}
-	if err := validateField(PDRID, f.PDRID); err != nil {
-		return newInvalidIE(UpdatePDR, err)
-	}
-	if err := validateField(OuterHeaderRemoval, f.OuterHeaderRemoval); err != nil {
-		return newInvalidIE(UpdatePDR, err)
-	}
-	if err := validateField(Precedence, f.Precedence); err != nil {
-		return newInvalidIE(UpdatePDR, err)
-	}
-	if err := validateField(PDI, f.PDI); err != nil {
-		return newInvalidIE(UpdatePDR, err)
-	}
-	if err := validateField(FARID, f.FARID); err != nil {
-		return newInvalidIE(UpdatePDR, err)
-	}
-	if err := validateField(URRID, f.URRID...); err != nil {
-		return newInvalidIE(UpdatePDR, err)
-	}
-	if err := validateField(QERID, f.QERID...); err != nil {
-		return newInvalidIE(UpdatePDR, err)
-	}
-	if err := validateField(ActivatePredefinedRules, f.ActivatePredefinedRules...); err != nil {
-		return newInvalidIE(UpdatePDR, err)
-	}
-	if err := validateField(DeactivatePredefinedRules, f.DeactivatePredefinedRules...); err != nil {
-		return newInvalidIE(UpdatePDR, err)
-	}
-	if err := validateField(ActivationTime, f.ActivationTime); err != nil {
-		return newInvalidIE(UpdatePDR, err)
-	}
-	if err := validateField(DeactivationTime, f.DeactivationTime); err != nil {
-		return newInvalidIE(UpdatePDR, err)
-	}
-	if err := validateField(IPMulticastAddressingInfo, f.IPMulticastAddressingInfo...); err != nil {
-		return newInvalidIE(UpdatePDR, err)
-	}
-	if err := validateField(TransportDelayReporting, f.TransportDelayReporting); err != nil {
-		return newInvalidIE(UpdatePDR, err)
-	}
-	if err := validateField(RATType, f.RATType); err != nil {
+	if err := f.validateFields(); err != nil {
 		return newInvalidIE(UpdatePDR, err)
 	}
 	return NewUpdatePDR(f.children()...)
 }
 
+func (f *UpdatePDRFields) validateFields() error {
+	if err := validateField(PDRID, f.PDRID); err != nil {
+		return err
+	}
+	if err := validateField(OuterHeaderRemoval, f.OuterHeaderRemoval); err != nil {
+		return err
+	}
+	if err := validateField(Precedence, f.Precedence); err != nil {
+		return err
+	}
+	if err := validateField(PDI, f.PDI); err != nil {
+		return err
+	}
+	if err := validateField(FARID, f.FARID); err != nil {
+		return err
+	}
+	if err := validateField(URRID, f.URRID...); err != nil {
+		return err
+	}
+	if err := validateField(QERID, f.QERID...); err != nil {
+		return err
+	}
+	if err := validateField(ActivatePredefinedRules, f.ActivatePredefinedRules...); err != nil {
+		return err
+	}
+	if err := validateField(DeactivatePredefinedRules, f.DeactivatePredefinedRules...); err != nil {
+		return err
+	}
+	if err := validateField(ActivationTime, f.ActivationTime); err != nil {
+		return err
+	}
+	if err := validateField(DeactivationTime, f.DeactivationTime); err != nil {
+		return err
+	}
+	if err := validateField(IPMulticastAddressingInfo, f.IPMulticastAddressingInfo...); err != nil {
+		return err
+	}
+	if err := validateField(TransportDelayReporting, f.TransportDelayReporting); err != nil {
+		return err
+	}
+	if err := validateField(RATType, f.RATType); err != nil {
+		return err
+	}
+	return nil
+}
+
 // ParseUpdatePDRFields decodes the value (concatenated child IEs, without a parent header).
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseUpdatePDRFields(b []byte) (*UpdatePDRFields, error) {
-	f := &UpdatePDRFields{}
-	if err := f.UnmarshalBinary(b); err != nil {
+	children, err := parseGroupedFields(UpdatePDR, b, false)
+	if err != nil {
 		return nil, err
 	}
+	f := &UpdatePDRFields{}
+	f.addIEs(children)
 	return f, nil
 }
 
 // UnmarshalBinary replaces the fields with decoded children, accepting any order.
 // A decoding error leaves the receiver unchanged.
-// Decoding borrows b; keep b unchanged while the fields are in use.
+// All retained children own their input octets.
 func (f *UpdatePDRFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	children, err := parseGroupedFields(UpdatePDR, b)
+	children, err := parseGroupedFields(UpdatePDR, b, true)
 	if err != nil {
-		return withDecodePath(UpdatePDR, err)
+		return err
 	}
 	*f = UpdatePDRFields{}
 	f.addIEs(children)
@@ -143,7 +152,53 @@ func (f *UpdatePDRFields) MarshalLen() int {
 	if f == nil {
 		return 0
 	}
-	return f.IE().MarshalLen() - 4
+	var n int
+	n += f.PDRID.MarshalLen()
+	n += f.OuterHeaderRemoval.MarshalLen()
+	n += f.Precedence.MarshalLen()
+	n += f.PDI.MarshalLen()
+	n += f.FARID.MarshalLen()
+	for _, c := range f.URRID {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	for _, c := range f.QERID {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	for _, c := range f.ActivatePredefinedRules {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	for _, c := range f.DeactivatePredefinedRules {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	n += f.ActivationTime.MarshalLen()
+	n += f.DeactivationTime.MarshalLen()
+	for _, c := range f.IPMulticastAddressingInfo {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	n += f.TransportDelayReporting.MarshalLen()
+	n += f.RATType.MarshalLen()
+	for _, c := range f.OtherIEs {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	return n
 }
 
 // MarshalTo encodes the value in table order without modifying the receiver.
@@ -151,7 +206,66 @@ func (f *UpdatePDRFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	return marshalGroupedFields(f.IE(), b)
+	if err := f.validateFields(); err != nil {
+		return err
+	}
+	e := groupEncoder{typ: UpdatePDR}
+	if err := f.encodeChildren(&e); err != nil {
+		return err
+	}
+	if err := e.destination(b); err != nil {
+		return err
+	}
+	return f.encodeChildren(&e)
+}
+
+func (f *UpdatePDRFields) encodeChildren(e *groupEncoder) error {
+	if err := e.add(f.PDRID); err != nil {
+		return err
+	}
+	if err := e.add(f.OuterHeaderRemoval); err != nil {
+		return err
+	}
+	if err := e.add(f.Precedence); err != nil {
+		return err
+	}
+	if err := e.add(f.PDI); err != nil {
+		return err
+	}
+	if err := e.add(f.FARID); err != nil {
+		return err
+	}
+	if err := e.add(f.URRID...); err != nil {
+		return err
+	}
+	if err := e.add(f.QERID...); err != nil {
+		return err
+	}
+	if err := e.add(f.ActivatePredefinedRules...); err != nil {
+		return err
+	}
+	if err := e.add(f.DeactivatePredefinedRules...); err != nil {
+		return err
+	}
+	if err := e.add(f.ActivationTime); err != nil {
+		return err
+	}
+	if err := e.add(f.DeactivationTime); err != nil {
+		return err
+	}
+	if err := e.add(f.IPMulticastAddressingInfo...); err != nil {
+		return err
+	}
+	if err := e.add(f.TransportDelayReporting); err != nil {
+		return err
+	}
+	if err := e.add(f.RATType); err != nil {
+		return err
+	}
+	if err := e.add(f.OtherIEs...); err != nil {
+		return extraChildError(err, f.children(), len(f.OtherIEs))
+	}
+	return nil
 }
 
 func (f *UpdatePDRFields) children() []*IE {

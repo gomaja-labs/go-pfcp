@@ -20,8 +20,9 @@
 // to a buffer of at least MarshalLen bytes. The Message interface exposes
 // MarshalTo and MarshalLen. Lengths are derived from current content; Marshal
 // never mutates the message. VersionNotSupportedResponse rejects FO, MP and S.
-// Other standalone encoders clear FO. Only MarshalDatagram sets it in bundled
-// output. Encoding propagates *ie.EncodeError
+// Other standalone encoders clear FO. MarshalDatagram and MarshalDatagramTo
+// set FO in bundled output. Use a disjoint destination for caller-buffer
+// encoding and discard it after any error. Encoding propagates *ie.EncodeError
 // for an invalid IE, including one nested in a group. Typed messages reject
 // a mismatched Header.Type with ErrInvalidHeader. A named field with the
 // wrong IE type returns *ie.InvalidTypeError.
@@ -51,7 +52,8 @@
 // field/list order is used. Excess occurrences append in table order. This
 // preserves unedited IE ordering without promising identity-based positioning
 // after edits among same-type IEs. Header.Payload supplies the ordering
-// template; values come from current fields. Encoding clears header spare bits.
+// template; values come from current fields. OrderedIEs exposes this order
+// without decoding the template again. Encoding clears header spare bits.
 //
 // # Bundled datagrams
 //
@@ -99,16 +101,24 @@
 // message types (clause 7.6.4). For a response, stop retransmitting the
 // outstanding request with the same sequence number and notify the application
 // (TS 29.244 V20.2.0 clause 7.6.3). DatagramError.Header is the same Header; a
-// nil DatagramError.Header means that the frame's complete header was not
-// received. Truncated IE framing wraps both ie.ErrInvalidLength and
-// io.ErrUnexpectedEOF and identifies its available type through
+// nil DatagramError.Header indicates an incomplete header or a frame-count
+// limit reached before reading the next header. Truncated IE framing wraps
+// both ie.ErrInvalidLength and io.ErrUnexpectedEOF and identifies its available type through
 // ie.DecodeError. Use errors.Is and errors.As, and check value-helper errors
 // even after Parse succeeds.
 //
 // # Ownership and concurrency
 //
-// Decoding borrows the input buffer, which must remain unchanged while the
-// message is in use. Copy a reusable receive buffer before parsing it.
+// Parse, ParseHeader, ParseDatagram and typed parsers borrow the input by
+// default. Keep it unchanged while using the message or any retained error
+// header. UnmarshalBinary owns all retained octets. ParseOptions.IE.CopyInput
+// copies once for a message or datagram, including opaque groups and errors.
+//
+// ParseOptions.StrictGrouped rejects malformed grouped values immediately.
+// MaxFrames counts attempts. IE.MaxIEs is shared by all frames and descendants.
+// A limit stops decoding and returns the successful prefix and DatagramErrors.
+// WriteSummary limits depth, IE count and bytes. String and LogValue report
+// metadata without raw payloads or SEIDs.
 // Decoding allocates in proportion to the number of frames and IEs; small
 // frames can allocate much larger message structures. Bound datagram size and
 // receive rate at the transport layer.

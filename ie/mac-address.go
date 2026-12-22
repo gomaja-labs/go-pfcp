@@ -175,7 +175,7 @@ func (f *MACAddressFields) addresses() [4]*net.HardwareAddr {
 }
 
 // UnmarshalBinary decodes the selected six-octet MAC addresses.
-// Decoding may borrow b; keep b unchanged while the result is in use.
+// The decoded fields retain no references to b.
 func (f *MACAddressFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound

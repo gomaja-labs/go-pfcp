@@ -30,7 +30,7 @@ func (i *IE) MediaDistributionInformation() (*MediaDistributionInformationFields
 	}
 	children, err := groupedChildren(i)
 	if err != nil {
-		return nil, withDecodePath(i.Type, err)
+		return nil, err
 	}
 	f := &MediaDistributionInformationFields{}
 	f.addIEs(children)
@@ -43,32 +43,41 @@ func (f *MediaDistributionInformationFields) IE() *IE {
 	if f == nil {
 		return newInvalidIE(MediaDistributionInformation, ErrIENotFound)
 	}
-	if err := validateField(MediaDistributionFunctionalityIPAddress, f.MediaDistributionFunctionalityIPAddress); err != nil {
+	if err := f.validateFields(); err != nil {
 		return newInvalidIE(MediaDistributionInformation, err)
 	}
 	return NewMediaDistributionInformation(f.children()...)
 }
 
+func (f *MediaDistributionInformationFields) validateFields() error {
+	if err := validateField(MediaDistributionFunctionalityIPAddress, f.MediaDistributionFunctionalityIPAddress); err != nil {
+		return err
+	}
+	return nil
+}
+
 // ParseMediaDistributionInformationFields decodes the value (concatenated child IEs, without a parent header).
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseMediaDistributionInformationFields(b []byte) (*MediaDistributionInformationFields, error) {
-	f := &MediaDistributionInformationFields{}
-	if err := f.UnmarshalBinary(b); err != nil {
+	children, err := parseGroupedFields(MediaDistributionInformation, b, false)
+	if err != nil {
 		return nil, err
 	}
+	f := &MediaDistributionInformationFields{}
+	f.addIEs(children)
 	return f, nil
 }
 
 // UnmarshalBinary replaces the fields with decoded children, accepting any order.
 // A decoding error leaves the receiver unchanged.
-// Decoding borrows b; keep b unchanged while the fields are in use.
+// All retained children own their input octets.
 func (f *MediaDistributionInformationFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	children, err := parseGroupedFields(MediaDistributionInformation, b)
+	children, err := parseGroupedFields(MediaDistributionInformation, b, true)
 	if err != nil {
-		return withDecodePath(MediaDistributionInformation, err)
+		return err
 	}
 	*f = MediaDistributionInformationFields{}
 	f.addIEs(children)
@@ -80,7 +89,15 @@ func (f *MediaDistributionInformationFields) MarshalLen() int {
 	if f == nil {
 		return 0
 	}
-	return f.IE().MarshalLen() - 4
+	var n int
+	n += f.MediaDistributionFunctionalityIPAddress.MarshalLen()
+	for _, c := range f.OtherIEs {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	return n
 }
 
 // MarshalTo encodes the value in table order without modifying the receiver.
@@ -88,7 +105,27 @@ func (f *MediaDistributionInformationFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	return marshalGroupedFields(f.IE(), b)
+	if err := f.validateFields(); err != nil {
+		return err
+	}
+	e := groupEncoder{typ: MediaDistributionInformation}
+	if err := f.encodeChildren(&e); err != nil {
+		return err
+	}
+	if err := e.destination(b); err != nil {
+		return err
+	}
+	return f.encodeChildren(&e)
+}
+
+func (f *MediaDistributionInformationFields) encodeChildren(e *groupEncoder) error {
+	if err := e.add(f.MediaDistributionFunctionalityIPAddress); err != nil {
+		return err
+	}
+	if err := e.add(f.OtherIEs...); err != nil {
+		return extraChildError(err, f.children(), len(f.OtherIEs))
+	}
+	return nil
 }
 
 func (f *MediaDistributionInformationFields) children() []*IE {

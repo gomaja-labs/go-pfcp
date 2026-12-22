@@ -32,7 +32,7 @@ func (i *IE) L2TPTunnelInformation() (*L2TPTunnelInformationFields, error) {
 	}
 	children, err := groupedChildren(i)
 	if err != nil {
-		return nil, withDecodePath(i.Type, err)
+		return nil, err
 	}
 	f := &L2TPTunnelInformationFields{}
 	f.addIEs(children)
@@ -45,38 +45,47 @@ func (f *L2TPTunnelInformationFields) IE() *IE {
 	if f == nil {
 		return newInvalidIE(L2TPTunnelInformation, ErrIENotFound)
 	}
-	if err := validateField(LNSAddress, f.LNSAddress); err != nil {
-		return newInvalidIE(L2TPTunnelInformation, err)
-	}
-	if err := validateField(TunnelPassword, f.TunnelPassword); err != nil {
-		return newInvalidIE(L2TPTunnelInformation, err)
-	}
-	if err := validateField(TunnelPreference, f.TunnelPreference); err != nil {
+	if err := f.validateFields(); err != nil {
 		return newInvalidIE(L2TPTunnelInformation, err)
 	}
 	return NewL2TPTunnelInformation(f.children()...)
 }
 
+func (f *L2TPTunnelInformationFields) validateFields() error {
+	if err := validateField(LNSAddress, f.LNSAddress); err != nil {
+		return err
+	}
+	if err := validateField(TunnelPassword, f.TunnelPassword); err != nil {
+		return err
+	}
+	if err := validateField(TunnelPreference, f.TunnelPreference); err != nil {
+		return err
+	}
+	return nil
+}
+
 // ParseL2TPTunnelInformationFields decodes the value (concatenated child IEs, without a parent header).
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseL2TPTunnelInformationFields(b []byte) (*L2TPTunnelInformationFields, error) {
-	f := &L2TPTunnelInformationFields{}
-	if err := f.UnmarshalBinary(b); err != nil {
+	children, err := parseGroupedFields(L2TPTunnelInformation, b, false)
+	if err != nil {
 		return nil, err
 	}
+	f := &L2TPTunnelInformationFields{}
+	f.addIEs(children)
 	return f, nil
 }
 
 // UnmarshalBinary replaces the fields with decoded children, accepting any order.
 // A decoding error leaves the receiver unchanged.
-// Decoding borrows b; keep b unchanged while the fields are in use.
+// All retained children own their input octets.
 func (f *L2TPTunnelInformationFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	children, err := parseGroupedFields(L2TPTunnelInformation, b)
+	children, err := parseGroupedFields(L2TPTunnelInformation, b, true)
 	if err != nil {
-		return withDecodePath(L2TPTunnelInformation, err)
+		return err
 	}
 	*f = L2TPTunnelInformationFields{}
 	f.addIEs(children)
@@ -88,7 +97,17 @@ func (f *L2TPTunnelInformationFields) MarshalLen() int {
 	if f == nil {
 		return 0
 	}
-	return f.IE().MarshalLen() - 4
+	var n int
+	n += f.LNSAddress.MarshalLen()
+	n += f.TunnelPassword.MarshalLen()
+	n += f.TunnelPreference.MarshalLen()
+	for _, c := range f.OtherIEs {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	return n
 }
 
 // MarshalTo encodes the value in table order without modifying the receiver.
@@ -96,7 +115,33 @@ func (f *L2TPTunnelInformationFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	return marshalGroupedFields(f.IE(), b)
+	if err := f.validateFields(); err != nil {
+		return err
+	}
+	e := groupEncoder{typ: L2TPTunnelInformation}
+	if err := f.encodeChildren(&e); err != nil {
+		return err
+	}
+	if err := e.destination(b); err != nil {
+		return err
+	}
+	return f.encodeChildren(&e)
+}
+
+func (f *L2TPTunnelInformationFields) encodeChildren(e *groupEncoder) error {
+	if err := e.add(f.LNSAddress); err != nil {
+		return err
+	}
+	if err := e.add(f.TunnelPassword); err != nil {
+		return err
+	}
+	if err := e.add(f.TunnelPreference); err != nil {
+		return err
+	}
+	if err := e.add(f.OtherIEs...); err != nil {
+		return extraChildError(err, f.children(), len(f.OtherIEs))
+	}
+	return nil
 }
 
 func (f *L2TPTunnelInformationFields) children() []*IE {

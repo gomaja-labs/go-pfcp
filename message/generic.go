@@ -5,7 +5,7 @@
 package message
 
 import (
-	"fmt"
+	"log/slog"
 
 	"github.com/gomaja-labs/go-pfcp/ie"
 )
@@ -33,21 +33,25 @@ func (m *Generic) Marshal() ([]byte, error) {
 	return marshalMessage(m)
 }
 
-// MarshalTo puts the byte sequence in the byte array given as b.
+// MarshalTo writes the current header and IEs directly into b.
 func (m *Generic) MarshalTo(b []byte) error {
 	if m == nil {
 		return ErrNilMessage
 	}
-	return marshalMessageTo(m.Header, m.MessageType(), m.messageIEs(), b)
+	e, err := marshalMessageTo(m.Header, m.MessageType(), m.MarshalLen(), b)
+	if err != nil {
+		return err
+	}
+	return e.write(orderedIEs(m.Header, m.OtherIEs)...)
 }
 
 // ParseGeneric decodes a given byte sequence as a Generic.
 // Complete headers with inconsistent Length return InvalidLengthError
-// (TS 29.244 V20.1.0 clause 7.6.3).
+// (TS 29.244 V20.2.0 clause 7.6.3).
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseGeneric(b []byte) (*Generic, error) {
 	m := &Generic{}
-	if err := m.UnmarshalBinary(b); err != nil {
+	if err := decodeTyped(m, b, 0, false); err != nil {
 		return nil, err
 	}
 	return m, nil
@@ -55,38 +59,40 @@ func ParseGeneric(b []byte) (*Generic, error) {
 
 // UnmarshalBinary decodes a given byte sequence as a Generic.
 // Complete headers with inconsistent Length return InvalidLengthError;
-// a failed decode leaves the receiver unchanged (TS 29.244 V20.1.0 clause 7.6.3).
-// Decoding may borrow b; keep b unchanged while the result is in use.
+// a failed decode leaves the receiver unchanged (TS 29.244 V20.2.0 clause 7.6.3).
+// Retained input octets are copied.
 func (m *Generic) UnmarshalBinary(b []byte) error {
 	if m == nil {
 		return ErrNilMessage
 	}
-	h, err := parseMessageHeader(b, 0)
-	if err != nil {
-		return err
-	}
-	ies, err := ie.ParseMessageIEs(h.Payload)
-	if err != nil {
-		return err
-	}
-	*m = Generic{Header: h, OtherIEs: ies}
-	return nil
+	return decodeTyped(m, b, 0, true)
 }
 
-// MarshalLen returns the serial length of Data.
+func (m *Generic) setFrame(h *Header, ies []*ie.IE) {
+	*m = Generic{Header: h, OtherIEs: ies}
+}
+
+// MarshalLen returns the encoded size of the message.
 func (m *Generic) MarshalLen() int {
-	if m == nil {
+	if m == nil || m.Header == nil {
 		return 0
 	}
-	return messageLen(m.Header, m.messageIEs())
+	n := m.Header.headerLen()
+	for _, i := range m.OtherIEs {
+		n += i.MarshalLen()
+		if n > maxFrameSize {
+			return n
+		}
+	}
+	return n
 }
 
-// MessageTypeName returns the name of protocol.
+// MessageTypeName resolves the received or constructed wire type.
 func (m *Generic) MessageTypeName() string {
 	if m == nil || m.Header == nil {
 		return ""
 	}
-	return fmt.Sprintf("Unknown (%d)", m.Header.Type)
+	return MessageTypeName(m.Header.Type)
 }
 
 // SEID returns the SEID in uint64.
@@ -118,12 +124,22 @@ func (m *Generic) IsRequest() bool {
 }
 
 func (m *Generic) messageIEs() []*ie.IE {
+	return appendIEs(make([]*ie.IE, 0, len(m.OtherIEs)), m.OtherIEs...)
+}
+
+func (m *Generic) messageHeader() *Header {
 	if m == nil {
 		return nil
 	}
-	ies := make([]*ie.IE, 0, len(m.OtherIEs))
-	ies = append(ies, m.OtherIEs...)
-	return ies
+	return m.Header
+}
+
+// LogValue returns the header metadata and top-level IE count.
+func (m *Generic) LogValue() slog.Value {
+	if m == nil {
+		return slog.Value{}
+	}
+	return messageLog(m.Header, countIEs(m.OtherIEs))
 }
 
 // Version returns the received version, or zero for nil.

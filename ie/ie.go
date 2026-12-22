@@ -61,11 +61,18 @@ func newInvalidFieldsIE(t IEType, err error) *IE {
 // A nil IE is equal only to another nil IE. Equal makes IEs comparable with go-cmp
 // despite the unexported constructor error.
 func (i *IE) Equal(o *IE) bool {
+	return i.equal(o, nil)
+}
+
+func (i *IE) equal(o *IE, seen map[[2]*IE]bool) bool {
 	if i == o {
 		return true
 	}
 	if i == nil || o == nil {
 		return false
+	}
+	if i.validLeaf() && o.validLeaf() {
+		return i.Type == o.Type && (!i.IsVendorSpecific() || i.EnterpriseID == o.EnterpriseID) && bytes.Equal(i.Payload, o.Payload)
 	}
 	a, errA := i.Marshal()
 	b, errB := o.Marshal()
@@ -81,12 +88,34 @@ func (i *IE) Equal(o *IE) bool {
 	if (i.err == nil) != (o.err == nil) || i.err != nil && i.err.Error() != o.err.Error() {
 		return false
 	}
+	// An invalid graph may contain cycles. Only the structural fallback
+	// needs to remember pairs that are already being compared.
+	if len(i.ChildIEs) > 0 {
+		pair := [2]*IE{i, o}
+		if seen[pair] {
+			return true
+		}
+		if seen == nil {
+			seen = make(map[[2]*IE]bool)
+		}
+		seen[pair] = true
+	}
 	for n, child := range i.ChildIEs {
-		if !child.Equal(o.ChildIEs[n]) {
+		if !child.equal(o.ChildIEs[n], seen) {
 			return false
 		}
 	}
 	return true
+}
+
+func (i *IE) validLeaf() bool {
+	if i.err != nil || i.ChildIEs != nil {
+		return false
+	}
+	if i.IsVendorSpecific() {
+		return len(i.Payload) <= 65533 && validateVendorType(i.Type, i.EnterpriseID) == nil
+	}
+	return len(i.Payload) <= 65535
 }
 
 // New creates an IE retaining data without copying it. For a vendor type
@@ -250,7 +279,7 @@ func (i *IE) ValueAsString() (string, error) {
 		return "", &InvalidTypeError{Type: i.Type}
 	}
 
-	// TS 29.244 V20.1.0 clause 8.1.2 permits a null IE as a removal
+	// TS 29.244 V20.2.0 clause 8.1.2 permits a null IE as a removal
 	// instruction; it does not supply a string value.
 	if len(i.Payload) == 0 {
 		return "", io.ErrUnexpectedEOF
@@ -280,38 +309,13 @@ func (i *IE) ValueAsFQDN() (string, error) {
 // Any IE, including a vendor-specific IE, can be explicitly interpreted as a group.
 // The type-specific grouped helpers use this same source of truth.
 func (i *IE) ValueAsGrouped() ([]*IE, error) {
-	if i == nil {
-		return nil, ErrIENotFound
-	}
-	if i.ChildIEs != nil {
-		for n, child := range i.ChildIEs {
-			if child != nil {
-				continue
-			}
-			// Direct struct construction can introduce nil children. Encoding
-			// skips them; helpers must use the same list without mutating it.
-			children := make([]*IE, 0, len(i.ChildIEs)-1)
-			children = append(children, i.ChildIEs[:n]...)
-			for _, next := range i.ChildIEs[n+1:] {
-				if next != nil {
-					children = append(children, next)
-				}
-			}
-			return children, nil
-		}
-		return i.ChildIEs, nil
-	}
-	children, err := decodeIEs(i.Payload, 1)
-	if err != nil {
-		return nil, withDecodePath(i.Type, err)
-	}
-	return children, nil
+	return DecodeOptions{}.ValueAsGrouped(i)
 }
 
 // valueAs3GPPTimestamp uses era 1 for wire seconds below 2208988800, and
 // era 0 otherwise. This selects the Unix window [1970-01-01, 2106-02-07T06:28:15Z].
 // The wire carries no era, so earlier/later dates cannot be distinguished.
-// RFC 5905 section 6; TS 29.244 V20.1.0 clause 8.2.65.
+// RFC 5905 section 6; TS 29.244 V20.2.0 clause 8.2.65.
 // It returns the value of IE as time.Time, in the format of
 // timestamp IEs defined in 3GPP TS 29.244 as follows:
 //
@@ -333,138 +337,19 @@ func (i *IE) valueAs3GPPTimestamp() (time.Time, error) {
 	return time.Unix(int64(binary.BigEndian.Uint32(i.Payload[0:4])-2208988800), 0), nil
 }
 
-// Parse parses b into IE.
-//
-// Note that this function uses the given bytes directly, so not safe to use
-// the buffer after calling this function. When you use the buffer somewhere
-// else, copy it before calling this function.
-// Decoding may borrow b; keep b unchanged while the result is in use.
-func Parse(b []byte) (*IE, error) {
-	i := &IE{}
-	if err := i.UnmarshalBinary(b); err != nil {
-		return nil, err
-	}
-	return i, nil
-}
-
-// maxGroupedDepth bounds the grouped levels in both encoding and decoding.
-// TS 29.244 V20.2.0 nests grouped IEs at most four levels below a
-// message (clause 7 tables, e.g. Create PDR > PDI > Ethernet Packet Filter),
-// so deeper input is not a PFCP structure; without a bound one 64 KiB
-// datagram could force thousands of decoding levels.
+// maxGroupedDepth is the default decode limit and the encoding limit.
+// TS 29.244 V20.2.0 clause 7 tables require at most four grouped levels.
 const maxGroupedDepth = 16
 
-// ParseMultiIEs decodes a sequence of IEs that fills b exactly, such as the
-// IEs of a message or the value of a grouped IE.
-//
-// The returned IEs reference b: modifying b afterwards changes them. Copy b
-// first if it is reused.
-// Decoding may borrow b; keep b unchanged while the result is in use.
-func ParseMultiIEs(b []byte) ([]*IE, error) {
-	return decodeIEs(b, 0)
-}
-
-// ParseMessageIEs strictly frames the top-level IEs of a message. A grouped
-// value that cannot be decoded is retained as raw Payload with nil ChildIEs.
-// ValueAsGrouped and the typed accessor report that failure on access. Explicit
-// Parse and ParseMultiIEs calls remain strict. The returned IEs borrow b.
-// TS 29.244 V20.1.0 clauses 7.6.7-7.6.10 let applications handle erroneous
-// mandatory IEs while ignoring erroneous optional, unexpected or repeated IEs.
-func ParseMessageIEs(b []byte) ([]*IE, error) {
-	var ies []*IE
-	for len(b) > 0 {
-		i, n, err := decodeIE(b, 0, true)
-		if err != nil {
-			return nil, err
-		}
-		ies = append(ies, i)
-		b = b[n:]
-	}
-	return ies, nil
-}
-
-// decodeIEs decodes the IEs filling b. depth counts the grouped IEs that
-// enclose them.
-func decodeIEs(b []byte, depth int) ([]*IE, error) {
-	var ies []*IE
-	for len(b) > 0 {
-		i, n, err := decodeIE(b, depth, false)
-		if err != nil {
-			return nil, err
-		}
-		ies = append(ies, i)
-		b = b[n:]
-	}
-	return ies, nil
-}
-
-// decodeIE decodes the IE at the start of b and returns it with the number of
-// octets it occupies, so that a caller advances by the declared length rather
-// than by re-measuring the decoded IE.
-// TS 29.244 V20.2.0 clause 8.1.1: Length excludes the four-octet header,
-// but includes the Enterprise ID of a vendor-specific IE.
-func decodeIE(b []byte, depth int, opaqueOnError bool) (*IE, int, error) {
-	// TS 29.244 V20.1.0 clause 7.6.7: truncated IE framing is invalid length.
-	if len(b) < 4 {
-		var typ IEType
-		if len(b) >= 2 {
-			typ = IEType(binary.BigEndian.Uint16(b[:2]))
-		}
-		return nil, 0, &DecodeError{Type: typ, TypeUnknown: len(b) < 2, Err: fmt.Errorf("%w: %w", ErrInvalidLength, io.ErrUnexpectedEOF)}
-	}
-	typ := IEType(binary.BigEndian.Uint16(b[:2]))
-	length := int(binary.BigEndian.Uint16(b[2:4]))
-	vendor := typ&0x8000 != 0
-	end := 4 + length
-	if len(b) < end {
-		return nil, 0, &DecodeError{Type: typ, Err: fmt.Errorf("%w: %w", ErrInvalidLength, io.ErrUnexpectedEOF)}
-	}
-	if vendor && length < 2 {
-		return nil, 0, &DecodeError{Type: typ, Err: ErrInvalidLength}
-	}
-	v := &IE{Type: typ}
-	offset := 4
-	if vendor {
-		v.EnterpriseID = binary.BigEndian.Uint16(b[4:6])
-		offset = 6
-	}
-	payload := b[offset:end:end]
-	if v.IsGrouped() {
-		if depth >= maxGroupedDepth {
-			return nil, 0, &DecodeError{Type: typ, Err: ErrNestingTooDeep}
-		}
-		children, err := decodeIEs(payload, depth+1)
-		if err != nil {
-			if !opaqueOnError {
-				return nil, 0, withDecodePath(typ, err)
-			}
-			v.Payload = payload
-			return v, end, nil
-		}
-		if children == nil {
-			children = make([]*IE, 0)
-		}
-		v.ChildIEs = children
-	} else {
-		v.Payload = payload
-	}
-	return v, end, nil
-}
-
-// UnmarshalBinary parses b, which must hold exactly one IE, into i.
-// Octets after the IE's declared length are an error (ErrInvalidLength):
-// use ParseMultiIEs for a sequence of IEs.
-// Decoding may borrow b; keep b unchanged while the result is in use.
+// UnmarshalBinary decodes exactly one IE and owns all retained octets.
+// A failed decode leaves the receiver unchanged.
 func (i *IE) UnmarshalBinary(b []byte) error {
 	if i == nil {
 		return ErrIENotFound
 	}
-	v, n, err := decodeIE(b, 0, false)
+	v, err := (DecodeOptions{CopyInput: true}).Parse(b)
 	if err != nil {
 		return err
-	}
-	if n != len(b) {
-		return &DecodeError{Type: v.Type, Err: ErrInvalidLength}
 	}
 	*i = *v
 	return nil
@@ -511,7 +396,14 @@ func (i *IE) MarshalLen() int {
 // checkedSize validates the entire graph before allocation or emission.
 // Only ancestors are tracked, so siblings can share subtrees.
 func (i *IE) checkedSize() (int, error) {
-	return i.sizeAt(make([]*IE, 0, maxGroupedDepth))
+	size, err := i.sizeAt(make([]*IE, 0, maxGroupedDepth))
+	if err != nil {
+		var enc *EncodeError
+		if errors.As(err, &enc) {
+			enc.HasLocation = true
+		}
+	}
+	return size, err
 }
 
 func (i *IE) sizeAt(path []*IE) (int, error) {
@@ -534,7 +426,7 @@ func (i *IE) sizeAt(path []*IE) (int, error) {
 			return 0, &EncodeError{Type: i.Type, Err: ErrNestingTooDeep}
 		}
 		if len(i.Payload) > 65535-length {
-			return 0, ErrInvalidLength
+			return 0, &EncodeError{Type: i.Type, Err: ErrInvalidLength}
 		}
 		return 4 + length + len(i.Payload), nil
 	}
@@ -545,17 +437,17 @@ func (i *IE) sizeAt(path []*IE) (int, error) {
 		return 0, &EncodeError{Type: i.Type, Err: ErrNestingTooDeep}
 	}
 	path = append(path, i)
-	for _, child := range i.ChildIEs {
+	for k, child := range i.ChildIEs {
 		if child == nil {
 			continue
 		}
 		n, err := child.sizeAt(path)
 		if err != nil {
-			return 0, fmt.Errorf("child of IE %d: %w", i.Type, err)
+			return 0, childError(i.Type, i.ChildIEs[:k], 4+length, err)
 		}
 		length += n
 		if length > 65535 {
-			return 0, ErrInvalidLength
+			return 0, &EncodeError{Type: i.Type, Err: ErrInvalidLength}
 		}
 	}
 	return 4 + length, nil
@@ -632,7 +524,7 @@ func newFQDNIE(t IEType, v string) *IE {
 // invalidFQDN describes a name EncodeFQDN rejects (RFC 1035 clause 3.1:
 // labels of 1 to 63 octets, 255 octets in total).
 func invalidFQDN(v string) error {
-	return fmt.Errorf("%w: %q is not a domain name (RFC 1035 clause 3.1)", ErrInvalidValue, v)
+	return fmt.Errorf("%w: invalid domain name (RFC 1035 clause 3.1), %d octets", ErrInvalidValue, len(v))
 }
 
 func newGroupedIE(itype IEType, eid uint16, ies ...*IE) *IE {
@@ -646,7 +538,7 @@ func newGroupedIE(itype IEType, eid uint16, ies ...*IE) *IE {
 }
 
 // new3GPPTimestampIE applies the era policy used by valueAs3GPPTimestamp.
-// TS 29.244 V20.1.0 clause 8.2.65 and RFC 5905 section 6 specify seconds
+// TS 29.244 V20.2.0 clause 8.2.65 and RFC 5905 section 6 specify seconds
 // since 1900 modulo 2^32. With no era carried on the wire, this package chooses
 // the Unix window [1970-01-01, 2106-02-07T06:28:15Z]. A time outside that
 // window gives an IE whose Marshal reports ErrInvalidValue. The IE carries
@@ -669,7 +561,7 @@ func decodeFQDNValue(payload []byte) (string, error) {
 }
 
 // payloadAtLeast enforces a value format's known minimum while retaining
-// extension octets (TS 29.244 V20.1.0 clause 8.1.2).
+// extension octets (TS 29.244 V20.2.0 clause 8.1.2).
 func (i *IE) payloadAtLeast(length int) ([]byte, error) {
 	if len(i.Payload) < length {
 		return nil, io.ErrUnexpectedEOF

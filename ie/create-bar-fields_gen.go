@@ -40,7 +40,7 @@ func (i *IE) CreateBAR() (*CreateBARFields, error) {
 	}
 	children, err := groupedChildren(i)
 	if err != nil {
-		return nil, withDecodePath(i.Type, err)
+		return nil, err
 	}
 	f := &CreateBARFields{}
 	f.addIEs(children)
@@ -53,50 +53,59 @@ func (f *CreateBARFields) IE() *IE {
 	if f == nil {
 		return newInvalidIE(CreateBAR, ErrIENotFound)
 	}
-	if err := validateField(BARID, f.BARID); err != nil {
-		return newInvalidIE(CreateBAR, err)
-	}
-	if err := validateField(DownlinkDataNotificationDelay, f.DownlinkDataNotificationDelay); err != nil {
-		return newInvalidIE(CreateBAR, err)
-	}
-	if err := validateField(SuggestedBufferingPacketsCount, f.SuggestedBufferingPacketsCount); err != nil {
-		return newInvalidIE(CreateBAR, err)
-	}
-	if err := validateField(MTEDTControlInformation, f.MTEDTControlInformation); err != nil {
-		return newInvalidIE(CreateBAR, err)
-	}
-	if err := validateField(MTSDTControlInformation, f.MTSDTControlInformation); err != nil {
-		return newInvalidIE(CreateBAR, err)
-	}
-	if err := validateField(DLBufferingDuration, f.DLBufferingDuration); err != nil {
-		return newInvalidIE(CreateBAR, err)
-	}
-	if err := validateField(DLBufferingSuggestedPacketCount, f.DLBufferingSuggestedPacketCount); err != nil {
+	if err := f.validateFields(); err != nil {
 		return newInvalidIE(CreateBAR, err)
 	}
 	return NewCreateBAR(f.children()...)
 }
 
+func (f *CreateBARFields) validateFields() error {
+	if err := validateField(BARID, f.BARID); err != nil {
+		return err
+	}
+	if err := validateField(DownlinkDataNotificationDelay, f.DownlinkDataNotificationDelay); err != nil {
+		return err
+	}
+	if err := validateField(SuggestedBufferingPacketsCount, f.SuggestedBufferingPacketsCount); err != nil {
+		return err
+	}
+	if err := validateField(MTEDTControlInformation, f.MTEDTControlInformation); err != nil {
+		return err
+	}
+	if err := validateField(MTSDTControlInformation, f.MTSDTControlInformation); err != nil {
+		return err
+	}
+	if err := validateField(DLBufferingDuration, f.DLBufferingDuration); err != nil {
+		return err
+	}
+	if err := validateField(DLBufferingSuggestedPacketCount, f.DLBufferingSuggestedPacketCount); err != nil {
+		return err
+	}
+	return nil
+}
+
 // ParseCreateBARFields decodes the value (concatenated child IEs, without a parent header).
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseCreateBARFields(b []byte) (*CreateBARFields, error) {
-	f := &CreateBARFields{}
-	if err := f.UnmarshalBinary(b); err != nil {
+	children, err := parseGroupedFields(CreateBAR, b, false)
+	if err != nil {
 		return nil, err
 	}
+	f := &CreateBARFields{}
+	f.addIEs(children)
 	return f, nil
 }
 
 // UnmarshalBinary replaces the fields with decoded children, accepting any order.
 // A decoding error leaves the receiver unchanged.
-// Decoding borrows b; keep b unchanged while the fields are in use.
+// All retained children own their input octets.
 func (f *CreateBARFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	children, err := parseGroupedFields(CreateBAR, b)
+	children, err := parseGroupedFields(CreateBAR, b, true)
 	if err != nil {
-		return withDecodePath(CreateBAR, err)
+		return err
 	}
 	*f = CreateBARFields{}
 	f.addIEs(children)
@@ -108,7 +117,21 @@ func (f *CreateBARFields) MarshalLen() int {
 	if f == nil {
 		return 0
 	}
-	return f.IE().MarshalLen() - 4
+	var n int
+	n += f.BARID.MarshalLen()
+	n += f.DownlinkDataNotificationDelay.MarshalLen()
+	n += f.SuggestedBufferingPacketsCount.MarshalLen()
+	n += f.MTEDTControlInformation.MarshalLen()
+	n += f.MTSDTControlInformation.MarshalLen()
+	n += f.DLBufferingDuration.MarshalLen()
+	n += f.DLBufferingSuggestedPacketCount.MarshalLen()
+	for _, c := range f.OtherIEs {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	return n
 }
 
 // MarshalTo encodes the value in table order without modifying the receiver.
@@ -116,7 +139,45 @@ func (f *CreateBARFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	return marshalGroupedFields(f.IE(), b)
+	if err := f.validateFields(); err != nil {
+		return err
+	}
+	e := groupEncoder{typ: CreateBAR}
+	if err := f.encodeChildren(&e); err != nil {
+		return err
+	}
+	if err := e.destination(b); err != nil {
+		return err
+	}
+	return f.encodeChildren(&e)
+}
+
+func (f *CreateBARFields) encodeChildren(e *groupEncoder) error {
+	if err := e.add(f.BARID); err != nil {
+		return err
+	}
+	if err := e.add(f.DownlinkDataNotificationDelay); err != nil {
+		return err
+	}
+	if err := e.add(f.SuggestedBufferingPacketsCount); err != nil {
+		return err
+	}
+	if err := e.add(f.MTEDTControlInformation); err != nil {
+		return err
+	}
+	if err := e.add(f.MTSDTControlInformation); err != nil {
+		return err
+	}
+	if err := e.add(f.DLBufferingDuration); err != nil {
+		return err
+	}
+	if err := e.add(f.DLBufferingSuggestedPacketCount); err != nil {
+		return err
+	}
+	if err := e.add(f.OtherIEs...); err != nil {
+		return extraChildError(err, f.children(), len(f.OtherIEs))
+	}
+	return nil
 }
 
 func (f *CreateBARFields) children() []*IE {

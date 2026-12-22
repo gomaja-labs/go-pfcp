@@ -36,7 +36,7 @@ func (i *IE) UEIPAddressPoolInformation() (*UEIPAddressPoolInformationFields, er
 	}
 	children, err := groupedChildren(i)
 	if err != nil {
-		return nil, withDecodePath(i.Type, err)
+		return nil, err
 	}
 	f := &UEIPAddressPoolInformationFields{}
 	f.addIEs(children)
@@ -49,41 +49,50 @@ func (f *UEIPAddressPoolInformationFields) IE() *IE {
 	if f == nil {
 		return newInvalidIE(UEIPAddressPoolInformation, ErrIENotFound)
 	}
-	if err := validateField(UEIPAddressPoolIdentity, f.UEIPAddressPoolIdentity...); err != nil {
-		return newInvalidIE(UEIPAddressPoolInformation, err)
-	}
-	if err := validateField(NetworkInstance, f.NetworkInstance); err != nil {
-		return newInvalidIE(UEIPAddressPoolInformation, err)
-	}
-	if err := validateField(SNSSAI, f.SNSSAI...); err != nil {
-		return newInvalidIE(UEIPAddressPoolInformation, err)
-	}
-	if err := validateField(IPVersion, f.IPVersion); err != nil {
+	if err := f.validateFields(); err != nil {
 		return newInvalidIE(UEIPAddressPoolInformation, err)
 	}
 	return NewUEIPAddressPoolInformation(f.children()...)
 }
 
+func (f *UEIPAddressPoolInformationFields) validateFields() error {
+	if err := validateField(UEIPAddressPoolIdentity, f.UEIPAddressPoolIdentity...); err != nil {
+		return err
+	}
+	if err := validateField(NetworkInstance, f.NetworkInstance); err != nil {
+		return err
+	}
+	if err := validateField(SNSSAI, f.SNSSAI...); err != nil {
+		return err
+	}
+	if err := validateField(IPVersion, f.IPVersion); err != nil {
+		return err
+	}
+	return nil
+}
+
 // ParseUEIPAddressPoolInformationFields decodes the value (concatenated child IEs, without a parent header).
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseUEIPAddressPoolInformationFields(b []byte) (*UEIPAddressPoolInformationFields, error) {
-	f := &UEIPAddressPoolInformationFields{}
-	if err := f.UnmarshalBinary(b); err != nil {
+	children, err := parseGroupedFields(UEIPAddressPoolInformation, b, false)
+	if err != nil {
 		return nil, err
 	}
+	f := &UEIPAddressPoolInformationFields{}
+	f.addIEs(children)
 	return f, nil
 }
 
 // UnmarshalBinary replaces the fields with decoded children, accepting any order.
 // A decoding error leaves the receiver unchanged.
-// Decoding borrows b; keep b unchanged while the fields are in use.
+// All retained children own their input octets.
 func (f *UEIPAddressPoolInformationFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	children, err := parseGroupedFields(UEIPAddressPoolInformation, b)
+	children, err := parseGroupedFields(UEIPAddressPoolInformation, b, true)
 	if err != nil {
-		return withDecodePath(UEIPAddressPoolInformation, err)
+		return err
 	}
 	*f = UEIPAddressPoolInformationFields{}
 	f.addIEs(children)
@@ -95,7 +104,28 @@ func (f *UEIPAddressPoolInformationFields) MarshalLen() int {
 	if f == nil {
 		return 0
 	}
-	return f.IE().MarshalLen() - 4
+	var n int
+	for _, c := range f.UEIPAddressPoolIdentity {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	n += f.NetworkInstance.MarshalLen()
+	for _, c := range f.SNSSAI {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	n += f.IPVersion.MarshalLen()
+	for _, c := range f.OtherIEs {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	return n
 }
 
 // MarshalTo encodes the value in table order without modifying the receiver.
@@ -103,7 +133,36 @@ func (f *UEIPAddressPoolInformationFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	return marshalGroupedFields(f.IE(), b)
+	if err := f.validateFields(); err != nil {
+		return err
+	}
+	e := groupEncoder{typ: UEIPAddressPoolInformation}
+	if err := f.encodeChildren(&e); err != nil {
+		return err
+	}
+	if err := e.destination(b); err != nil {
+		return err
+	}
+	return f.encodeChildren(&e)
+}
+
+func (f *UEIPAddressPoolInformationFields) encodeChildren(e *groupEncoder) error {
+	if err := e.add(f.UEIPAddressPoolIdentity...); err != nil {
+		return err
+	}
+	if err := e.add(f.NetworkInstance); err != nil {
+		return err
+	}
+	if err := e.add(f.SNSSAI...); err != nil {
+		return err
+	}
+	if err := e.add(f.IPVersion); err != nil {
+		return err
+	}
+	if err := e.add(f.OtherIEs...); err != nil {
+		return extraChildError(err, f.children(), len(f.OtherIEs))
+	}
+	return nil
 }
 
 func (f *UEIPAddressPoolInformationFields) children() []*IE {

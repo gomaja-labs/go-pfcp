@@ -42,7 +42,7 @@ func (i *IE) UpdateFAR() (*UpdateFARFields, error) {
 	}
 	children, err := groupedChildren(i)
 	if err != nil {
-		return nil, withDecodePath(i.Type, err)
+		return nil, err
 	}
 	f := &UpdateFARFields{}
 	f.addIEs(children)
@@ -55,53 +55,62 @@ func (f *UpdateFARFields) IE() *IE {
 	if f == nil {
 		return newInvalidIE(UpdateFAR, ErrIENotFound)
 	}
-	if err := validateField(FARID, f.FARID); err != nil {
-		return newInvalidIE(UpdateFAR, err)
-	}
-	if err := validateField(ApplyAction, f.ApplyAction); err != nil {
-		return newInvalidIE(UpdateFAR, err)
-	}
-	if err := validateField(UpdateForwardingParameters, f.UpdateForwardingParameters); err != nil {
-		return newInvalidIE(UpdateFAR, err)
-	}
-	if err := validateField(UpdateDuplicatingParameters, f.UpdateDuplicatingParameters...); err != nil {
-		return newInvalidIE(UpdateFAR, err)
-	}
-	if err := validateField(RedundantTransmissionForwardingParameters, f.RedundantTransmissionForwardingParameters); err != nil {
-		return newInvalidIE(UpdateFAR, err)
-	}
-	if err := validateField(BARID, f.BARID); err != nil {
-		return newInvalidIE(UpdateFAR, err)
-	}
-	if err := validateField(AddMBSUnicastParameters, f.AddMBSUnicastParameters...); err != nil {
-		return newInvalidIE(UpdateFAR, err)
-	}
-	if err := validateField(RemoveMBSUnicastParameters, f.RemoveMBSUnicastParameters...); err != nil {
+	if err := f.validateFields(); err != nil {
 		return newInvalidIE(UpdateFAR, err)
 	}
 	return NewUpdateFAR(f.children()...)
 }
 
+func (f *UpdateFARFields) validateFields() error {
+	if err := validateField(FARID, f.FARID); err != nil {
+		return err
+	}
+	if err := validateField(ApplyAction, f.ApplyAction); err != nil {
+		return err
+	}
+	if err := validateField(UpdateForwardingParameters, f.UpdateForwardingParameters); err != nil {
+		return err
+	}
+	if err := validateField(UpdateDuplicatingParameters, f.UpdateDuplicatingParameters...); err != nil {
+		return err
+	}
+	if err := validateField(RedundantTransmissionForwardingParameters, f.RedundantTransmissionForwardingParameters); err != nil {
+		return err
+	}
+	if err := validateField(BARID, f.BARID); err != nil {
+		return err
+	}
+	if err := validateField(AddMBSUnicastParameters, f.AddMBSUnicastParameters...); err != nil {
+		return err
+	}
+	if err := validateField(RemoveMBSUnicastParameters, f.RemoveMBSUnicastParameters...); err != nil {
+		return err
+	}
+	return nil
+}
+
 // ParseUpdateFARFields decodes the value (concatenated child IEs, without a parent header).
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseUpdateFARFields(b []byte) (*UpdateFARFields, error) {
-	f := &UpdateFARFields{}
-	if err := f.UnmarshalBinary(b); err != nil {
+	children, err := parseGroupedFields(UpdateFAR, b, false)
+	if err != nil {
 		return nil, err
 	}
+	f := &UpdateFARFields{}
+	f.addIEs(children)
 	return f, nil
 }
 
 // UnmarshalBinary replaces the fields with decoded children, accepting any order.
 // A decoding error leaves the receiver unchanged.
-// Decoding borrows b; keep b unchanged while the fields are in use.
+// All retained children own their input octets.
 func (f *UpdateFARFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	children, err := parseGroupedFields(UpdateFAR, b)
+	children, err := parseGroupedFields(UpdateFAR, b, true)
 	if err != nil {
-		return withDecodePath(UpdateFAR, err)
+		return err
 	}
 	*f = UpdateFARFields{}
 	f.addIEs(children)
@@ -113,7 +122,37 @@ func (f *UpdateFARFields) MarshalLen() int {
 	if f == nil {
 		return 0
 	}
-	return f.IE().MarshalLen() - 4
+	var n int
+	n += f.FARID.MarshalLen()
+	n += f.ApplyAction.MarshalLen()
+	n += f.UpdateForwardingParameters.MarshalLen()
+	for _, c := range f.UpdateDuplicatingParameters {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	n += f.RedundantTransmissionForwardingParameters.MarshalLen()
+	n += f.BARID.MarshalLen()
+	for _, c := range f.AddMBSUnicastParameters {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	for _, c := range f.RemoveMBSUnicastParameters {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	for _, c := range f.OtherIEs {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	return n
 }
 
 // MarshalTo encodes the value in table order without modifying the receiver.
@@ -121,7 +160,48 @@ func (f *UpdateFARFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	return marshalGroupedFields(f.IE(), b)
+	if err := f.validateFields(); err != nil {
+		return err
+	}
+	e := groupEncoder{typ: UpdateFAR}
+	if err := f.encodeChildren(&e); err != nil {
+		return err
+	}
+	if err := e.destination(b); err != nil {
+		return err
+	}
+	return f.encodeChildren(&e)
+}
+
+func (f *UpdateFARFields) encodeChildren(e *groupEncoder) error {
+	if err := e.add(f.FARID); err != nil {
+		return err
+	}
+	if err := e.add(f.ApplyAction); err != nil {
+		return err
+	}
+	if err := e.add(f.UpdateForwardingParameters); err != nil {
+		return err
+	}
+	if err := e.add(f.UpdateDuplicatingParameters...); err != nil {
+		return err
+	}
+	if err := e.add(f.RedundantTransmissionForwardingParameters); err != nil {
+		return err
+	}
+	if err := e.add(f.BARID); err != nil {
+		return err
+	}
+	if err := e.add(f.AddMBSUnicastParameters...); err != nil {
+		return err
+	}
+	if err := e.add(f.RemoveMBSUnicastParameters...); err != nil {
+		return err
+	}
+	if err := e.add(f.OtherIEs...); err != nil {
+		return extraChildError(err, f.children(), len(f.OtherIEs))
+	}
+	return nil
 }
 
 func (f *UpdateFARFields) children() []*IE {

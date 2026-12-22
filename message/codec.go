@@ -6,6 +6,7 @@ package message
 
 import (
 	"encoding/binary"
+	"errors"
 	"io"
 
 	"github.com/gomaja-labs/go-pfcp/ie"
@@ -31,20 +32,53 @@ func marshalMessage(m messageFields) ([]byte, error) {
 	return b, nil
 }
 
-func messageLen(h *Header, ies []*ie.IE) int {
-	if h == nil {
-		return 0
+// OrderedIEs returns a new slice of the current non-nil IE pointers in
+// encoding order. Editing an IE changes the message. Nil, header-only and
+// external messages without a field traversal return nil.
+func OrderedIEs(m Message) []*ie.IE {
+	v, ok := m.(interface {
+		messageHeader() *Header
+		messageIEs() []*ie.IE
+	})
+	if !ok || v.messageHeader() == nil {
+		return nil
 	}
-	n := 8
-	if h.HasSEID() {
-		n += 8
+	ies := v.messageIEs()
+	if len(ies) == 0 {
+		return nil
 	}
+	return orderedIEs(v.messageHeader(), ies)
+}
+
+// wireOrder tracks the unconsumed TLVs of a received ordering template.
+// Nil means no template or a mismatch. A non-nil empty suffix is an exact
+// match only after the last current IE has been checked.
+type wireOrder []byte
+
+func (o *wireOrder) take(t ie.IEType) {
+	b := *o
+	if len(b) < 4 || ie.IEType(binary.BigEndian.Uint16(b)) != t {
+		*o = nil
+		return
+	}
+	n := 4 + int(binary.BigEndian.Uint16(b[2:4]))
+	if n > len(b) {
+		*o = nil
+		return
+	}
+	*o = b[n:]
+}
+
+func (o wireOrder) matches(ies []*ie.IE) bool {
 	for _, i := range ies {
+		if o == nil {
+			return false
+		}
 		if i != nil {
-			n += i.MarshalLen()
+			o.take(i.Type)
 		}
 	}
-	return n
+	return o != nil && len(o) == 0
 }
 
 // orderedIEs uses the received top-level type order as a template. Within a
@@ -53,9 +87,13 @@ func messageLen(h *Header, ies []*ie.IE) int {
 // all values are encoded from the current exported IE fields.
 // TS 29.244 V20.2.0 clauses 7.2.1 and 7.2.3.4.
 func orderedIEs(h *Header, ies []*ie.IE) []*ie.IE {
-	if len(h.Payload) == 0 {
+	if len(h.Payload) == 0 || wireOrder(h.Payload).matches(ies) {
 		return ies
 	}
+	return mergeIEs(h, ies)
+}
+
+func mergeIEs(h *Header, ies []*ie.IE) []*ie.IE {
 	queues := make(map[ie.IEType][]*ie.IE)
 	for _, i := range ies {
 		if i != nil {
@@ -90,65 +128,67 @@ func orderedIEs(h *Header, ies []*ie.IE) []*ie.IE {
 	return result
 }
 
-func marshalMessageTo(h *Header, expected uint8, ies []*ie.IE, b []byte) error {
+type messageEncoder struct {
+	dst    []byte
+	offset int
+	start  int
+}
+
+func marshalMessageTo(h *Header, expected uint8, n int, b []byte) (messageEncoder, error) {
 	if h == nil {
-		return ErrNilMessage
+		return messageEncoder{}, ErrNilMessage
 	}
 	if h.Type != expected {
-		return ErrInvalidHeader
+		return messageEncoder{}, ErrInvalidHeader
 	}
 	// TS 29.244 V20.2.0 clause 7.4.4.7 also applies to Generic.
-	if expected == MsgTypeVersionNotSupportedResponse && (len(h.Payload) != 0 || len(ies) != 0) {
-		return ErrInvalidLength
+	if expected == MsgTypeVersionNotSupportedResponse && (len(h.Payload) != 0 || n != 8) {
+		return messageEncoder{}, ErrInvalidLength
 	}
-	n := messageLen(h, ies)
-	if n-4 > 0xffff {
-		return ErrInvalidLength
+	if err := h.validateFrame(n, false); err != nil {
+		return messageEncoder{}, err
 	}
 	if len(b) < n {
-		return io.ErrShortBuffer
+		return messageEncoder{}, io.ErrShortBuffer
 	}
-	// Validate before encoding any IEs and do not trust the stale payload length.
-	frame := *h
-	frame.Payload = nil
-	frame.Flags &^= 4
-	if err := frame.validate(); err != nil {
-		return err
-	}
-	payload := make([]byte, n-frame.MarshalLen())
-	offset := 0
-	for _, i := range orderedIEs(h, ies) {
+	start := h.headerLen()
+	h.writeHeader(b[:start], n)
+	return messageEncoder{dst: b[:n:n], offset: start, start: start}, nil
+}
+
+func (e *messageEncoder) write(ies ...*ie.IE) error {
+	for _, i := range ies {
 		if i == nil {
 			continue
 		}
-		size := i.MarshalLen()
-		if err := i.MarshalTo(payload[offset : offset+size]); err != nil {
+		if err := i.MarshalTo(e.dst[e.offset:]); err != nil {
+			var enc *ie.EncodeError
+			if errors.As(err, &enc) {
+				enc.Offset += e.offset
+				enc.HasLocation = true
+				if len(enc.Path) == 0 {
+					for b := e.dst[e.start:e.offset]; len(b) > 0; {
+						if ie.IEType(binary.BigEndian.Uint16(b)) == i.Type {
+							enc.Occurrence++
+						}
+						b = b[4+int(binary.BigEndian.Uint16(b[2:4])):]
+					}
+				}
+			}
 			return err
 		}
-		offset += size
-	}
-	frame.Payload = payload
-	if err := frame.MarshalTo(b); err != nil {
-		return err
+		e.offset += 4 + int(binary.BigEndian.Uint16(e.dst[e.offset+2:]))
 	}
 	return nil
 }
 
-func parseMessageHeader(b []byte, expected uint8) (*Header, error) {
-	h, err := ParseHeader(b)
-	if err != nil {
-		return nil, err
+func appendIEs(dst []*ie.IE, ies ...*ie.IE) []*ie.IE {
+	for _, i := range ies {
+		if i != nil {
+			dst = append(dst, i)
+		}
 	}
-	if err := h.validate(); err != nil {
-		return nil, err
-	}
-	if expected != 0 && h.Type != expected {
-		return nil, ErrInvalidHeader
-	}
-	if h.Type == MsgTypeVersionNotSupportedResponse && len(h.Payload) != 0 {
-		return nil, ErrInvalidLength
-	}
-	return h, nil
+	return dst
 }
 
 // assignIE retains additional occurrences without changing the public field
@@ -164,10 +204,17 @@ func assignIE(dst **ie.IE, value *ie.IE, extras *[]*ie.IE) {
 
 // validateField checks named children against the defining content table.
 // OtherIEs has no type restriction (TS 29.244 V20.2.0 clauses 7.6.9 and 7.6.10).
-func validateField(expected ie.IEType, children ...*ie.IE) error {
+// Consume matching TLVs here so an unchanged message needs no combined slice.
+func (o *wireOrder) validateField(expected ie.IEType, children ...*ie.IE) error {
 	for _, child := range children {
-		if child != nil && child.Type != expected {
+		if child == nil {
+			continue
+		}
+		if child.Type != expected {
 			return &ie.InvalidTypeError{Type: child.Type}
+		}
+		if *o != nil {
+			o.take(expected)
 		}
 	}
 	return nil

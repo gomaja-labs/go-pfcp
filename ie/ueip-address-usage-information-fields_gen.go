@@ -42,7 +42,7 @@ func (i *IE) UEIPAddressUsageInformation() (*UEIPAddressUsageInformationFields, 
 	}
 	children, err := groupedChildren(i)
 	if err != nil {
-		return nil, withDecodePath(i.Type, err)
+		return nil, err
 	}
 	f := &UEIPAddressUsageInformationFields{}
 	f.addIEs(children)
@@ -55,50 +55,59 @@ func (f *UEIPAddressUsageInformationFields) IE() *IE {
 	if f == nil {
 		return newInvalidIE(UEIPAddressUsageInformation, ErrIENotFound)
 	}
-	if err := validateField(SequenceNumber, f.UEIPAddressUsageSequenceNumber); err != nil {
-		return newInvalidIE(UEIPAddressUsageInformation, err)
-	}
-	if err := validateField(Metric, f.UEIPAddressUsageMetric); err != nil {
-		return newInvalidIE(UEIPAddressUsageInformation, err)
-	}
-	if err := validateField(ValidityTimer, f.ValidityTimer); err != nil {
-		return newInvalidIE(UEIPAddressUsageInformation, err)
-	}
-	if err := validateField(NumberOfUEIPAddresses, f.NumberOfUEIPAddresses); err != nil {
-		return newInvalidIE(UEIPAddressUsageInformation, err)
-	}
-	if err := validateField(NetworkInstance, f.NetworkInstance); err != nil {
-		return newInvalidIE(UEIPAddressUsageInformation, err)
-	}
-	if err := validateField(UEIPAddressPoolIdentity, f.UEIPAddressPoolId); err != nil {
-		return newInvalidIE(UEIPAddressUsageInformation, err)
-	}
-	if err := validateField(SNSSAI, f.SNSSAI); err != nil {
+	if err := f.validateFields(); err != nil {
 		return newInvalidIE(UEIPAddressUsageInformation, err)
 	}
 	return NewUEIPAddressUsageInformation(f.children()...)
 }
 
+func (f *UEIPAddressUsageInformationFields) validateFields() error {
+	if err := validateField(SequenceNumber, f.UEIPAddressUsageSequenceNumber); err != nil {
+		return err
+	}
+	if err := validateField(Metric, f.UEIPAddressUsageMetric); err != nil {
+		return err
+	}
+	if err := validateField(ValidityTimer, f.ValidityTimer); err != nil {
+		return err
+	}
+	if err := validateField(NumberOfUEIPAddresses, f.NumberOfUEIPAddresses); err != nil {
+		return err
+	}
+	if err := validateField(NetworkInstance, f.NetworkInstance); err != nil {
+		return err
+	}
+	if err := validateField(UEIPAddressPoolIdentity, f.UEIPAddressPoolId); err != nil {
+		return err
+	}
+	if err := validateField(SNSSAI, f.SNSSAI); err != nil {
+		return err
+	}
+	return nil
+}
+
 // ParseUEIPAddressUsageInformationFields decodes the value (concatenated child IEs, without a parent header).
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseUEIPAddressUsageInformationFields(b []byte) (*UEIPAddressUsageInformationFields, error) {
-	f := &UEIPAddressUsageInformationFields{}
-	if err := f.UnmarshalBinary(b); err != nil {
+	children, err := parseGroupedFields(UEIPAddressUsageInformation, b, false)
+	if err != nil {
 		return nil, err
 	}
+	f := &UEIPAddressUsageInformationFields{}
+	f.addIEs(children)
 	return f, nil
 }
 
 // UnmarshalBinary replaces the fields with decoded children, accepting any order.
 // A decoding error leaves the receiver unchanged.
-// Decoding borrows b; keep b unchanged while the fields are in use.
+// All retained children own their input octets.
 func (f *UEIPAddressUsageInformationFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	children, err := parseGroupedFields(UEIPAddressUsageInformation, b)
+	children, err := parseGroupedFields(UEIPAddressUsageInformation, b, true)
 	if err != nil {
-		return withDecodePath(UEIPAddressUsageInformation, err)
+		return err
 	}
 	*f = UEIPAddressUsageInformationFields{}
 	f.addIEs(children)
@@ -110,7 +119,21 @@ func (f *UEIPAddressUsageInformationFields) MarshalLen() int {
 	if f == nil {
 		return 0
 	}
-	return f.IE().MarshalLen() - 4
+	var n int
+	n += f.UEIPAddressUsageSequenceNumber.MarshalLen()
+	n += f.UEIPAddressUsageMetric.MarshalLen()
+	n += f.ValidityTimer.MarshalLen()
+	n += f.NumberOfUEIPAddresses.MarshalLen()
+	n += f.NetworkInstance.MarshalLen()
+	n += f.UEIPAddressPoolId.MarshalLen()
+	n += f.SNSSAI.MarshalLen()
+	for _, c := range f.OtherIEs {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	return n
 }
 
 // MarshalTo encodes the value in table order without modifying the receiver.
@@ -118,7 +141,45 @@ func (f *UEIPAddressUsageInformationFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	return marshalGroupedFields(f.IE(), b)
+	if err := f.validateFields(); err != nil {
+		return err
+	}
+	e := groupEncoder{typ: UEIPAddressUsageInformation}
+	if err := f.encodeChildren(&e); err != nil {
+		return err
+	}
+	if err := e.destination(b); err != nil {
+		return err
+	}
+	return f.encodeChildren(&e)
+}
+
+func (f *UEIPAddressUsageInformationFields) encodeChildren(e *groupEncoder) error {
+	if err := e.add(f.UEIPAddressUsageSequenceNumber); err != nil {
+		return err
+	}
+	if err := e.add(f.UEIPAddressUsageMetric); err != nil {
+		return err
+	}
+	if err := e.add(f.ValidityTimer); err != nil {
+		return err
+	}
+	if err := e.add(f.NumberOfUEIPAddresses); err != nil {
+		return err
+	}
+	if err := e.add(f.NetworkInstance); err != nil {
+		return err
+	}
+	if err := e.add(f.UEIPAddressPoolId); err != nil {
+		return err
+	}
+	if err := e.add(f.SNSSAI); err != nil {
+		return err
+	}
+	if err := e.add(f.OtherIEs...); err != nil {
+		return extraChildError(err, f.children(), len(f.OtherIEs))
+	}
+	return nil
 }
 
 func (f *UEIPAddressUsageInformationFields) children() []*IE {

@@ -40,7 +40,7 @@ func (i *IE) EthernetPacketFilter() (*EthernetPacketFilterFields, error) {
 	}
 	children, err := groupedChildren(i)
 	if err != nil {
-		return nil, withDecodePath(i.Type, err)
+		return nil, err
 	}
 	f := &EthernetPacketFilterFields{}
 	f.addIEs(children)
@@ -53,50 +53,59 @@ func (f *EthernetPacketFilterFields) IE() *IE {
 	if f == nil {
 		return newInvalidIE(EthernetPacketFilter, ErrIENotFound)
 	}
-	if err := validateField(EthernetFilterID, f.EthernetFilterID); err != nil {
-		return newInvalidIE(EthernetPacketFilter, err)
-	}
-	if err := validateField(EthernetFilterProperties, f.EthernetFilterProperties); err != nil {
-		return newInvalidIE(EthernetPacketFilter, err)
-	}
-	if err := validateField(MACAddress, f.MACAddress...); err != nil {
-		return newInvalidIE(EthernetPacketFilter, err)
-	}
-	if err := validateField(Ethertype, f.Ethertype); err != nil {
-		return newInvalidIE(EthernetPacketFilter, err)
-	}
-	if err := validateField(CTAG, f.CTAG); err != nil {
-		return newInvalidIE(EthernetPacketFilter, err)
-	}
-	if err := validateField(STAG, f.STAG); err != nil {
-		return newInvalidIE(EthernetPacketFilter, err)
-	}
-	if err := validateField(SDFFilter, f.SDFFilter...); err != nil {
+	if err := f.validateFields(); err != nil {
 		return newInvalidIE(EthernetPacketFilter, err)
 	}
 	return NewEthernetPacketFilter(f.children()...)
 }
 
+func (f *EthernetPacketFilterFields) validateFields() error {
+	if err := validateField(EthernetFilterID, f.EthernetFilterID); err != nil {
+		return err
+	}
+	if err := validateField(EthernetFilterProperties, f.EthernetFilterProperties); err != nil {
+		return err
+	}
+	if err := validateField(MACAddress, f.MACAddress...); err != nil {
+		return err
+	}
+	if err := validateField(Ethertype, f.Ethertype); err != nil {
+		return err
+	}
+	if err := validateField(CTAG, f.CTAG); err != nil {
+		return err
+	}
+	if err := validateField(STAG, f.STAG); err != nil {
+		return err
+	}
+	if err := validateField(SDFFilter, f.SDFFilter...); err != nil {
+		return err
+	}
+	return nil
+}
+
 // ParseEthernetPacketFilterFields decodes the value (concatenated child IEs, without a parent header).
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseEthernetPacketFilterFields(b []byte) (*EthernetPacketFilterFields, error) {
-	f := &EthernetPacketFilterFields{}
-	if err := f.UnmarshalBinary(b); err != nil {
+	children, err := parseGroupedFields(EthernetPacketFilter, b, false)
+	if err != nil {
 		return nil, err
 	}
+	f := &EthernetPacketFilterFields{}
+	f.addIEs(children)
 	return f, nil
 }
 
 // UnmarshalBinary replaces the fields with decoded children, accepting any order.
 // A decoding error leaves the receiver unchanged.
-// Decoding borrows b; keep b unchanged while the fields are in use.
+// All retained children own their input octets.
 func (f *EthernetPacketFilterFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	children, err := parseGroupedFields(EthernetPacketFilter, b)
+	children, err := parseGroupedFields(EthernetPacketFilter, b, true)
 	if err != nil {
-		return withDecodePath(EthernetPacketFilter, err)
+		return err
 	}
 	*f = EthernetPacketFilterFields{}
 	f.addIEs(children)
@@ -108,7 +117,31 @@ func (f *EthernetPacketFilterFields) MarshalLen() int {
 	if f == nil {
 		return 0
 	}
-	return f.IE().MarshalLen() - 4
+	var n int
+	n += f.EthernetFilterID.MarshalLen()
+	n += f.EthernetFilterProperties.MarshalLen()
+	for _, c := range f.MACAddress {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	n += f.Ethertype.MarshalLen()
+	n += f.CTAG.MarshalLen()
+	n += f.STAG.MarshalLen()
+	for _, c := range f.SDFFilter {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	for _, c := range f.OtherIEs {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	return n
 }
 
 // MarshalTo encodes the value in table order without modifying the receiver.
@@ -116,7 +149,45 @@ func (f *EthernetPacketFilterFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	return marshalGroupedFields(f.IE(), b)
+	if err := f.validateFields(); err != nil {
+		return err
+	}
+	e := groupEncoder{typ: EthernetPacketFilter}
+	if err := f.encodeChildren(&e); err != nil {
+		return err
+	}
+	if err := e.destination(b); err != nil {
+		return err
+	}
+	return f.encodeChildren(&e)
+}
+
+func (f *EthernetPacketFilterFields) encodeChildren(e *groupEncoder) error {
+	if err := e.add(f.EthernetFilterID); err != nil {
+		return err
+	}
+	if err := e.add(f.EthernetFilterProperties); err != nil {
+		return err
+	}
+	if err := e.add(f.MACAddress...); err != nil {
+		return err
+	}
+	if err := e.add(f.Ethertype); err != nil {
+		return err
+	}
+	if err := e.add(f.CTAG); err != nil {
+		return err
+	}
+	if err := e.add(f.STAG); err != nil {
+		return err
+	}
+	if err := e.add(f.SDFFilter...); err != nil {
+		return err
+	}
+	if err := e.add(f.OtherIEs...); err != nil {
+		return extraChildError(err, f.children(), len(f.OtherIEs))
+	}
+	return nil
 }
 
 func (f *EthernetPacketFilterFields) children() []*IE {

@@ -110,7 +110,7 @@ func ParseRedirectInformationFields(b []byte) (*RedirectInformationFields, error
 }
 
 // UnmarshalBinary decodes addresses and port and ignores extension octets.
-// Decoding may borrow b; keep b unchanged while the result is in use.
+// The decoded fields retain no references to b.
 func (f *RedirectInformationFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound

@@ -2,7 +2,11 @@
 
 package message
 
-import "github.com/gomaja-labs/go-pfcp/ie"
+import (
+	"log/slog"
+
+	"github.com/gomaja-labs/go-pfcp/ie"
+)
 
 // AssociationReleaseResponse represents PFCP Association Release Response.
 // TS 29.244 V20.2.0 Table 7.4.4.6-1, clause 7.4.4.6.
@@ -34,20 +38,34 @@ func (m *AssociationReleaseResponse) MarshalTo(b []byte) error {
 	if m == nil || m.Header == nil {
 		return ErrNilMessage
 	}
-	if err := validateField(ie.NodeID, m.NodeID); err != nil {
+	order := wireOrder(m.Header.Payload)
+	if err := order.validateField(ie.NodeID, m.NodeID); err != nil {
 		return err
 	}
-	if err := validateField(ie.Cause, m.Cause); err != nil {
+	if err := order.validateField(ie.Cause, m.Cause); err != nil {
 		return err
 	}
-	return marshalMessageTo(m.Header, MsgTypeAssociationReleaseResponse, m.messageIEs(), b)
+	e, err := marshalMessageTo(m.Header, MsgTypeAssociationReleaseResponse, m.MarshalLen(), b)
+	if err != nil {
+		return err
+	}
+	if len(m.Header.Payload) != 0 && !order.matches(m.OtherIEs) {
+		return e.write(mergeIEs(m.Header, m.messageIEs())...)
+	}
+	if err := e.write(m.NodeID); err != nil {
+		return err
+	}
+	if err := e.write(m.Cause); err != nil {
+		return err
+	}
+	return e.write(m.OtherIEs...)
 }
 
 // ParseAssociationReleaseResponse decodes one complete PFCP Association Release Response frame.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseAssociationReleaseResponse(b []byte) (*AssociationReleaseResponse, error) {
 	m := &AssociationReleaseResponse{}
-	if err := m.UnmarshalBinary(b); err != nil {
+	if err := decodeTyped(m, b, MsgTypeAssociationReleaseResponse, false); err != nil {
 		return nil, err
 	}
 	return m, nil
@@ -55,22 +73,17 @@ func ParseAssociationReleaseResponse(b []byte) (*AssociationReleaseResponse, err
 
 // UnmarshalBinary replaces the message with one decoded frame. IE presence and
 // conditional applicability remain the application's responsibility.
-// Decoding borrows b; keep b unchanged while the message is in use.
+// All retained octets are copied. A failed decode leaves the receiver unchanged.
 func (m *AssociationReleaseResponse) UnmarshalBinary(b []byte) error {
 	if m == nil {
 		return ErrNilMessage
 	}
-	h, err := parseMessageHeader(b, MsgTypeAssociationReleaseResponse)
-	if err != nil {
-		return err
-	}
-	ies, err := ie.ParseMessageIEs(h.Payload)
-	if err != nil {
-		return err
-	}
+	return decodeTyped(m, b, MsgTypeAssociationReleaseResponse, true)
+}
+
+func (m *AssociationReleaseResponse) setFrame(h *Header, ies []*ie.IE) {
 	*m = AssociationReleaseResponse{Header: h}
 	m.addIEs(ies)
-	return nil
 }
 
 // MarshalLen returns the encoded size, or zero for a nil message/header.
@@ -78,7 +91,16 @@ func (m *AssociationReleaseResponse) MarshalLen() int {
 	if m == nil || m.Header == nil {
 		return 0
 	}
-	return messageLen(m.Header, m.messageIEs())
+	n := m.Header.headerLen()
+	n += m.NodeID.MarshalLen()
+	n += m.Cause.MarshalLen()
+	for _, i := range m.OtherIEs {
+		n += i.MarshalLen()
+		if n > maxFrameSize {
+			return n
+		}
+	}
+	return n
 }
 
 // MessageTypeName returns the message's specification name.
@@ -179,14 +201,37 @@ func (m *AssociationReleaseResponse) String() string {
 	return m.Header.String()
 }
 
-func (m *AssociationReleaseResponse) messageIEs() []*ie.IE {
+// LogValue returns the header metadata and top-level IE count.
+func (m *AssociationReleaseResponse) LogValue() slog.Value {
+	if m == nil {
+		return slog.Value{}
+	}
+	return messageLog(m.Header, m.ieCount())
+}
+
+func (m *AssociationReleaseResponse) messageHeader() *Header {
 	if m == nil {
 		return nil
 	}
-	var ies []*ie.IE
-	ies = append(ies, m.NodeID)
-	ies = append(ies, m.Cause)
-	return append(ies, m.OtherIEs...)
+	return m.Header
+}
+
+func (m *AssociationReleaseResponse) ieCount() int {
+	n := countIEs(m.OtherIEs)
+	if m.NodeID != nil {
+		n++
+	}
+	if m.Cause != nil {
+		n++
+	}
+	return n
+}
+
+func (m *AssociationReleaseResponse) messageIEs() []*ie.IE {
+	ies := make([]*ie.IE, 0, m.ieCount())
+	ies = appendIEs(ies, m.NodeID)
+	ies = appendIEs(ies, m.Cause)
+	return appendIEs(ies, m.OtherIEs...)
 }
 
 func (m *AssociationReleaseResponse) addIEs(ies []*ie.IE) {

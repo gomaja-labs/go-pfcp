@@ -36,7 +36,7 @@ func (i *IE) OverloadControlInformation() (*OverloadControlInformationFields, er
 	}
 	children, err := groupedChildren(i)
 	if err != nil {
-		return nil, withDecodePath(i.Type, err)
+		return nil, err
 	}
 	f := &OverloadControlInformationFields{}
 	f.addIEs(children)
@@ -49,41 +49,50 @@ func (f *OverloadControlInformationFields) IE() *IE {
 	if f == nil {
 		return newInvalidIE(OverloadControlInformation, ErrIENotFound)
 	}
-	if err := validateField(SequenceNumber, f.OverloadControlSequenceNumber); err != nil {
-		return newInvalidIE(OverloadControlInformation, err)
-	}
-	if err := validateField(Metric, f.OverloadReductionMetric); err != nil {
-		return newInvalidIE(OverloadControlInformation, err)
-	}
-	if err := validateField(Timer, f.PeriodOfValidity); err != nil {
-		return newInvalidIE(OverloadControlInformation, err)
-	}
-	if err := validateField(OCIFlags, f.OverloadControlInformationFlags); err != nil {
+	if err := f.validateFields(); err != nil {
 		return newInvalidIE(OverloadControlInformation, err)
 	}
 	return NewOverloadControlInformation(f.children()...)
 }
 
+func (f *OverloadControlInformationFields) validateFields() error {
+	if err := validateField(SequenceNumber, f.OverloadControlSequenceNumber); err != nil {
+		return err
+	}
+	if err := validateField(Metric, f.OverloadReductionMetric); err != nil {
+		return err
+	}
+	if err := validateField(Timer, f.PeriodOfValidity); err != nil {
+		return err
+	}
+	if err := validateField(OCIFlags, f.OverloadControlInformationFlags); err != nil {
+		return err
+	}
+	return nil
+}
+
 // ParseOverloadControlInformationFields decodes the value (concatenated child IEs, without a parent header).
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseOverloadControlInformationFields(b []byte) (*OverloadControlInformationFields, error) {
-	f := &OverloadControlInformationFields{}
-	if err := f.UnmarshalBinary(b); err != nil {
+	children, err := parseGroupedFields(OverloadControlInformation, b, false)
+	if err != nil {
 		return nil, err
 	}
+	f := &OverloadControlInformationFields{}
+	f.addIEs(children)
 	return f, nil
 }
 
 // UnmarshalBinary replaces the fields with decoded children, accepting any order.
 // A decoding error leaves the receiver unchanged.
-// Decoding borrows b; keep b unchanged while the fields are in use.
+// All retained children own their input octets.
 func (f *OverloadControlInformationFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	children, err := parseGroupedFields(OverloadControlInformation, b)
+	children, err := parseGroupedFields(OverloadControlInformation, b, true)
 	if err != nil {
-		return withDecodePath(OverloadControlInformation, err)
+		return err
 	}
 	*f = OverloadControlInformationFields{}
 	f.addIEs(children)
@@ -95,7 +104,18 @@ func (f *OverloadControlInformationFields) MarshalLen() int {
 	if f == nil {
 		return 0
 	}
-	return f.IE().MarshalLen() - 4
+	var n int
+	n += f.OverloadControlSequenceNumber.MarshalLen()
+	n += f.OverloadReductionMetric.MarshalLen()
+	n += f.PeriodOfValidity.MarshalLen()
+	n += f.OverloadControlInformationFlags.MarshalLen()
+	for _, c := range f.OtherIEs {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	return n
 }
 
 // MarshalTo encodes the value in table order without modifying the receiver.
@@ -103,7 +123,36 @@ func (f *OverloadControlInformationFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	return marshalGroupedFields(f.IE(), b)
+	if err := f.validateFields(); err != nil {
+		return err
+	}
+	e := groupEncoder{typ: OverloadControlInformation}
+	if err := f.encodeChildren(&e); err != nil {
+		return err
+	}
+	if err := e.destination(b); err != nil {
+		return err
+	}
+	return f.encodeChildren(&e)
+}
+
+func (f *OverloadControlInformationFields) encodeChildren(e *groupEncoder) error {
+	if err := e.add(f.OverloadControlSequenceNumber); err != nil {
+		return err
+	}
+	if err := e.add(f.OverloadReductionMetric); err != nil {
+		return err
+	}
+	if err := e.add(f.PeriodOfValidity); err != nil {
+		return err
+	}
+	if err := e.add(f.OverloadControlInformationFlags); err != nil {
+		return err
+	}
+	if err := e.add(f.OtherIEs...); err != nil {
+		return extraChildError(err, f.children(), len(f.OtherIEs))
+	}
+	return nil
 }
 
 func (f *OverloadControlInformationFields) children() []*IE {

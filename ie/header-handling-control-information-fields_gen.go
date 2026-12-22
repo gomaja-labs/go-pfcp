@@ -42,7 +42,7 @@ func (i *IE) HeaderHandlingControlInformation() (*HeaderHandlingControlInformati
 	}
 	children, err := groupedChildren(i)
 	if err != nil {
-		return nil, withDecodePath(i.Type, err)
+		return nil, err
 	}
 	f := &HeaderHandlingControlInformationFields{}
 	f.addIEs(children)
@@ -55,50 +55,59 @@ func (f *HeaderHandlingControlInformationFields) IE() *IE {
 	if f == nil {
 		return newInvalidIE(HeaderHandlingControlInformation, ErrIENotFound)
 	}
-	if err := validateField(HeaderHandlingControlID, f.HeaderHandlingControlID); err != nil {
-		return newInvalidIE(HeaderHandlingControlInformation, err)
-	}
-	if err := validateField(HeaderHandlingControlReference, f.HeaderHandlingControlReference); err != nil {
-		return newInvalidIE(HeaderHandlingControlInformation, err)
-	}
-	if err := validateField(HeaderHandlingAction, f.HeaderHandlingAction); err != nil {
-		return newInvalidIE(HeaderHandlingControlInformation, err)
-	}
-	if err := validateField(HeaderInformation, f.HeaderInformation); err != nil {
-		return newInvalidIE(HeaderHandlingControlInformation, err)
-	}
-	if err := validateField(HeaderValue, f.HeaderValue); err != nil {
-		return newInvalidIE(HeaderHandlingControlInformation, err)
-	}
-	if err := validateField(HeaderHandlingCondition, f.HeaderHandlingCondition); err != nil {
-		return newInvalidIE(HeaderHandlingControlInformation, err)
-	}
-	if err := validateField(ReportingEndpointID, f.HeaderHandlingReporting...); err != nil {
+	if err := f.validateFields(); err != nil {
 		return newInvalidIE(HeaderHandlingControlInformation, err)
 	}
 	return NewHeaderHandlingControlInformation(f.children()...)
 }
 
+func (f *HeaderHandlingControlInformationFields) validateFields() error {
+	if err := validateField(HeaderHandlingControlID, f.HeaderHandlingControlID); err != nil {
+		return err
+	}
+	if err := validateField(HeaderHandlingControlReference, f.HeaderHandlingControlReference); err != nil {
+		return err
+	}
+	if err := validateField(HeaderHandlingAction, f.HeaderHandlingAction); err != nil {
+		return err
+	}
+	if err := validateField(HeaderInformation, f.HeaderInformation); err != nil {
+		return err
+	}
+	if err := validateField(HeaderValue, f.HeaderValue); err != nil {
+		return err
+	}
+	if err := validateField(HeaderHandlingCondition, f.HeaderHandlingCondition); err != nil {
+		return err
+	}
+	if err := validateField(ReportingEndpointID, f.HeaderHandlingReporting...); err != nil {
+		return err
+	}
+	return nil
+}
+
 // ParseHeaderHandlingControlInformationFields decodes the value (concatenated child IEs, without a parent header).
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseHeaderHandlingControlInformationFields(b []byte) (*HeaderHandlingControlInformationFields, error) {
-	f := &HeaderHandlingControlInformationFields{}
-	if err := f.UnmarshalBinary(b); err != nil {
+	children, err := parseGroupedFields(HeaderHandlingControlInformation, b, false)
+	if err != nil {
 		return nil, err
 	}
+	f := &HeaderHandlingControlInformationFields{}
+	f.addIEs(children)
 	return f, nil
 }
 
 // UnmarshalBinary replaces the fields with decoded children, accepting any order.
 // A decoding error leaves the receiver unchanged.
-// Decoding borrows b; keep b unchanged while the fields are in use.
+// All retained children own their input octets.
 func (f *HeaderHandlingControlInformationFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	children, err := parseGroupedFields(HeaderHandlingControlInformation, b)
+	children, err := parseGroupedFields(HeaderHandlingControlInformation, b, true)
 	if err != nil {
-		return withDecodePath(HeaderHandlingControlInformation, err)
+		return err
 	}
 	*f = HeaderHandlingControlInformationFields{}
 	f.addIEs(children)
@@ -110,7 +119,26 @@ func (f *HeaderHandlingControlInformationFields) MarshalLen() int {
 	if f == nil {
 		return 0
 	}
-	return f.IE().MarshalLen() - 4
+	var n int
+	n += f.HeaderHandlingControlID.MarshalLen()
+	n += f.HeaderHandlingControlReference.MarshalLen()
+	n += f.HeaderHandlingAction.MarshalLen()
+	n += f.HeaderInformation.MarshalLen()
+	n += f.HeaderValue.MarshalLen()
+	n += f.HeaderHandlingCondition.MarshalLen()
+	for _, c := range f.HeaderHandlingReporting {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	for _, c := range f.OtherIEs {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	return n
 }
 
 // MarshalTo encodes the value in table order without modifying the receiver.
@@ -118,7 +146,45 @@ func (f *HeaderHandlingControlInformationFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	return marshalGroupedFields(f.IE(), b)
+	if err := f.validateFields(); err != nil {
+		return err
+	}
+	e := groupEncoder{typ: HeaderHandlingControlInformation}
+	if err := f.encodeChildren(&e); err != nil {
+		return err
+	}
+	if err := e.destination(b); err != nil {
+		return err
+	}
+	return f.encodeChildren(&e)
+}
+
+func (f *HeaderHandlingControlInformationFields) encodeChildren(e *groupEncoder) error {
+	if err := e.add(f.HeaderHandlingControlID); err != nil {
+		return err
+	}
+	if err := e.add(f.HeaderHandlingControlReference); err != nil {
+		return err
+	}
+	if err := e.add(f.HeaderHandlingAction); err != nil {
+		return err
+	}
+	if err := e.add(f.HeaderInformation); err != nil {
+		return err
+	}
+	if err := e.add(f.HeaderValue); err != nil {
+		return err
+	}
+	if err := e.add(f.HeaderHandlingCondition); err != nil {
+		return err
+	}
+	if err := e.add(f.HeaderHandlingReporting...); err != nil {
+		return err
+	}
+	if err := e.add(f.OtherIEs...); err != nil {
+		return extraChildError(err, f.children(), len(f.OtherIEs))
+	}
+	return nil
 }
 
 func (f *HeaderHandlingControlInformationFields) children() []*IE {

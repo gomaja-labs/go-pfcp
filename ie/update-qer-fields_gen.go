@@ -56,7 +56,7 @@ func (i *IE) UpdateQER() (*UpdateQERFields, error) {
 	}
 	children, err := groupedChildren(i)
 	if err != nil {
-		return nil, withDecodePath(i.Type, err)
+		return nil, err
 	}
 	f := &UpdateQERFields{}
 	f.addIEs(children)
@@ -69,74 +69,83 @@ func (f *UpdateQERFields) IE() *IE {
 	if f == nil {
 		return newInvalidIE(UpdateQER, ErrIENotFound)
 	}
-	if err := validateField(QERID, f.QERID); err != nil {
-		return newInvalidIE(UpdateQER, err)
-	}
-	if err := validateField(QERCorrelationID, f.QERCorrelationID); err != nil {
-		return newInvalidIE(UpdateQER, err)
-	}
-	if err := validateField(GateStatus, f.GateStatus); err != nil {
-		return newInvalidIE(UpdateQER, err)
-	}
-	if err := validateField(MBR, f.MaximumBitrate); err != nil {
-		return newInvalidIE(UpdateQER, err)
-	}
-	if err := validateField(GBR, f.GuaranteedBitrate); err != nil {
-		return newInvalidIE(UpdateQER, err)
-	}
-	if err := validateField(PacketRate, f.PacketRate); err != nil {
-		return newInvalidIE(UpdateQER, err)
-	}
-	if err := validateField(DLFlowLevelMarking, f.DLFlowLevelMarking); err != nil {
-		return newInvalidIE(UpdateQER, err)
-	}
-	if err := validateField(QFI, f.QoSFlowIdentifier); err != nil {
-		return newInvalidIE(UpdateQER, err)
-	}
-	if err := validateField(RQI, f.ReflectiveQoS); err != nil {
-		return newInvalidIE(UpdateQER, err)
-	}
-	if err := validateField(PagingPolicyIndicator, f.PagingPolicyIndicator); err != nil {
-		return newInvalidIE(UpdateQER, err)
-	}
-	if err := validateField(AveragingWindow, f.AveragingWindow); err != nil {
-		return newInvalidIE(UpdateQER, err)
-	}
-	if err := validateField(QERControlIndications, f.QERControlIndications); err != nil {
-		return newInvalidIE(UpdateQER, err)
-	}
-	if err := validateField(QERIndications, f.QERIndications); err != nil {
-		return newInvalidIE(UpdateQER, err)
-	}
-	if err := validateField(PDUSetImportanceForN6UnmarkedPDUs, f.PDUSetImportanceForN6UnmarkedPDUs); err != nil {
-		return newInvalidIE(UpdateQER, err)
-	}
-	if err := validateField(SCONEThroughputAdvice, f.SCONEThroughputAdvice); err != nil {
+	if err := f.validateFields(); err != nil {
 		return newInvalidIE(UpdateQER, err)
 	}
 	return NewUpdateQER(f.children()...)
 }
 
+func (f *UpdateQERFields) validateFields() error {
+	if err := validateField(QERID, f.QERID); err != nil {
+		return err
+	}
+	if err := validateField(QERCorrelationID, f.QERCorrelationID); err != nil {
+		return err
+	}
+	if err := validateField(GateStatus, f.GateStatus); err != nil {
+		return err
+	}
+	if err := validateField(MBR, f.MaximumBitrate); err != nil {
+		return err
+	}
+	if err := validateField(GBR, f.GuaranteedBitrate); err != nil {
+		return err
+	}
+	if err := validateField(PacketRate, f.PacketRate); err != nil {
+		return err
+	}
+	if err := validateField(DLFlowLevelMarking, f.DLFlowLevelMarking); err != nil {
+		return err
+	}
+	if err := validateField(QFI, f.QoSFlowIdentifier); err != nil {
+		return err
+	}
+	if err := validateField(RQI, f.ReflectiveQoS); err != nil {
+		return err
+	}
+	if err := validateField(PagingPolicyIndicator, f.PagingPolicyIndicator); err != nil {
+		return err
+	}
+	if err := validateField(AveragingWindow, f.AveragingWindow); err != nil {
+		return err
+	}
+	if err := validateField(QERControlIndications, f.QERControlIndications); err != nil {
+		return err
+	}
+	if err := validateField(QERIndications, f.QERIndications); err != nil {
+		return err
+	}
+	if err := validateField(PDUSetImportanceForN6UnmarkedPDUs, f.PDUSetImportanceForN6UnmarkedPDUs); err != nil {
+		return err
+	}
+	if err := validateField(SCONEThroughputAdvice, f.SCONEThroughputAdvice); err != nil {
+		return err
+	}
+	return nil
+}
+
 // ParseUpdateQERFields decodes the value (concatenated child IEs, without a parent header).
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseUpdateQERFields(b []byte) (*UpdateQERFields, error) {
-	f := &UpdateQERFields{}
-	if err := f.UnmarshalBinary(b); err != nil {
+	children, err := parseGroupedFields(UpdateQER, b, false)
+	if err != nil {
 		return nil, err
 	}
+	f := &UpdateQERFields{}
+	f.addIEs(children)
 	return f, nil
 }
 
 // UnmarshalBinary replaces the fields with decoded children, accepting any order.
 // A decoding error leaves the receiver unchanged.
-// Decoding borrows b; keep b unchanged while the fields are in use.
+// All retained children own their input octets.
 func (f *UpdateQERFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	children, err := parseGroupedFields(UpdateQER, b)
+	children, err := parseGroupedFields(UpdateQER, b, true)
 	if err != nil {
-		return withDecodePath(UpdateQER, err)
+		return err
 	}
 	*f = UpdateQERFields{}
 	f.addIEs(children)
@@ -148,7 +157,29 @@ func (f *UpdateQERFields) MarshalLen() int {
 	if f == nil {
 		return 0
 	}
-	return f.IE().MarshalLen() - 4
+	var n int
+	n += f.QERID.MarshalLen()
+	n += f.QERCorrelationID.MarshalLen()
+	n += f.GateStatus.MarshalLen()
+	n += f.MaximumBitrate.MarshalLen()
+	n += f.GuaranteedBitrate.MarshalLen()
+	n += f.PacketRate.MarshalLen()
+	n += f.DLFlowLevelMarking.MarshalLen()
+	n += f.QoSFlowIdentifier.MarshalLen()
+	n += f.ReflectiveQoS.MarshalLen()
+	n += f.PagingPolicyIndicator.MarshalLen()
+	n += f.AveragingWindow.MarshalLen()
+	n += f.QERControlIndications.MarshalLen()
+	n += f.QERIndications.MarshalLen()
+	n += f.PDUSetImportanceForN6UnmarkedPDUs.MarshalLen()
+	n += f.SCONEThroughputAdvice.MarshalLen()
+	for _, c := range f.OtherIEs {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	return n
 }
 
 // MarshalTo encodes the value in table order without modifying the receiver.
@@ -156,7 +187,69 @@ func (f *UpdateQERFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	return marshalGroupedFields(f.IE(), b)
+	if err := f.validateFields(); err != nil {
+		return err
+	}
+	e := groupEncoder{typ: UpdateQER}
+	if err := f.encodeChildren(&e); err != nil {
+		return err
+	}
+	if err := e.destination(b); err != nil {
+		return err
+	}
+	return f.encodeChildren(&e)
+}
+
+func (f *UpdateQERFields) encodeChildren(e *groupEncoder) error {
+	if err := e.add(f.QERID); err != nil {
+		return err
+	}
+	if err := e.add(f.QERCorrelationID); err != nil {
+		return err
+	}
+	if err := e.add(f.GateStatus); err != nil {
+		return err
+	}
+	if err := e.add(f.MaximumBitrate); err != nil {
+		return err
+	}
+	if err := e.add(f.GuaranteedBitrate); err != nil {
+		return err
+	}
+	if err := e.add(f.PacketRate); err != nil {
+		return err
+	}
+	if err := e.add(f.DLFlowLevelMarking); err != nil {
+		return err
+	}
+	if err := e.add(f.QoSFlowIdentifier); err != nil {
+		return err
+	}
+	if err := e.add(f.ReflectiveQoS); err != nil {
+		return err
+	}
+	if err := e.add(f.PagingPolicyIndicator); err != nil {
+		return err
+	}
+	if err := e.add(f.AveragingWindow); err != nil {
+		return err
+	}
+	if err := e.add(f.QERControlIndications); err != nil {
+		return err
+	}
+	if err := e.add(f.QERIndications); err != nil {
+		return err
+	}
+	if err := e.add(f.PDUSetImportanceForN6UnmarkedPDUs); err != nil {
+		return err
+	}
+	if err := e.add(f.SCONEThroughputAdvice); err != nil {
+		return err
+	}
+	if err := e.add(f.OtherIEs...); err != nil {
+		return extraChildError(err, f.children(), len(f.OtherIEs))
+	}
+	return nil
 }
 
 func (f *UpdateQERFields) children() []*IE {

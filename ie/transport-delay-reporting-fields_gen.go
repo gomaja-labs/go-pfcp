@@ -32,7 +32,7 @@ func (i *IE) TransportDelayReporting() (*TransportDelayReportingFields, error) {
 	}
 	children, err := groupedChildren(i)
 	if err != nil {
-		return nil, withDecodePath(i.Type, err)
+		return nil, err
 	}
 	f := &TransportDelayReportingFields{}
 	f.addIEs(children)
@@ -45,35 +45,44 @@ func (f *TransportDelayReportingFields) IE() *IE {
 	if f == nil {
 		return newInvalidIE(TransportDelayReporting, ErrIENotFound)
 	}
-	if err := validateField(RemoteGTPUPeer, f.PrecedingULGTPUPeer); err != nil {
-		return newInvalidIE(TransportDelayReporting, err)
-	}
-	if err := validateField(TransportLevelMarking, f.DSCP); err != nil {
+	if err := f.validateFields(); err != nil {
 		return newInvalidIE(TransportDelayReporting, err)
 	}
 	return NewTransportDelayReporting(f.children()...)
 }
 
+func (f *TransportDelayReportingFields) validateFields() error {
+	if err := validateField(RemoteGTPUPeer, f.PrecedingULGTPUPeer); err != nil {
+		return err
+	}
+	if err := validateField(TransportLevelMarking, f.DSCP); err != nil {
+		return err
+	}
+	return nil
+}
+
 // ParseTransportDelayReportingFields decodes the value (concatenated child IEs, without a parent header).
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseTransportDelayReportingFields(b []byte) (*TransportDelayReportingFields, error) {
-	f := &TransportDelayReportingFields{}
-	if err := f.UnmarshalBinary(b); err != nil {
+	children, err := parseGroupedFields(TransportDelayReporting, b, false)
+	if err != nil {
 		return nil, err
 	}
+	f := &TransportDelayReportingFields{}
+	f.addIEs(children)
 	return f, nil
 }
 
 // UnmarshalBinary replaces the fields with decoded children, accepting any order.
 // A decoding error leaves the receiver unchanged.
-// Decoding borrows b; keep b unchanged while the fields are in use.
+// All retained children own their input octets.
 func (f *TransportDelayReportingFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	children, err := parseGroupedFields(TransportDelayReporting, b)
+	children, err := parseGroupedFields(TransportDelayReporting, b, true)
 	if err != nil {
-		return withDecodePath(TransportDelayReporting, err)
+		return err
 	}
 	*f = TransportDelayReportingFields{}
 	f.addIEs(children)
@@ -85,7 +94,16 @@ func (f *TransportDelayReportingFields) MarshalLen() int {
 	if f == nil {
 		return 0
 	}
-	return f.IE().MarshalLen() - 4
+	var n int
+	n += f.PrecedingULGTPUPeer.MarshalLen()
+	n += f.DSCP.MarshalLen()
+	for _, c := range f.OtherIEs {
+		n += c.MarshalLen()
+		if n > 65535 {
+			return n
+		}
+	}
+	return n
 }
 
 // MarshalTo encodes the value in table order without modifying the receiver.
@@ -93,7 +111,30 @@ func (f *TransportDelayReportingFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	return marshalGroupedFields(f.IE(), b)
+	if err := f.validateFields(); err != nil {
+		return err
+	}
+	e := groupEncoder{typ: TransportDelayReporting}
+	if err := f.encodeChildren(&e); err != nil {
+		return err
+	}
+	if err := e.destination(b); err != nil {
+		return err
+	}
+	return f.encodeChildren(&e)
+}
+
+func (f *TransportDelayReportingFields) encodeChildren(e *groupEncoder) error {
+	if err := e.add(f.PrecedingULGTPUPeer); err != nil {
+		return err
+	}
+	if err := e.add(f.DSCP); err != nil {
+		return err
+	}
+	if err := e.add(f.OtherIEs...); err != nil {
+		return extraChildError(err, f.children(), len(f.OtherIEs))
+	}
+	return nil
 }
 
 func (f *TransportDelayReportingFields) children() []*IE {
