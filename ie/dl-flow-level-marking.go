@@ -129,7 +129,7 @@ func (f *DLFlowLevelMarkingFields) unmarshalBorrowed(b []byte) error {
 		if l < offset+2 {
 			return io.ErrUnexpectedEOF
 		}
-		tmp.ToSTrafficClass = b[offset : offset+2]
+		tmp.ToSTrafficClass = b[offset : offset+2 : offset+2]
 		offset += 2
 	}
 
@@ -137,7 +137,7 @@ func (f *DLFlowLevelMarkingFields) unmarshalBorrowed(b []byte) error {
 		if l < offset+2 {
 			return io.ErrUnexpectedEOF
 		}
-		tmp.ServiceClassIdentifier = b[offset : offset+2]
+		tmp.ServiceClassIdentifier = b[offset : offset+2 : offset+2]
 	}
 
 	*f = tmp

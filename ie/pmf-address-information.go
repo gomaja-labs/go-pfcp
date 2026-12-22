@@ -174,7 +174,7 @@ func (f *PMFAddressInformationFields) unmarshalBorrowed(b []byte) error {
 		if l < offset+4 {
 			return io.ErrUnexpectedEOF
 		}
-		tmp.PMFIPv4Address = net.IP(b[offset : offset+4])
+		tmp.PMFIPv4Address = net.IP(b[offset : offset+4 : offset+4])
 		offset += 4
 	}
 
@@ -182,7 +182,7 @@ func (f *PMFAddressInformationFields) unmarshalBorrowed(b []byte) error {
 		if l < offset+16 {
 			return io.ErrUnexpectedEOF
 		}
-		tmp.PMFIPv6Address = net.IP(b[offset : offset+16])
+		tmp.PMFIPv6Address = net.IP(b[offset : offset+16 : offset+16])
 		offset += 16
 	}
 

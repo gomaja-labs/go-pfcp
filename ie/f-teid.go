@@ -194,14 +194,14 @@ func (f *FTEIDFields) unmarshalBorrowed(b []byte) error {
 		if l < offset+4 {
 			return io.ErrUnexpectedEOF
 		}
-		tmp.IPv4Address = net.IP(b[offset : offset+4])
+		tmp.IPv4Address = net.IP(b[offset : offset+4 : offset+4])
 		offset += 4
 	}
 	if tmp.HasIPv6() {
 		if l < offset+16 {
 			return io.ErrUnexpectedEOF
 		}
-		tmp.IPv6Address = net.IP(b[offset : offset+16])
+		tmp.IPv6Address = net.IP(b[offset : offset+16 : offset+16])
 	}
 
 	*f = tmp

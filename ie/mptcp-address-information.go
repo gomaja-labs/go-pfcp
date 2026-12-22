@@ -155,7 +155,7 @@ func (f *MPTCPAddressInformationFields) unmarshalBorrowed(b []byte) error {
 		if l < offset+4 {
 			return io.ErrUnexpectedEOF
 		}
-		tmp.MPTCPIPv4Address = net.IP(b[offset : offset+4])
+		tmp.MPTCPIPv4Address = net.IP(b[offset : offset+4 : offset+4])
 		offset += 4
 	}
 
@@ -163,7 +163,7 @@ func (f *MPTCPAddressInformationFields) unmarshalBorrowed(b []byte) error {
 		if l < offset+16 {
 			return io.ErrUnexpectedEOF
 		}
-		tmp.MPTCPIPv6Address = net.IP(b[offset : offset+16])
+		tmp.MPTCPIPv6Address = net.IP(b[offset : offset+16 : offset+16])
 	}
 
 	*f = tmp

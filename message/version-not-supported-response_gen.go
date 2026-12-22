@@ -168,7 +168,7 @@ func (m *VersionNotSupportedResponse) String() string {
 	if m == nil {
 		return ""
 	}
-	return m.Header.String()
+	return m.Header.stringWithLen(messageWireLen(m))
 }
 
 // LogValue returns the header metadata and top-level IE count.
@@ -176,7 +176,7 @@ func (m *VersionNotSupportedResponse) LogValue() slog.Value {
 	if m == nil {
 		return slog.Value{}
 	}
-	return messageLog(m.Header, 0)
+	return messageLog(m.Header, messageWireLen(m), 0)
 }
 
 func (m *VersionNotSupportedResponse) messageHeader() *Header {

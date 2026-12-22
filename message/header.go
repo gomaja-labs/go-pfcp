@@ -153,6 +153,11 @@ func (h *Header) validateFrame(n int, received bool) error {
 	if h.Version() != 1 {
 		return &UnsupportedVersionError{Header: h}
 	}
+	return h.validateFrameFields(n, received)
+}
+
+// validateFrameFields checks a version-1 frame without retaining h.
+func (h *Header) validateFrameFields(n int, received bool) error {
 	if h.SequenceNumber > 0xffffff {
 		return ErrSequenceOverflow
 	}
@@ -428,6 +433,10 @@ func (h *Header) MP() uint8 {
 
 // String returns a readable summary of header fields.
 func (h *Header) String() string {
+	return h.stringWithLen(h.MarshalLen() - 4)
+}
+
+func (h *Header) stringWithLen(wireLen int) string {
 	if h == nil {
 		return "<nil>"
 	}
@@ -435,5 +444,5 @@ func (h *Header) String() string {
 	if h.HasSEID() {
 		seid = ", SEID: <redacted>"
 	}
-	return fmt.Sprintf("{Version: %d, FO: %t, MP: %t, S: %t, Type: %d (%s), Length: %d%s, Sequence: %d, Priority: %d}", h.Version(), h.HasFO(), h.HasMP(), h.HasSEID(), h.Type, MessageTypeName(h.Type), h.MarshalLen()-4, seid, h.SequenceNumber, h.MP())
+	return fmt.Sprintf("{Version: %d, FO: %t, MP: %t, S: %t, Type: %d (%s), Length: %d%s, Sequence: %d, Priority: %d}", h.Version(), h.HasFO(), h.HasMP(), h.HasSEID(), h.Type, MessageTypeName(h.Type), wireLen, seid, h.SequenceNumber, h.MP())
 }

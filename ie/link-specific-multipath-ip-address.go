@@ -189,7 +189,7 @@ func (f *LinkSpecificMultipathIPAddressFields) unmarshalBorrowed(b []byte) error
 		if l < offset+4 {
 			return io.ErrUnexpectedEOF
 		}
-		tmp.UELinkSpecificIPv4AddressFor3GPPAccess = net.IP(b[offset : offset+4])
+		tmp.UELinkSpecificIPv4AddressFor3GPPAccess = net.IP(b[offset : offset+4 : offset+4])
 		offset += 4
 	}
 
@@ -197,7 +197,7 @@ func (f *LinkSpecificMultipathIPAddressFields) unmarshalBorrowed(b []byte) error
 		if l < offset+16 {
 			return io.ErrUnexpectedEOF
 		}
-		tmp.UELinkSpecificIPv6AddressFor3GPPAccess = net.IP(b[offset : offset+16])
+		tmp.UELinkSpecificIPv6AddressFor3GPPAccess = net.IP(b[offset : offset+16 : offset+16])
 		offset += 16
 	}
 
@@ -205,7 +205,7 @@ func (f *LinkSpecificMultipathIPAddressFields) unmarshalBorrowed(b []byte) error
 		if l < offset+4 {
 			return io.ErrUnexpectedEOF
 		}
-		tmp.UELinkSpecificIPv4AddressForNon3GPPAccess = net.IP(b[offset : offset+4])
+		tmp.UELinkSpecificIPv4AddressForNon3GPPAccess = net.IP(b[offset : offset+4 : offset+4])
 		offset += 4
 	}
 
@@ -213,7 +213,7 @@ func (f *LinkSpecificMultipathIPAddressFields) unmarshalBorrowed(b []byte) error
 		if l < offset+16 {
 			return io.ErrUnexpectedEOF
 		}
-		tmp.UELinkSpecificIPv6AddressForNon3GPPAccess = net.IP(b[offset : offset+16])
+		tmp.UELinkSpecificIPv6AddressForNon3GPPAccess = net.IP(b[offset : offset+16 : offset+16])
 	}
 
 	*f = tmp

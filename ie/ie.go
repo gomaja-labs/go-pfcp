@@ -50,7 +50,10 @@ func newInvalidIE(t IEType, err error) *IE {
 // with err. Its error wraps ErrInvalidValue once, whether or not err does.
 func newInvalidFieldsIE(t IEType, err error) *IE {
 	if !errors.Is(err, ErrInvalidValue) {
-		err = fmt.Errorf("%w: %w", ErrInvalidValue, err)
+		err = &safeError{
+			msg:   ErrInvalidValue.Error() + ": " + diagnosticCause(err),
+			cause: errors.Join(ErrInvalidValue, err),
+		}
 	}
 	return newInvalidIE(t, err)
 }
@@ -368,6 +371,8 @@ func (i *IE) Marshal() ([]byte, error) {
 
 // MarshalTo returns ErrInvalidLength for an unrepresentable length and
 // io.ErrShortBuffer for a short destination. Errors leave b unchanged.
+// A leaf payload may overlap b. Grouped encoding requires storage disjoint
+// from all child payloads.
 func (i *IE) MarshalTo(b []byte) error {
 	length, err := i.checkedSize()
 	if err != nil {
@@ -456,16 +461,19 @@ func (i *IE) sizeAt(path []*IE) (int, error) {
 // writeIE follows a successful checkedSize pass. Fill Length on return so
 // nested groups need no further sizing walks.
 func (i *IE) writeIE(b []byte) int {
-	binary.BigEndian.PutUint16(b, uint16(i.Type))
 	offset := 4
 	if i.IsVendorSpecific() {
-		binary.BigEndian.PutUint16(b[4:], i.EnterpriseID)
 		offset += 2
 	}
 	if i.ChildIEs == nil {
+		// Move the payload before the header can overwrite its source.
 		offset += copy(b[offset:], i.Payload)
 	} else {
 		offset += i.writeChildren(b[offset:])
+	}
+	binary.BigEndian.PutUint16(b, uint16(i.Type))
+	if i.IsVendorSpecific() {
+		binary.BigEndian.PutUint16(b[4:], i.EnterpriseID)
 	}
 	binary.BigEndian.PutUint16(b[2:4], uint16(offset-4))
 	return offset
@@ -524,7 +532,10 @@ func newFQDNIE(t IEType, v string) *IE {
 // invalidFQDN describes a name EncodeFQDN rejects (RFC 1035 clause 3.1:
 // labels of 1 to 63 octets, 255 octets in total).
 func invalidFQDN(v string) error {
-	return fmt.Errorf("%w: invalid domain name (RFC 1035 clause 3.1), %d octets", ErrInvalidValue, len(v))
+	return &safeError{
+		msg:   fmt.Sprintf("%s: invalid domain name (RFC 1035 clause 3.1), %d octets", ErrInvalidValue, len(v)),
+		cause: ErrInvalidValue,
+	}
 }
 
 func newGroupedIE(itype IEType, eid uint16, ies ...*IE) *IE {

@@ -242,16 +242,17 @@ func MarshalDatagramTo(dst []byte, messages ...Message) (int, error) {
 		if len(messages) > 1 && frame[0]&1 == 0 {
 			return 0, ErrInvalidHeader
 		}
-		// External Message implementations do not pass through marshalMessageTo.
-		// Check their wire flags and length without decoding the frame again.
-		if _, builtIn := m.(frameMessage); !builtIn {
-			h := Header{Flags: frame[0], Type: frame[1]}
-			if err := h.validateFrame(size, true); err != nil {
-				return 0, err
-			}
-			if int(binary.BigEndian.Uint16(frame[2:4])) != size-4 || h.Type == MsgTypeVersionNotSupportedResponse && size != 8 {
-				return 0, ErrInvalidLength
-			}
+		// Embedding a built-in message can promote setFrame while overriding
+		// MarshalTo. Validate the bytes emitted by every implementation.
+		h := Header{Flags: frame[0], Type: frame[1]}
+		if h.Version() != 1 {
+			return 0, &UnsupportedVersionError{Header: &Header{Flags: h.Flags, Type: h.Type}}
+		}
+		if err := h.validateFrameFields(size, true); err != nil {
+			return 0, err
+		}
+		if int(binary.BigEndian.Uint16(frame[2:4])) != size-4 || h.Type == MsgTypeVersionNotSupportedResponse && size != 8 {
+			return 0, ErrInvalidLength
 		}
 		frame[0] &^= 4
 		if k < len(messages)-1 {

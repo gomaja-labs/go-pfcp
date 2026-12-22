@@ -137,8 +137,20 @@ func (f *HeaderEnrichmentFields) Marshal() ([]byte, error) {
 
 // TS 29.244 V20.2.0 clause 8.2.67 and RFC 9110 §§5.1, 5.5 and 5.6.2.
 func (f *HeaderEnrichmentFields) validHTTP() bool {
-	if f.Flags != 0 || f.HeaderType != HeaderTypeHTTP || f.HeaderFieldName == "" || strings.ContainsAny(f.HeaderFieldValue, "\r\n\x00") {
+	if f.Flags != 0 || f.HeaderType != HeaderTypeHTTP || f.HeaderFieldName == "" {
 		return false
+	}
+	// RFC 9110 §5.5 defines field-vchar in octets, including obs-text.
+	value := f.HeaderFieldValue
+	for i := range len(value) {
+		c := value[i]
+		if c == ' ' || c == '\t' {
+			if i == 0 || i == len(value)-1 {
+				return false
+			}
+		} else if c < 0x21 || c == 0x7f {
+			return false
+		}
 	}
 	for _, c := range f.HeaderFieldName {
 		if c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || strings.ContainsRune("!#$%&'*+-.^_`|~", c) {

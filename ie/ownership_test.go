@@ -168,3 +168,87 @@ func TestDecodeBudgets(t *testing.T) {
 		t.Fatal("nil LimitError")
 	}
 }
+
+// TestGroupedRepresentationLimits compares decoded, raw child and wire forms.
+func TestGroupedRepresentationLimits(t *testing.T) {
+	for _, nested := range []bool{false, true} {
+		pdi := ie.NewPDI()
+		if nested {
+			pdi = ie.NewPDI(ie.NewCreatePDR())
+		}
+		wire, err := pdi.Marshal()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, group := range []*ie.IE{ie.NewCreatePDR(pdi), ie.NewCreatePDR(ie.New(ie.PDI, wire[4:])), ie.New(ie.CreatePDR, wire)} {
+			for _, copyInput := range []bool{false, true} {
+				depth, typ := 2, ie.PDI
+				if nested {
+					depth, typ = 3, ie.CreatePDR
+				}
+				opts := ie.DecodeOptions{MaxGroupedDepth: depth - 1, CopyInput: copyInput}
+				_, err := opts.ValueAsGrouped(group)
+				var limit *ie.LimitError
+				if !errors.As(err, &limit) || !errors.Is(err, ie.ErrNestingTooDeep) || limit.Type != typ || len(limit.Path) != depth-1 {
+					t.Fatalf("depth %d: %v", depth, err)
+				}
+				opts.MaxGroupedDepth++
+				if _, err := opts.ValueAsGrouped(group); err != nil {
+					t.Fatal(err)
+				}
+				if nested {
+					opts.MaxIEs = 1
+					if _, err := opts.ValueAsGrouped(group); !errors.Is(err, ie.ErrLimitExceeded) {
+						t.Fatal(err)
+					}
+				}
+			}
+		}
+	}
+}
+
+// TestGroupedDefaultDepth applies the default 16-level limit to existing groups.
+func TestGroupedDefaultDepth(t *testing.T) {
+	wire := nestedCreatePDR(16)
+	decoded, err := ie.Parse(wire)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, child := range []*ie.IE{decoded, ie.New(ie.CreatePDR, wire[4:])} {
+		parent := ie.NewCreatePDR(child)
+		if _, err := parent.ValueAsGrouped(); !errors.Is(err, ie.ErrNestingTooDeep) {
+			t.Fatal(err)
+		}
+		if _, err := (ie.DecodeOptions{MaxGroupedDepth: 17}).ValueAsGrouped(parent); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// TestOverlappingLeafMarshalTo covers both standard and enterprise headers.
+func TestOverlappingLeafMarshalTo(t *testing.T) {
+	for _, vendor := range []bool{false, true} {
+		b := []byte{0xaa, 0xbb, 0, 0, 0, 0, 0, 0}
+		item := ie.New(700, b[:2])
+		want := []byte{2, 0xbc, 0, 2, 0xaa, 0xbb}
+		if vendor {
+			item = ie.NewVendorSpecificIE(0x8001, 5, b[:2])
+			want = []byte{0x80, 1, 0, 4, 0, 5, 0xaa, 0xbb}
+		}
+		if err := item.MarshalTo(b[:len(want)]); err != nil || !bytes.Equal(b[:len(want)], want) {
+			t.Fatal(b, err)
+		}
+	}
+}
+
+// TestBinaryFieldAppend protects adjacent binary fields in a shared buffer.
+func TestBinaryFieldAppend(t *testing.T) {
+	var f ie.DLFlowLevelMarkingFields
+	if err := f.UnmarshalBinary([]byte{3, 1, 2, 3, 4}); err != nil {
+		t.Fatal(err)
+	}
+	extended := append(f.ToSTrafficClass, 7)
+	if extended[2] != 7 || !bytes.Equal(f.ServiceClassIdentifier, []byte{3, 4}) || cap(f.ServiceClassIdentifier) != 2 {
+		t.Fatal(extended, f.ServiceClassIdentifier)
+	}
+}

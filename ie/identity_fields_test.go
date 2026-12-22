@@ -178,3 +178,29 @@ func TestUserIDSendErrors(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// TestIdentityErrorRedaction verifies safe text and machine-readable causes.
+func TestIdentityErrorRedaction(t *testing.T) {
+	_, userDecode := ie.ParseUserIDFields([]byte{4, 1, 0x1f})
+	_, userEncode := ie.NewUserID(1, "X", "", "", "").Marshal()
+	_, traceDecode := ie.ParseTraceInformationFields([]byte{0xfa, 0, 0, 0, 0, 0})
+	_, traceEncode := ie.NewTraceInformation(identity.PLMN{MCC: "001", MNC: "0X"}, [3]byte{}, nil, 0, nil, netip.MustParseAddr("192.0.2.1")).Marshal()
+	for _, tc := range []struct {
+		err, cause     error
+		classification string
+	}{
+		{userDecode, tbcd.ErrMisplacedFiller, "invalid user identity"},
+		{userEncode, identity.ErrNotDigits, "invalid user identity"},
+		{traceDecode, identity.ErrPLMNIdentityDigits, "invalid trace PLMN"},
+		{traceEncode, identity.ErrNotDigits, "invalid trace PLMN"},
+	} {
+		if !errors.Is(tc.err, ie.ErrInvalidValue) || !errors.Is(tc.err, tc.cause) {
+			t.Errorf("lost %v: %v", tc.cause, tc.err)
+			continue
+		}
+		text := tc.err.Error()
+		if !strings.HasSuffix(text, tc.classification) || strings.Contains(text, "X") || strings.Contains(strings.ToLower(text), "0x") {
+			t.Errorf("unsafe diagnostic %q", text)
+		}
+	}
+}

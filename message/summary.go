@@ -11,13 +11,17 @@ import (
 
 // LogValue returns header metadata without payloads or session identifiers.
 func (h *Header) LogValue() slog.Value {
+	return h.logValueWithLen(h.MarshalLen() - 4)
+}
+
+func (h *Header) logValueWithLen(wireLen int) slog.Value {
 	if h == nil {
 		return slog.Value{}
 	}
 	return slog.GroupValue(
 		slog.Int("type", int(h.Type)), slog.String("name", MessageTypeName(h.Type)),
 		slog.Int("version", h.Version()), slog.Uint64("seq", uint64(h.SequenceNumber)),
-		slog.Int("len", h.MarshalLen()-4), slog.Bool("has_seid", h.HasSEID()),
+		slog.Int("len", wireLen), slog.Bool("has_seid", h.HasSEID()),
 		slog.Bool("fo", h.HasFO()), slog.Bool("mp", h.HasMP()), slog.Int("priority", int(h.MP())),
 	)
 }
@@ -32,8 +36,17 @@ func countIEs(ies []*ie.IE) int {
 	return n
 }
 
-func messageLog(h *Header, n int) slog.Value {
-	return slog.GroupValue(slog.Any("header", h.LogValue()), slog.Int("ie_count", n))
+// A message's Header.Payload holds the received ordering template. Current
+// IEs determine Length (TS 29.244 V20.2.0 clause 7.2.2.4.1).
+func messageWireLen(m Message) int {
+	if n := m.MarshalLen(); n >= 8 {
+		return n - 4
+	}
+	return 0
+}
+
+func messageLog(h *Header, wireLen, n int) slog.Value {
+	return slog.GroupValue(slog.Any("header", h.logValueWithLen(wireLen)), slog.Int("ie_count", n))
 }
 
 // SummaryOptions bounds a diagnostic tree. Nonpositive limits use defaults.
@@ -49,7 +62,11 @@ type SummaryOptions struct {
 // WriteSummary writes a bounded, indented summary of the header and current
 // IEs in wire order. It omits identifiers and payloads, except for Cause.
 // A truncated summary ends with "... (truncated)" or its prefix if necessary.
+// WriteSummary returns io.ErrShortWrite if w is nil.
 func WriteSummary(w io.Writer, m Message, opts SummaryOptions) error {
+	if w == nil {
+		return io.ErrShortWrite
+	}
 	v, ok := m.(interface{ messageHeader() *Header })
 	if !ok || v.messageHeader() == nil {
 		return ErrNilMessage
@@ -89,7 +106,7 @@ func WriteSummary(w io.Writer, m Message, opts SummaryOptions) error {
 		}
 		return true
 	}
-	if !line(0, v.messageHeader().String()) || !visit(OrderedIEs(m), 1) {
+	if !line(0, v.messageHeader().stringWithLen(messageWireLen(m))) || !visit(OrderedIEs(m), 1) {
 		const marker = "... (truncated)\n"
 		n := min(len(marker), opts.MaxBytes)
 		if room := opts.MaxBytes - n; buf.Len() > room {

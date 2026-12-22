@@ -122,36 +122,22 @@ func NewPFDContentsFields(fd, url, dn string, cp []byte, dnp string, afd, aurl [
 		f.SetDNPFlag()
 	}
 
+	// Retain invalid lists so MarshalTo can report ErrInvalidLength.
 	if len(afd) > 0 {
-		l := 0
-		for _, a := range afd {
-			l += 2 + len(a)
-		}
-
 		f.AdditionalFlowDescription = afd
-		f.AFDLength = uint16(l)
+		f.AFDLength, _ = pfdListLength(afd)
 		f.SetAFDFlag()
 	}
 
 	if len(aurl) > 0 {
-		l := 0
-		for _, a := range aurl {
-			l += 2 + len(a)
-		}
-
 		f.AdditionalURL = aurl
-		f.AURLLength = uint16(l)
+		f.AURLLength, _ = pfdListLength(aurl)
 		f.SetAURLFlag()
 	}
 
 	if len(adnp) > 0 {
-		l := 0
-		for _, a := range adnp {
-			l += 4 + len(a.DomainName) + len(a.DomainNameProtocol)
-		}
-
 		f.AdditionalDomainNameAndProtocol = adnp
-		f.ADNPLength = uint16(l)
+		f.ADNPLength, _ = pfdPairLength(adnp)
 		f.SetADNPFlag()
 	}
 
@@ -409,22 +395,14 @@ func (f *PFDContentsFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	if f.MarshalLen() > 65535 {
-		return ErrInvalidLength
-	}
 	if err := f.validateDomains(); err != nil {
 		return err
 	}
-	if !f.validLengths() {
+	n := f.MarshalLen()
+	if n == 0 {
 		return ErrInvalidLength
 	}
-
-	if len(b) < f.MarshalLen() {
-		return io.ErrShortBuffer
-	}
-
-	l := len(b)
-	if l < 1 {
+	if len(b) < n {
 		return io.ErrShortBuffer
 	}
 
@@ -500,9 +478,9 @@ func (f *PFDContentsFields) MarshalTo(b []byte) error {
 	return nil
 }
 
-// MarshalLen returns field length in integer.
+// MarshalLen returns the encoded size, or zero for nil or invalid lengths.
 func (f *PFDContentsFields) MarshalLen() int {
-	if f == nil {
+	if f == nil || !f.validLengths() {
 		return 0
 	}
 
@@ -540,7 +518,36 @@ func (f *PFDContentsFields) MarshalLen() int {
 		l += 2 + int(f.ADNPLength)
 	}
 
+	if l > 65535 {
+		return 0
+	}
 	return l
+}
+
+// TS 29.244 V20.2.0 clause 8.2.39. Reserve each length prefix before
+// adding the value so even an arbitrarily large list cannot wrap an int.
+func pfdListLength(values []string) (uint16, bool) {
+	remaining := 65535
+	for _, value := range values {
+		if len(value) > remaining-2 {
+			return 0, false
+		}
+		remaining -= 2 + len(value)
+	}
+	return uint16(65535 - remaining), true
+}
+
+func pfdPairLength(pairs []DomainNameAndProtocol) (uint16, bool) {
+	remaining := 65535
+	for _, pair := range pairs {
+		for _, value := range [...]string{pair.DomainName, pair.DomainNameProtocol} {
+			if len(value) > remaining-2 {
+				return 0, false
+			}
+			remaining -= 2 + len(value)
+		}
+	}
+	return uint16(65535 - remaining), true
 }
 
 // Length metadata must agree with the values before any write. This also
@@ -572,18 +579,12 @@ func (f *PFDContentsFields) validLengths() bool {
 		if !field.present {
 			continue
 		}
-		length := 0
-		for _, value := range field.values {
-			if len(value) > 65535 {
-				return false
-			}
-			length += 2 + len(value)
-		}
-		if length != int(field.length) {
+		if length, ok := pfdListLength(field.values); !ok || length != field.length {
 			return false
 		}
 	}
-	return true
+	length, ok := pfdPairLength(f.AdditionalDomainNameAndProtocol)
+	return ok && length == f.ADNPLength
 }
 
 // TS 29.244 V20.2.0 clause 8.2.39, octet 5 bit 5 and Figure 8.2.39-4.
@@ -594,21 +595,10 @@ func (f *PFDContentsFields) validateDomains() error {
 	if f.HasADNP() != (len(f.AdditionalDomainNameAndProtocol) > 0) {
 		return ErrInvalidValue
 	}
-	remaining := int(f.ADNPLength)
 	for _, p := range f.AdditionalDomainNameAndProtocol {
 		if p.DomainName == "" || p.DomainNameProtocol == "" {
 			return ErrInvalidValue
 		}
-		if len(p.DomainName) > 65535 || len(p.DomainNameProtocol) > 65535 {
-			return ErrInvalidLength
-		}
-		remaining -= 4 + len(p.DomainName) + len(p.DomainNameProtocol)
-		if remaining < 0 {
-			return ErrInvalidLength
-		}
-	}
-	if remaining != 0 {
-		return ErrInvalidLength
 	}
 	return nil
 }

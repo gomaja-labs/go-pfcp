@@ -246,17 +246,18 @@ func TestOuterHeaderRemovalForms(t *testing.T) {
 	if v, err := one.GTPExtensionHeaderDeletion(); v != 0 || !errors.Is(err, ie.ErrIENotFound) {
 		t.Fatal(v, err)
 	}
+	item := ie.NewOuterHeaderRemovalWithExtHeaderDeletion(8, 1)
+	if !bytes.Equal(item.Payload, []byte{8, 1}) {
+		t.Fatal(item.Payload)
+	}
 	for _, ext := range []byte{0, 1} {
-		item := ie.NewOuterHeaderRemovalWithExtHeaderDeletion(8, ext)
-		if !bytes.Equal(item.Payload, []byte{8, ext}) {
-			t.Fatal(item.Payload)
-		}
-		item.Payload[1] |= 0xfe
+		item.Payload[1] = ext | 0xfe
 		if v, err := item.GTPExtensionHeaderDeletion(); err != nil || v != ext {
 			t.Fatal(v, err)
 		}
 	}
-	assertInvalidConstructor(t, ie.NewOuterHeaderRemovalWithExtHeaderDeletion(9, 0))
+	assertInvalidConstructor(t, ie.NewOuterHeaderRemovalWithExtHeaderDeletion(0, 0))
+	assertInvalidConstructor(t, ie.NewOuterHeaderRemovalWithExtHeaderDeletion(9, 1))
 	assertInvalidConstructor(t, ie.NewOuterHeaderRemovalWithExtHeaderDeletion(0, 2))
 	_, err := ie.New(ie.OuterHeaderRemoval, []byte{9}).OuterHeaderRemovalDescription()
 	requireInvalidDecode(t, ie.OuterHeaderRemoval, err)
@@ -284,5 +285,91 @@ func TestRetainedFieldErrorsAndNilReceivers(t *testing.T) {
 	}
 	if dec.IEType() != 0 || enc.IEType() != 0 {
 		t.Fatal("nonzero nil IE type")
+	}
+}
+
+// TestPFDAdditionalLengths covers the IE boundary and a 2^32-octet aggregate.
+func TestPFDAdditionalLengths(t *testing.T) {
+	large := make([]string, 1<<16)
+	entry := strings.Repeat("x", 65534)
+	for i := range large {
+		large[i] = entry
+	}
+	for _, url := range []bool{false, true} {
+		newFields := func(values []string) *ie.PFDContentsFields {
+			if url {
+				return ie.NewPFDContentsFields("", "", "", nil, "", nil, values, nil)
+			}
+			return ie.NewPFDContentsFields("", "", "", nil, "", values, nil, nil)
+		}
+		good := newFields([]string{entry[:65529]})
+		if b, err := good.Marshal(); err != nil || len(b) != 65535 || good.MarshalLen() != len(b) {
+			t.Fatal(url, len(b), err)
+		}
+		for _, tc := range []struct {
+			values []string
+			length uint16
+		}{
+			{[]string{entry[:65530]}, 65532}, // list fits, complete IE does not
+			{[]string{entry[:65533]}, 65535},
+			{[]string{entry[:65532], ""}, 0},
+			{[]string{entry, "x"}, 0},
+			{make([]string, 32768), 0}, // prefixes alone exhaust the budget
+			{large, 0},
+		} {
+			f := newFields(tc.values)
+			afd, aurl := tc.length, uint16(0)
+			if url {
+				afd, aurl = aurl, afd
+			}
+			if f.MarshalLen() != 0 || f.AFDLength != afd || f.AURLLength != aurl {
+				t.Fatalf("url=%t: lengths %d, %d, %d", url, f.AFDLength, f.AURLLength, f.MarshalLen())
+			}
+			if _, err := f.Marshal(); !errors.Is(err, ie.ErrInvalidLength) {
+				t.Fatal(url, err)
+			}
+			if err := f.MarshalTo(nil); !errors.Is(err, ie.ErrInvalidLength) {
+				t.Fatal(url, err)
+			}
+		}
+	}
+}
+
+// TestHeaderEnrichmentFieldValue checks RFC 9110 §5.5 in both directions.
+func TestHeaderEnrichmentFieldValue(t *testing.T) {
+	check := func(value string, valid bool) {
+		t.Helper()
+		wire := append([]byte{0, 1, 'X', byte(len(value))}, value...)
+		encoded, encErr := ie.NewHeaderEnrichment(0, "X", value).Marshal()
+		decoded, decErr := ie.ParseHeaderEnrichmentFields(wire)
+		if valid {
+			if encErr != nil || decErr != nil || !bytes.Equal(encoded[4:], wire) || decoded.HeaderFieldValue != value {
+				t.Errorf("valid %q: encode %v, decode %v", value, encErr, decErr)
+			}
+		} else if !errors.Is(encErr, ie.ErrInvalidValue) || !errors.Is(decErr, ie.ErrInvalidValue) {
+			t.Errorf("invalid %q: encode %v, decode %v", value, encErr, decErr)
+		}
+	}
+	for _, value := range []string{" value", "value ", "\tvalue", "value\t", " ", "\t"} {
+		check(value, false)
+	}
+	for _, value := range []string{"", "a\tb", "a b", "\x80 \t\xff", "!~"} {
+		check(value, true)
+	}
+	for c := range 256 {
+		check(string([]byte{'a', byte(c), 'b'}), c == '\t' || c >= 0x20 && c != 0x7f)
+	}
+}
+
+// TestOuterHeaderCreationDescription checks Note 7 after spare-bit masking.
+func TestOuterHeaderCreationDescription(t *testing.T) {
+	for _, flags := range []byte{4, 0xfc} {
+		wire := []byte{1, flags, 0, 0, 0, 1, 192, 0, 2, 1}
+		if _, err := ie.ParseOuterHeaderCreationFields(wire); !errors.Is(err, ie.ErrInvalidValue) {
+			t.Fatal(flags, err)
+		}
+		if _, err := ie.ParseOuterHeaderCreationFields([]byte{0, flags}); err != nil {
+			t.Fatal(flags, err)
+		}
 	}
 }

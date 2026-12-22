@@ -455,3 +455,28 @@ func TestNilAndZeroMessageEncoding(t *testing.T) {
 		t.Fatal("incorrect nil header accessors")
 	}
 }
+
+type corruptLengthMessage struct {
+	// Generic supplies the normal message implementation.
+	*message.Generic
+}
+
+// MarshalTo deliberately advertises a different frame length.
+func (m corruptLengthMessage) MarshalTo(b []byte) error {
+	if err := m.Generic.MarshalTo(b); err != nil {
+		return err
+	}
+	b[3] ^= 1
+	return nil
+}
+
+// TestDatagramEmbeddedMessage checks validation after a promoted implementation is overridden.
+func TestDatagramEmbeddedMessage(t *testing.T) {
+	m := corruptLengthMessage{message.NewGeneric(201, 42, 1)}
+	if n, err := message.MarshalDatagramTo(make([]byte, m.MarshalLen()), m); n != 0 || !errors.Is(err, message.ErrInvalidLength) {
+		t.Fatal(n, err)
+	}
+	if b, err := message.MarshalDatagram(m); b != nil || !errors.Is(err, message.ErrInvalidLength) {
+		t.Fatal(b, err)
+	}
+}

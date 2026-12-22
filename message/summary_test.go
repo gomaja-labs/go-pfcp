@@ -10,6 +10,7 @@ import (
 	"net"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gomaja-labs/go-pfcp/ie"
 )
@@ -95,6 +96,41 @@ func TestSummaryLimits(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := WriteSummary(io.Discard, (*Generic)(nil), SummaryOptions{}); !errors.Is(err, ErrNilMessage) {
+		t.Fatal(err)
+	}
+}
+
+// TestMessageDiagnosticLength compares typed and generic summaries with the wire length.
+func TestMessageDiagnosticLength(t *testing.T) {
+	stamp := ie.NewRecoveryTimeStamp(time.Unix(0, 0))
+	heartbeat := NewHeartbeatRequest(1, stamp)
+	generic := NewGeneric(MsgTypeHeartbeatRequest, 0, 1, stamp)
+	for _, m := range []interface {
+		Message
+		String() string
+		slog.LogValuer
+	}{heartbeat, generic} {
+		var buf bytes.Buffer
+		if err := WriteSummary(&buf, m, SummaryOptions{}); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(m.String(), "Length: 12,") || !strings.Contains(buf.String(), "Length: 12,") {
+			t.Errorf("%T: %s, %s", m, m.String(), buf.String())
+		}
+		buf.Reset()
+		slog.New(slog.NewJSONHandler(&buf, nil)).Info("wire", "frame", m)
+		if !strings.Contains(buf.String(), `"len":12,`) {
+			t.Errorf("%T: %s", m, buf.String())
+		}
+	}
+	if heartbeat.Header.Payload != nil || !strings.Contains(heartbeat.Header.String(), "Length: 4,") {
+		t.Fatal(heartbeat.Header)
+	}
+}
+
+// TestSummaryNilWriter verifies the documented failure for a missing writer.
+func TestSummaryNilWriter(t *testing.T) {
+	if err := WriteSummary(nil, NewHeartbeatRequest(1), SummaryOptions{}); !errors.Is(err, io.ErrShortWrite) {
 		t.Fatal(err)
 	}
 }

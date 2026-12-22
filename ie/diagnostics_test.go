@@ -112,3 +112,16 @@ func TestExtraChildLocation(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// TestErrorFormattingCycles ensures diagnostics never invoke arbitrary causes.
+func TestErrorFormattingCycles(t *testing.T) {
+	enc, dec := &ie.EncodeError{}, &ie.DecodeError{}
+	for _, cause := range []error{nil, (*ie.DecodeError)(nil), enc, dec, errors.New("private")} {
+		enc.Err, dec.Err = cause, cause
+		for _, err := range []error{enc, dec} {
+			if s := err.Error(); s == "" || strings.Contains(s, "private") {
+				t.Errorf("unexpected diagnostic %q", s)
+			}
+		}
+	}
+}

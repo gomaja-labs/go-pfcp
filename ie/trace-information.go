@@ -5,7 +5,6 @@
 package ie
 
 import (
-	"fmt"
 	"io"
 	"net/netip"
 
@@ -84,7 +83,7 @@ func (f *TraceInformationFields) UnmarshalBinary(b []byte) error {
 	}
 	plmn, err := identity.DecodePLMN(b[:3])
 	if err != nil {
-		return fmt.Errorf("%w: trace PLMN: %w", ErrInvalidValue, err)
+		return invalidIdentity("invalid trace PLMN", err)
 	}
 	offset := 6
 	events, err := takeLength8(b, &offset)
@@ -137,7 +136,7 @@ func (f *TraceInformationFields) validate() error {
 		return ErrInvalidValue
 	}
 	if _, err := identity.NewPLMN(f.PLMN.MCC, f.PLMN.MNC); err != nil {
-		return fmt.Errorf("%w: trace PLMN: %w", ErrInvalidValue, err)
+		return invalidIdentity("invalid trace PLMN", err)
 	}
 	return nil
 }

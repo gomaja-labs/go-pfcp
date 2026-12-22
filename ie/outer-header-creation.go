@@ -333,7 +333,7 @@ func (f *OuterHeaderCreationFields) unmarshalBorrowed(b []byte) error {
 
 	// TS 29.244 V20.2.0 Table 8.2.56-1: octet 6 bits 4-8 are spare.
 	tmp.OuterHeaderCreationDescription = binary.BigEndian.Uint16(b[0:2]) & 0xff07
-	if tmp.OuterHeaderCreationDescription == 0 {
+	if !tmp.validDescription() {
 		return ErrInvalidValue
 	}
 	offset := 2
@@ -352,7 +352,7 @@ func (f *OuterHeaderCreationFields) unmarshalBorrowed(b []byte) error {
 		if l < offset+4 {
 			return io.ErrUnexpectedEOF
 		}
-		tmp.IPv4Address = net.IP(b[offset : offset+4]).To4()
+		tmp.IPv4Address = net.IP(b[offset : offset+4 : offset+4]).To4()
 		offset += 4
 	}
 
@@ -360,7 +360,7 @@ func (f *OuterHeaderCreationFields) unmarshalBorrowed(b []byte) error {
 		if l < offset+16 {
 			return io.ErrUnexpectedEOF
 		}
-		tmp.IPv6Address = net.IP(b[offset : offset+16]).To16()
+		tmp.IPv6Address = net.IP(b[offset : offset+16 : offset+16]).To16()
 		offset += 16
 	}
 
@@ -410,6 +410,16 @@ func (f *OuterHeaderCreationFields) Marshal() ([]byte, error) {
 	return b, nil
 }
 
+// TS 29.244 V20.2.0 Table 8.2.56-1, Note 7. The Low Layer SSM and
+// C-TEID flag precludes explicit TEID, address and port fields.
+func (f *OuterHeaderCreationFields) validDescription() bool {
+	desc := f.OuterHeaderCreationDescription
+	if f.IsLLSSMCTEID() && (f.HasTEID() || f.HasIPv4() || f.HasIPv6() || f.HasPortNumber()) {
+		return false
+	}
+	return desc != 0 && desc&^0xff07 == 0
+}
+
 // MarshalTo writes the encoded fields to b.
 func (f *OuterHeaderCreationFields) MarshalTo(b []byte) error {
 	if f == nil {
@@ -417,14 +427,13 @@ func (f *OuterHeaderCreationFields) MarshalTo(b []byte) error {
 	}
 	// TS 29.244 V20.2.0 clause 8.2.56: at least one description bit is
 	// required for a non-null value.
-	if f.OuterHeaderCreationDescription == 0 {
+	if !f.validDescription() {
 		return ErrInvalidValue
 	}
 	// Validate address presence and family.
 	if !f.HasTEID() && f.TEID != 0 || !f.HasPortNumber() && f.PortNumber != 0 ||
 		!f.HasCTag() && f.CTag != 0 || !f.HasSTag() && f.STag != 0 || f.CTag > 0xffffff || f.STag > 0xffffff ||
-		f.IsLLSSMCTEID() && (f.HasTEID() || f.HasIPv4() || f.HasIPv6() || f.HasPortNumber()) ||
-		f.OuterHeaderCreationDescription&^uint16(0xff07) != 0 || !ipv4FieldValid(f.IPv4Address, f.HasIPv4()) || !ipv6FieldValid(f.IPv6Address, f.HasIPv6()) {
+		!ipv4FieldValid(f.IPv4Address, f.HasIPv4()) || !ipv6FieldValid(f.IPv6Address, f.HasIPv6()) {
 		return ErrInvalidValue
 	}
 	var ctag, stag []byte

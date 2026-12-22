@@ -1,6 +1,7 @@
 package ie_test
 
 import (
+	"bytes"
 	"errors"
 	"net"
 	"net/netip"
@@ -59,10 +60,31 @@ func TestAddressFieldFamilies(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if _, err := tc.fields.Marshal(); err != nil {
+			wire, err := tc.fields.Marshal()
+			if err != nil {
 				t.Fatalf("valid fields: %v", err)
 			}
 			original := reflect.ValueOf(tc.fields).Elem()
+			t.Run("append", func(t *testing.T) {
+				decoded := reflect.New(original.Type()).Interface().(addressFields)
+				if err := decoded.UnmarshalBinary(wire); err != nil {
+					t.Fatal(err)
+				}
+				for _, slot := range tc.slots {
+					ip, ok := reflect.ValueOf(decoded).Elem().FieldByName(slot.name).Interface().(net.IP)
+					if !ok {
+						continue
+					}
+					if cap(ip) != len(ip) {
+						t.Errorf("%s: len %d cap %d", slot.name, len(ip), cap(ip))
+					}
+					extended := append(ip, 7)
+					got, err := decoded.Marshal()
+					if extended[len(ip)] != 7 || err != nil || !bytes.Equal(got, wire) {
+						t.Fatalf("append to %s changed sibling: %x, want %x (%v)", slot.name, got, wire, err)
+					}
+				}
+			})
 			for _, slot := range tc.slots {
 				t.Run(slot.name, func(t *testing.T) {
 					for _, kind := range []string{"missing", "wrongFamily", "mapped", "unflagged", "malformed", "empty", "zone"} {
@@ -311,6 +333,33 @@ func TestAddressConditionalFieldsValidation(t *testing.T) {
 		parsed, err := ie.ParseUEIPAddressFields(b)
 		if err != nil || parsed.IPv6PrefixDelegationBits != ue.IPv6PrefixDelegationBits || parsed.IPv6PrefixLength != ue.IPv6PrefixLength {
 			t.Fatal("UE prefix argument changed")
+		}
+	}
+}
+
+// TestMulticastMappedIPv6 preserves received octets but rejects them on send.
+func TestMulticastMappedIPv6(t *testing.T) {
+	mapped := net.ParseIP("::ffff:239.1.2.3")
+	for _, wire := range [][]byte{
+		append([]byte{1}, mapped...),
+		append(append([]byte{5}, net.ParseIP("ff3e::1")...), mapped...),
+	} {
+		f, err := ie.ParseIPMulticastAddressFields(wire)
+		if err != nil {
+			t.Fatal(err)
+		}
+		addr := f.StartIPv6Address
+		if f.HasRange() {
+			addr = f.EndIPv6Address
+		}
+		if len(addr) != net.IPv6len || !addr.Equal(mapped) {
+			t.Fatalf("got %x, want mapped IPv6", []byte(addr))
+		}
+		if _, err := f.Marshal(); !errors.Is(err, ie.ErrInvalidValue) {
+			t.Fatal(err)
+		}
+		if err := f.MarshalTo(make([]byte, len(wire))); !errors.Is(err, ie.ErrInvalidValue) {
+			t.Fatal(err)
 		}
 	}
 }

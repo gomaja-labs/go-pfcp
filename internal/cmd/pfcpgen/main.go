@@ -347,12 +347,12 @@ func (m *{{.Name}}) ClearMP() {if m!=nil {m.Header.ClearMP()}}
 // MP returns priority, or zero for nil.
 func (m *{{.Name}}) MP() uint8 {if m==nil {return 0};return m.Header.MP()}
 // String summarizes the header, or returns an empty string for nil.
-func (m *{{.Name}}) String() string {if m==nil {return ""};return m.Header.String()}
+func (m *{{.Name}}) String() string {if m==nil {return ""};return m.Header.stringWithLen(messageWireLen(m))}
 
 // LogValue returns the header metadata and top-level IE count.
 func (m *{{.Name}}) LogValue() slog.Value {
  if m==nil {return slog.Value{}}
- return messageLog(m.Header,{{if .HeaderOnly}}0{{else}}m.ieCount(){{end}})
+ return messageLog(m.Header,messageWireLen(m),{{if .HeaderOnly}}0{{else}}m.ieCount(){{end}})
 }
 
 func (m *{{.Name}}) messageHeader() *Header {

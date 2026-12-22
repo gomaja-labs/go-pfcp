@@ -201,7 +201,7 @@ func (f *IPMulticastAddressFields) unmarshalBorrowed(b []byte) error {
 		if l < offset+4 {
 			return io.ErrUnexpectedEOF
 		}
-		tmp.StartIPv4Address = net.IP(b[offset : offset+4])
+		tmp.StartIPv4Address = net.IP(b[offset : offset+4 : offset+4])
 		offset += 4
 	}
 
@@ -209,7 +209,7 @@ func (f *IPMulticastAddressFields) unmarshalBorrowed(b []byte) error {
 		if l < offset+16 {
 			return io.ErrUnexpectedEOF
 		}
-		tmp.StartIPv6Address = net.IP(b[offset : offset+16])
+		tmp.StartIPv6Address = net.IP(b[offset : offset+16 : offset+16])
 		offset += 16
 	}
 
@@ -219,7 +219,7 @@ func (f *IPMulticastAddressFields) unmarshalBorrowed(b []byte) error {
 			if l < offset+4 {
 				return io.ErrUnexpectedEOF
 			}
-			tmp.EndIPv4Address = net.IP(b[offset : offset+4])
+			tmp.EndIPv4Address = net.IP(b[offset : offset+4 : offset+4])
 			offset += 4
 		}
 
@@ -227,13 +227,12 @@ func (f *IPMulticastAddressFields) unmarshalBorrowed(b []byte) error {
 			if l < offset+16 {
 				return io.ErrUnexpectedEOF
 			}
-			tmp.EndIPv6Address = net.IP(b[offset : offset+16])
+			tmp.EndIPv6Address = net.IP(b[offset : offset+16 : offset+16])
 		}
 	}
 
-	if !tmp.validAddresses() {
-		return ErrInvalidValue
-	}
+	// The flags and fixed widths establish the received address families.
+	// Preserve mapped IPv6 octets here and reject them only on send.
 	*f = tmp
 	return nil
 }
@@ -261,7 +260,7 @@ func (f *IPMulticastAddressFields) validFlags() bool {
 	}
 }
 
-func (f *IPMulticastAddressFields) validAddresses() bool {
+func (f *IPMulticastAddressFields) validSendAddresses() bool {
 	return ipv4FieldValid(f.StartIPv4Address, f.HasIPv4()) &&
 		ipv6FieldValid(f.StartIPv6Address, f.HasIPv6()) &&
 		ipv4FieldValid(f.EndIPv4Address, f.HasIPv4() && f.HasRange()) &&
@@ -274,7 +273,7 @@ func (f *IPMulticastAddressFields) MarshalTo(b []byte) error {
 		return ErrIENotFound
 	}
 	// TS 29.244 V20.2.0 clause 8.2.137: validate address presence and family.
-	if !f.validFlags() || !f.validAddresses() {
+	if !f.validFlags() || !f.validSendAddresses() {
 		return ErrInvalidValue
 	}
 	if f.MarshalLen() > 65535 {

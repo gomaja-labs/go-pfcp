@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/binary"
 	"errors"
-	"fmt"
 	"io"
 	"slices"
 )
@@ -123,6 +122,7 @@ func (d *Decoder) ParseMessageIEs(b []byte) ([]*IE, error) {
 
 // ValueAsGrouped returns existing children or strictly decodes a raw value.
 // The parent counts toward depth. MaxIEs counts children and descendants.
+// Raw known groups in existing children count toward both limits and remain raw.
 // CopyInput also detaches previously decoded children from their backing bytes.
 func (o DecodeOptions) ValueAsGrouped(i *IE) ([]*IE, error) {
 	d, err := o.NewDecoder()
@@ -135,9 +135,6 @@ func (o DecodeOptions) ValueAsGrouped(i *IE) ([]*IE, error) {
 	var path [maxGroupedDepth]IEType
 	path[0] = i.Type
 	if i.ChildIEs != nil {
-		if o == (DecodeOptions{}) {
-			return nonNilChildren(i.ChildIEs), nil
-		}
 		return d.existing(i.ChildIEs, path[:1])
 	}
 	return d.sequence(d.input(i.Payload), 0, path[:1], false)
@@ -166,7 +163,8 @@ func (d *Decoder) existing(children []*IE, path []IEType) ([]*IE, error) {
 		if child == nil {
 			continue
 		}
-		if err := d.charge(child.Type, child.ChildIEs != nil, path); err != nil {
+		grouped := child.ChildIEs != nil || child.IsGrouped()
+		if err := d.charge(child.Type, grouped, path); err != nil {
 			return nil, err
 		}
 		var nested []*IE
@@ -174,6 +172,11 @@ func (d *Decoder) existing(children []*IE, path []IEType) ([]*IE, error) {
 			var err error
 			nested, err = d.existing(child.ChildIEs, append(path, child.Type))
 			if err != nil {
+				return nil, err
+			}
+		} else if grouped && len(child.Payload) != 0 {
+			// Charge the raw descendants without changing the caller's representation.
+			if _, err := d.sequence(child.Payload, 0, append(path, child.Type), false); err != nil {
 				return nil, err
 			}
 		}
@@ -214,6 +217,11 @@ func occurrence(siblings []*IE, t IEType) int {
 	return n
 }
 
+var truncatedIE = &safeError{
+	msg:   ErrInvalidLength.Error() + ": " + io.ErrUnexpectedEOF.Error(),
+	cause: errors.Join(ErrInvalidLength, io.ErrUnexpectedEOF),
+}
+
 // TS 29.244 V20.2.0 clause 8.1.1 includes Enterprise ID in Length.
 // Advance by the declared length even when a group remains opaque.
 func (d *Decoder) one(b []byte, base int, path []IEType, prior []*IE, tolerant bool) (*IE, int, error) {
@@ -225,7 +233,7 @@ func (d *Decoder) one(b []byte, base int, path []IEType, prior []*IE, tolerant b
 		return &DecodeError{Type: typ, TypeUnknown: len(b) < 2, Path: slices.Clone(path), Offset: base, Occurrence: occurrence(prior, typ), HasLocation: true, Err: err}
 	}
 	if len(b) < 4 {
-		return nil, 0, failure(fmt.Errorf("%w: %w", ErrInvalidLength, io.ErrUnexpectedEOF))
+		return nil, 0, failure(truncatedIE)
 	}
 	grouped := isGroupedType(typ)
 	if err := d.charge(typ, grouped, path); err != nil {
@@ -233,7 +241,7 @@ func (d *Decoder) one(b []byte, base int, path []IEType, prior []*IE, tolerant b
 	}
 	end := 4 + int(binary.BigEndian.Uint16(b[2:4]))
 	if end > len(b) {
-		return nil, 0, failure(fmt.Errorf("%w: %w", ErrInvalidLength, io.ErrUnexpectedEOF))
+		return nil, 0, failure(truncatedIE)
 	}
 	v := &IE{Type: typ}
 	start := 4

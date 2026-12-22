@@ -16,8 +16,10 @@ func NewOuterHeaderRemoval(desc uint8) *IE {
 }
 
 // NewOuterHeaderRemovalWithExtHeaderDeletion includes the optional deletion octet.
+// Use NewOuterHeaderRemoval when no headers are to be deleted
+// (TS 29.244 V20.2.0 clause 8.2.64).
 func NewOuterHeaderRemovalWithExtHeaderDeletion(desc, ext uint8) *IE {
-	if desc > 8 || ext&^1 != 0 {
+	if desc > 8 || ext == 0 || ext&^1 != 0 {
 		return newInvalidIE(OuterHeaderRemoval, ErrInvalidValue)
 	}
 	return New(OuterHeaderRemoval, []byte{desc, ext})

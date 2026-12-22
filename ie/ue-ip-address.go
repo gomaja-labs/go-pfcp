@@ -195,7 +195,7 @@ func (f *UEIPAddressFields) unmarshalBorrowed(b []byte) error {
 		if l < offset+4 {
 			return io.ErrUnexpectedEOF
 		}
-		tmp.IPv4Address = net.IP(b[offset : offset+4]).To4()
+		tmp.IPv4Address = net.IP(b[offset : offset+4 : offset+4]).To4()
 		offset += 4
 	}
 
@@ -203,7 +203,7 @@ func (f *UEIPAddressFields) unmarshalBorrowed(b []byte) error {
 		if l < offset+16 {
 			return io.ErrUnexpectedEOF
 		}
-		tmp.IPv6Address = net.IP(b[offset : offset+16]).To16()
+		tmp.IPv6Address = net.IP(b[offset : offset+16 : offset+16]).To16()
 		offset += 16
 	}
 

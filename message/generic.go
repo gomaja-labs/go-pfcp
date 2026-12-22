@@ -139,7 +139,7 @@ func (m *Generic) LogValue() slog.Value {
 	if m == nil {
 		return slog.Value{}
 	}
-	return messageLog(m.Header, countIEs(m.OtherIEs))
+	return messageLog(m.Header, messageWireLen(m), countIEs(m.OtherIEs))
 }
 
 // Version returns the received version, or zero for nil.
@@ -218,5 +218,5 @@ func (m *Generic) String() string {
 	if m == nil {
 		return ""
 	}
-	return m.Header.String()
+	return m.Header.stringWithLen(messageWireLen(m))
 }

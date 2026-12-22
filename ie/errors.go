@@ -7,6 +7,7 @@ package ie
 import (
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 )
 
@@ -32,6 +33,22 @@ var (
 	// TS 29.244 defines; the decoder stops there instead of following them.
 	ErrNestingTooDeep = errors.New("grouped IEs are nested too deeply")
 )
+
+// safeError keeps rejected input out of diagnostics while preserving causes.
+type safeError struct {
+	msg   string
+	cause error
+}
+
+// Error returns only the public classification.
+func (e *safeError) Error() string { return e.msg }
+
+// Unwrap retains the original error for errors.Is and errors.As.
+func (e *safeError) Unwrap() error { return e.cause }
+
+func invalidIdentity(msg string, cause error) error {
+	return &safeError{msg: msg, cause: errors.Join(ErrInvalidValue, cause)}
+}
 
 // DecodeError identifies the IE whose declared value could not be decoded.
 // It unwraps to the underlying error, including io.ErrUnexpectedEOF and
@@ -92,8 +109,27 @@ func describeError(op string, typ IEType, unknown bool, path []IEType, offset, o
 		}
 		text.WriteByte(']')
 	}
-	fmt.Fprintf(&text, ": %v", err)
+	text.WriteString(": ")
+	text.WriteString(diagnosticCause(err))
 	return text.String()
+}
+
+// Err is public and may contain a cycle, a typed nil or sensitive text.
+// Only render known causes directly.
+//
+//nolint:errorlint // errors.Is and errors.As would traverse untrusted, possibly cyclic chains.
+func diagnosticCause(err error) string {
+	switch err {
+	case nil:
+		return "<nil>"
+	case ErrInvalidLength, ErrInvalidType, ErrIENotFound, ErrMalformed, ErrInvalidValue,
+		ErrNestingTooDeep, ErrLimitExceeded, io.ErrUnexpectedEOF, io.ErrShortBuffer:
+		return err.Error()
+	}
+	if safe, ok := err.(*safeError); ok && safe != nil {
+		return safe.msg
+	}
+	return "invalid IE"
 }
 
 // Unwrap returns the underlying decoding failure.

@@ -387,7 +387,7 @@ func (m *SessionModificationResponse) String() string {
 	if m == nil {
 		return ""
 	}
-	return m.Header.String()
+	return m.Header.stringWithLen(messageWireLen(m))
 }
 
 // LogValue returns the header metadata and top-level IE count.
@@ -395,7 +395,7 @@ func (m *SessionModificationResponse) LogValue() slog.Value {
 	if m == nil {
 		return slog.Value{}
 	}
-	return messageLog(m.Header, m.ieCount())
+	return messageLog(m.Header, messageWireLen(m), m.ieCount())
 }
 
 func (m *SessionModificationResponse) messageHeader() *Header {

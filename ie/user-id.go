@@ -5,7 +5,6 @@
 package ie
 
 import (
-	"fmt"
 	"io"
 	"strings"
 	"unicode/utf8"
@@ -133,7 +132,7 @@ func (f *UserIDFields) UnmarshalBinary(b []byte) error {
 func decodeUserDigits(raw []byte) (string, error) {
 	digits, err := tbcd.Decode(raw)
 	if err != nil {
-		return "", fmt.Errorf("%w: %w", ErrInvalidValue, err)
+		return "", invalidIdentity("invalid user identity", err)
 	}
 	if len(raw) == 0 || len(raw) != (len(digits)+1)/2 {
 		return "", ErrInvalidValue
@@ -175,7 +174,7 @@ func (f *UserIDFields) writeTo(b []byte) error {
 		if n < userNAI {
 			encoded, err := tbcd.AppendEncode(b[offset+1:offset+1], *src)
 			if err != nil {
-				return fmt.Errorf("%w: %w", ErrInvalidValue, err)
+				return invalidIdentity("invalid user identity", err)
 			}
 			size = len(encoded)
 		} else {
@@ -267,7 +266,7 @@ func (f *UserIDFields) validateIdentities() error {
 			}
 		}
 		if err != nil {
-			return fmt.Errorf("%w: %w", ErrInvalidValue, err)
+			return invalidIdentity("invalid user identity", err)
 		}
 	}
 	return nil
