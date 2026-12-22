@@ -7,7 +7,11 @@ package ie
 import "io"
 
 // NewPagingPolicyIndicator creates a new PagingPolicyIndicator IE.
+// TS 29.244 V20.2.0 clause 8.2.116.
 func NewPagingPolicyIndicator(indicator uint8) *IE {
+	if indicator > 7 {
+		return newInvalidIE(PagingPolicyIndicator, ErrInvalidValue)
+	}
 	return newUint8ValIE(PagingPolicyIndicator, indicator)
 }
 

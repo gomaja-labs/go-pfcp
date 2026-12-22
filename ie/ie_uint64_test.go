@@ -20,9 +20,9 @@ func TestUint64IEs(t *testing.T) {
 	}{
 		{
 			description: "Multiplier/ValueDigits",
-			structured:  ie.NewMultiplier(0xffffffffffffffff, 0x11223344),
+			structured:  ie.NewMultiplier(-1, 0x11223344),
 			decoded:     0xffffffffffffffff,
-			decoderFunc: func(i *ie.IE) (uint64, error) { return i.ValueDigits() },
+			decoderFunc: func(i *ie.IE) (uint64, error) { v, e := i.ValueDigits(); return uint64(v), e },
 		},
 	}
 

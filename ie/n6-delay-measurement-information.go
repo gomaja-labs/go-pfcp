@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// N6DelayMeasurementInformation flags and values, TS 29.244 V20.1.0 clause 8.2.247.
+// N6DelayMeasurementInformation flags and values, TS 29.244 V20.2.0 clause 8.2.247.
 const (
 	// N6DelayMeasurementInformationMIND selects MIND.
 	N6DelayMeasurementInformationMIND uint8 = 1
@@ -14,14 +14,14 @@ const (
 )
 
 // NewN6DelayMeasurementInformation creates an N6 Delay Measurement Information IE.
-// TS 29.244 V20.1.0 clause 8.2.247.
+// TS 29.244 V20.2.0 clause 8.2.247.
 // Delays must be nonnegative whole milliseconds up to 4294967295 milliseconds.
 func NewN6DelayMeasurementInformation(flags uint8, averagePacketDelay time.Duration, minimumPacketDelay time.Duration, maximumPacketDelay time.Duration) *IE {
 	return recentFieldsIE(N6DelayMeasurementInformation, NewN6DelayMeasurementInformationFields(flags, averagePacketDelay, minimumPacketDelay, maximumPacketDelay))
 }
 
 // N6DelayMeasurementInformation returns the N6 Delay Measurement Information fields.
-// TS 29.244 V20.1.0 clause 8.2.247.
+// TS 29.244 V20.2.0 clause 8.2.247.
 func (i *IE) N6DelayMeasurementInformation() (*N6DelayMeasurementInformationFields, error) {
 	b, err := recentIEPayload(i, N6DelayMeasurementInformation, 1, false)
 	if err != nil {
@@ -34,7 +34,7 @@ func (i *IE) N6DelayMeasurementInformation() (*N6DelayMeasurementInformationFiel
 	return f, nil
 }
 
-// N6DelayMeasurementInformationFields models TS 29.244 V20.1.0 clause 8.2.247.
+// N6DelayMeasurementInformationFields models TS 29.244 V20.2.0 clause 8.2.247.
 // Flags select optional fields; nonzero values for absent fields are rejected.
 // Packet delays must be nonnegative integral milliseconds fitting in 32 bits.
 type N6DelayMeasurementInformationFields struct {
@@ -122,7 +122,7 @@ func (f *N6DelayMeasurementInformationFields) MarshalTo(b []byte) error {
 		return err
 	}
 	if len(b) < f.MarshalLen() {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 	b[0] = f.Flags
 	offset := 1
@@ -144,29 +144,33 @@ func (f *N6DelayMeasurementInformationFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = N6DelayMeasurementInformationFields{}
+	var tmp N6DelayMeasurementInformationFields
 	if len(b) < 1 {
 		return io.ErrUnexpectedEOF
 	}
-	f.Flags = b[0] & 3
+	tmp.Flags = b[0] & 3
 	offset := 1
 	if len(b)-offset < 4 {
 		return io.ErrUnexpectedEOF
 	}
-	f.AveragePacketDelay = time.Duration(recentUint(b[offset:offset+4])) * time.Millisecond
+	tmp.AveragePacketDelay = time.Duration(recentUint(b[offset:offset+4])) * time.Millisecond
 	offset += 4
-	if f.Flags&1 != 0 {
+	if tmp.Flags&1 != 0 {
 		if len(b)-offset < 4 {
 			return io.ErrUnexpectedEOF
 		}
-		f.MinimumPacketDelay = time.Duration(recentUint(b[offset:offset+4])) * time.Millisecond
+		tmp.MinimumPacketDelay = time.Duration(recentUint(b[offset:offset+4])) * time.Millisecond
 		offset += 4
 	}
-	if f.Flags&2 != 0 {
+	if tmp.Flags&2 != 0 {
 		if len(b)-offset < 4 {
 			return io.ErrUnexpectedEOF
 		}
-		f.MaximumPacketDelay = time.Duration(recentUint(b[offset:offset+4])) * time.Millisecond
+		tmp.MaximumPacketDelay = time.Duration(recentUint(b[offset:offset+4])) * time.Millisecond
 	}
-	return f.validate()
+	if err := tmp.validate(); err != nil {
+		return err
+	}
+	*f = tmp
+	return nil
 }

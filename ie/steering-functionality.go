@@ -14,7 +14,10 @@ const (
 
 // NewSteeringFunctionality creates a new SteeringFunctionality IE.
 func NewSteeringFunctionality(sfunc uint8) *IE {
-	return newUint8ValIE(SteeringFunctionality, sfunc&0x0f)
+	if sfunc > 1 {
+		return newInvalidIE(SteeringFunctionality, ErrInvalidValue)
+	}
+	return newUint8ValIE(SteeringFunctionality, sfunc)
 }
 
 // SteeringFunctionality returns SteeringFunctionality in uint8 if the type of IE matches.
@@ -25,13 +28,13 @@ func (i *IE) SteeringFunctionality() (uint8, error) {
 
 	switch i.Type {
 	case SteeringFunctionality:
-		return i.ValueAsUint8()
+		return i.valueAsUint8Masked(0x0f)
 	default:
 		return 0, &InvalidTypeError{Type: i.Type}
 	}
 }
 
-// TS 29.244 V20.1.0 Table 8.2.124-1.
+// TS 29.244 V20.2.0 Table 8.2.124-1.
 const (
 	// SteeringFunctionalityMPQUICUDP selects MPQUICUDP.
 	SteeringFunctionalityMPQUICUDP uint8 = 2

@@ -54,6 +54,9 @@ const (
 
 // NewTGPPInterfaceType creates a new TGPPInterfaceType IE.
 func NewTGPPInterfaceType(intf uint8) *IE {
+	if intf > 31 {
+		return newInvalidIE(TGPPInterfaceType, ErrInvalidValue)
+	}
 	return newUint8ValIE(TGPPInterfaceType, intf)
 }
 
@@ -75,7 +78,7 @@ func (i *IE) TGPPInterfaceType() (uint8, error) {
 	}
 }
 
-// TS 29.244 V20.1.0 Table 8.2.118-1.
+// TS 29.244 V20.2.0 Table 8.2.118-1.
 const (
 	// TGPPInterfaceTypeN9Roaming selects N9 Roaming.
 	TGPPInterfaceTypeN9Roaming uint8 = 21

@@ -52,8 +52,8 @@ func TestSessionEstablishmentResponse(t *testing.T) {
 					ie.NewFiveGSUserPlaneNodeID(true, 0x0000123456789001),
 				),
 				ie.NewProvideATSSSControlInformation(
-					ie.NewMPTCPControlInformation(1),
-					ie.NewATSSSLLControlInformation(1),
+					ie.NewMPTCPControlInformation(true),
+					ie.NewATSSSLLControlInformation(true),
 					ie.NewPMFControlInformation(1),
 				),
 			),
@@ -131,8 +131,8 @@ func TestSessionEstablishmentResponse(t *testing.T) {
 					ie.NewFiveGSUserPlaneNodeID(true, 0x1234567890056789),
 				),
 				ie.NewProvideATSSSControlInformation(
-					ie.NewMPTCPControlInformation(1),
-					ie.NewATSSSLLControlInformation(1),
+					ie.NewMPTCPControlInformation(true),
+					ie.NewATSSSLLControlInformation(true),
 					ie.NewPMFControlInformation(1),
 				),
 			),

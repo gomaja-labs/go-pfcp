@@ -53,19 +53,15 @@ type MACAddressesDetectedFields struct {
 	// STAGLength is the encoded S-TAG length in octets.
 	STAGLength uint8
 	// STAG is the S-TAG.
-	STAG []byte
+	STAG   []byte
+	tagErr error
 }
 
 // NewMACAddressesDetectedFields creates a new NewMACAddressesDetectedFields.
 func NewMACAddressesDetectedFields(ctag, stag *IE, macs ...net.HardwareAddr) *MACAddressesDetectedFields {
-	var ct, st []byte
-	if ctag != nil {
-		ct = ctag.Payload
-	}
-	if stag != nil {
-		st = stag.Payload
-	}
+	ct, st, err := macTagValues(ctag, stag)
 	return &MACAddressesDetectedFields{
+		tagErr:               err,
 		NumberOfMACAddresses: uint8(len(macs)),
 		MACAddresses:         macs,
 		CTAGLength:           uint8(len(ct)),
@@ -85,33 +81,35 @@ func ParseMACAddressesDetectedFields(b []byte) (*MACAddressesDetectedFields, err
 	return f, nil
 }
 
-// UnmarshalBinary parses b into IE.
-// TS 29.244 V20.1.0 clause 8.2.103: exactly count MAC addresses,
+// UnmarshalBinary replaces the fields only after successful decoding.
+// TS 29.244 V20.2.0 clause 8.2.103: exactly count MAC addresses,
 // followed by independently length-prefixed C-TAG and S-TAG values.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func (f *MACAddressesDetectedFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = MACAddressesDetectedFields{}
 
 	if len(b) < 1 {
 		return io.ErrUnexpectedEOF
 	}
-	*f = MACAddressesDetectedFields{NumberOfMACAddresses: b[0]}
-	f.MACAddresses = make([]net.HardwareAddr, 0, int(b[0]))
+	if b[0] == 0 {
+		return ErrInvalidValue
+	}
+	tmp := MACAddressesDetectedFields{NumberOfMACAddresses: b[0]}
+	tmp.MACAddresses = make([]net.HardwareAddr, 0, int(b[0]))
 	offset := 1
-	for n := 0; n < int(f.NumberOfMACAddresses); n++ {
+	for n := 0; n < int(tmp.NumberOfMACAddresses); n++ {
 		mac, err := takePayload(b, &offset, 6)
 		if err != nil {
 			return err
 		}
-		f.MACAddresses = append(f.MACAddresses, net.HardwareAddr(mac))
+		tmp.MACAddresses = append(tmp.MACAddresses, net.HardwareAddr(mac))
 	}
 	for _, field := range []struct {
 		length *uint8
 		value  *[]byte
-	}{{&f.CTAGLength, &f.CTAG}, {&f.STAGLength, &f.STAG}} {
+	}{{&tmp.CTAGLength, &tmp.CTAG}, {&tmp.STAGLength, &tmp.STAG}} {
 		length, err := takePayload(b, &offset, 1)
 		if err != nil {
 			return err
@@ -125,6 +123,10 @@ func (f *MACAddressesDetectedFields) UnmarshalBinary(b []byte) error {
 			*field.value = value
 		}
 	}
+	if err := validateEmbeddedTags(tmp.CTAG, tmp.STAG, false); err != nil {
+		return err
+	}
+	*f = tmp
 	return nil
 }
 
@@ -141,10 +143,19 @@ func (f *MACAddressesDetectedFields) Marshal() ([]byte, error) {
 	return b, nil
 }
 
-// MarshalTo puts the byte sequence in the byte array given as b.
+// MarshalTo writes the encoded fields to b.
 func (f *MACAddressesDetectedFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
+	}
+	if f.tagErr != nil {
+		return f.tagErr
+	}
+	if len(f.MACAddresses) == 0 {
+		return ErrInvalidValue
+	}
+	if err := validateEmbeddedTags(f.CTAG, f.STAG, true); err != nil {
+		return err
 	}
 	if f.MarshalLen() > 65535 {
 		return ErrInvalidLength
@@ -159,12 +170,12 @@ func (f *MACAddressesDetectedFields) MarshalTo(b []byte) error {
 	}
 
 	if len(b) < f.MarshalLen() {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 
 	l := len(b)
 	if l < 1 {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 
 	b[0] = f.NumberOfMACAddresses

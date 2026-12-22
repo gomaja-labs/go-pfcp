@@ -88,11 +88,11 @@ func TestL2TPUserAuthenticationValidation(t *testing.T) {
 			t.Fatal(e)
 		}
 	}
-	// Receive flags are decoded as sent, independently of sender type rules.
+	// Required fields must also be present on receipt.
 	for _, typ := range []uint16{1, 2, 3, 5} {
-		v, e := ie.New(ie.L2TPUserAuthentication, []byte{0, byte(typ), 0}).L2TPUserAuthentication()
-		if e != nil || v.Type != typ || v.Flags != 0 {
-			t.Fatal("receive flags inferred", e)
+		_, e := ie.New(ie.L2TPUserAuthentication, []byte{0, byte(typ), 0}).L2TPUserAuthentication()
+		if !errors.Is(e, ie.ErrInvalidValue) {
+			t.Fatal("missing required flags", e)
 		}
 	}
 	_, e := ie.NewL2TPUserAuthentication(ie.L2TPUserAuthenticationFields{Type: 2}).Marshal()

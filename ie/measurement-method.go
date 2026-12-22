@@ -5,8 +5,12 @@
 package ie
 
 // NewMeasurementMethod creates a new MeasurementMethod IE.
-func NewMeasurementMethod(event, volum, durat int) *IE {
-	return newUint8ValIE(MeasurementMethod, uint8((event<<2)|(volum<<1)|(durat)))
+// TS 29.244 V20.2.0 clause 8.2.40.
+func NewMeasurementMethod(event, volum, durat bool) *IE {
+	if !event && !volum && !durat {
+		return newInvalidIE(MeasurementMethod, ErrInvalidValue)
+	}
+	return newUint8ValIE(MeasurementMethod, flagBit(durat, 1)|flagBit(volum, 2)|flagBit(event, 4))
 }
 
 // MeasurementMethod returns MeasurementMethod in uint8 if the type of IE matches.
@@ -17,7 +21,7 @@ func (i *IE) MeasurementMethod() (uint8, error) {
 
 	switch i.Type {
 	case MeasurementMethod:
-		return i.ValueAsUint8()
+		return i.valueAsUint8Masked(0x07)
 	default:
 		return 0, &InvalidTypeError{Type: i.Type}
 	}

@@ -5,8 +5,9 @@
 package ie
 
 // NewMPTCPControlInformation creates a new MPTCPControlInformation IE.
-func NewMPTCPControlInformation(tci uint8) *IE {
-	return newUint8ValIE(MPTCPControlInformation, tci&0x01)
+// TS 29.244 V20.2.0 clause 8.2.154.
+func NewMPTCPControlInformation(tci bool) *IE {
+	return newUint8ValIE(MPTCPControlInformation, flagBit(tci, 1))
 }
 
 // MPTCPControlInformation returns MPTCPControlInformation in uint8 if the type of IE matches.
@@ -17,7 +18,7 @@ func (i *IE) MPTCPControlInformation() (uint8, error) {
 
 	switch i.Type {
 	case MPTCPControlInformation:
-		return i.ValueAsUint8()
+		return i.valueAsUint8Masked(0x01)
 	default:
 		return 0, &InvalidTypeError{Type: i.Type}
 	}

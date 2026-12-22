@@ -7,7 +7,7 @@ import (
 
 // SDFMultiplexedMedia contains one (S)RTP media identification instance.
 // Flags bit 0..4 are SSRCPI, PTPI, MIDPI, RHIDMPI and RPTPI respectively.
-// TS 29.244 V20.1.0 clause 8.2.5, Figure 8.2.5-2.
+// TS 29.244 V20.2.0 clause 8.2.5, Figure 8.2.5-2.
 type SDFMultiplexedMedia struct {
 	// Flags contains the presence and option bits.
 	Flags uint8
@@ -93,7 +93,7 @@ func (f *SDFMultiplexedMedia) MarshalTo(b []byte) error {
 		return e
 	}
 	if len(b) < f.MarshalLen() {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 	b[0] = f.Flags
 	o := 1
@@ -127,27 +127,27 @@ func (f *SDFMultiplexedMedia) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = SDFMultiplexedMedia{}
+	var tmp SDFMultiplexedMedia
 	if len(b) < 1 {
 		return io.ErrUnexpectedEOF
 	}
-	f.Flags = b[0] & 31
+	tmp.Flags = b[0] & 31
 	o := 1
-	if f.Flags&1 != 0 {
+	if tmp.Flags&1 != 0 {
 		if len(b) < o+4 {
 			return io.ErrUnexpectedEOF
 		}
-		f.SynchronizationSource = binary.BigEndian.Uint32(b[o : o+4])
+		tmp.SynchronizationSource = binary.BigEndian.Uint32(b[o : o+4])
 		o += 4
 	}
-	if f.Flags&2 != 0 {
+	if tmp.Flags&2 != 0 {
 		if len(b) < o+1 {
 			return io.ErrUnexpectedEOF
 		}
-		f.PayloadType = b[o] & 127
+		tmp.PayloadType = b[o] & 127
 		o++
 	}
-	if f.Flags&4 != 0 {
+	if tmp.Flags&4 != 0 {
 		if len(b) < o+1 {
 			return io.ErrUnexpectedEOF
 		}
@@ -156,21 +156,25 @@ func (f *SDFMultiplexedMedia) UnmarshalBinary(b []byte) error {
 		if len(b) < o+n {
 			return io.ErrUnexpectedEOF
 		}
-		f.MediaIdentificationTag = string(b[o : o+n])
+		tmp.MediaIdentificationTag = string(b[o : o+n])
 		o += n
 	}
-	if f.Flags&8 != 0 {
+	if tmp.Flags&8 != 0 {
 		if len(b) < o+1 {
 			return io.ErrUnexpectedEOF
 		}
-		f.RTPHeaderExtensionID = b[o]
+		tmp.RTPHeaderExtensionID = b[o]
 		o++
 	}
-	if f.Flags&16 != 0 {
+	if tmp.Flags&16 != 0 {
 		if len(b) < o+1 {
 			return io.ErrUnexpectedEOF
 		}
-		f.RTCPPacketType = b[o]
+		tmp.RTCPPacketType = b[o]
 	}
-	return f.validate()
+	if err := tmp.validate(); err != nil {
+		return err
+	}
+	*f = tmp
+	return nil
 }

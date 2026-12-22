@@ -4,7 +4,7 @@ import (
 	"io"
 )
 
-// RTP header extension flags and format values, TS 29.244 V20.1.0 clause 8.2.241.
+// RTP header extension flags and format values, TS 29.244 V20.2.0 clause 8.2.241.
 const (
 	// RTPHeaderExtensionAdditionalInformationPSSA is the second-octet PSSA bit.
 	RTPHeaderExtensionAdditionalInformationPSSA uint8 = 4
@@ -23,12 +23,12 @@ const (
 )
 
 // NewRTPHeaderExtensionAdditionalInformation creates a RTP Header Extension Additional Information IE.
-// TS 29.244 V20.1.0 clause 8.2.241.
+// TS 29.244 V20.2.0 clause 8.2.241.
 func NewRTPHeaderExtensionAdditionalInformation(flags, format uint8, pssa, npds bool) *IE {
 	return recentFieldsIE(RTPHeaderExtensionAdditionalInformation, NewRTPHeaderExtensionAdditionalInformationFields(flags, format, pssa, npds))
 }
 
-// RTPHeaderExtensionAdditionalInformation returns fields defined in TS 29.244 V20.1.0 clause 8.2.241.
+// RTPHeaderExtensionAdditionalInformation returns fields defined in TS 29.244 V20.2.0 clause 8.2.241.
 func (i *IE) RTPHeaderExtensionAdditionalInformation() (*RTPHeaderExtensionAdditionalInformationFields, error) {
 	b, err := recentIEPayload(i, RTPHeaderExtensionAdditionalInformation, 1, false)
 	if err != nil {
@@ -41,7 +41,7 @@ func (i *IE) RTPHeaderExtensionAdditionalInformation() (*RTPHeaderExtensionAddit
 	return f, nil
 }
 
-// RTPHeaderExtensionAdditionalInformationFields models TS 29.244 V20.1.0 clause 8.2.241.
+// RTPHeaderExtensionAdditionalInformationFields models TS 29.244 V20.2.0 clause 8.2.241.
 type RTPHeaderExtensionAdditionalInformationFields struct {
 	// Flags contains the presence and option bits.
 	Flags uint8
@@ -103,7 +103,7 @@ func (f *RTPHeaderExtensionAdditionalInformationFields) MarshalTo(b []byte) erro
 		return err
 	}
 	if len(b) < f.MarshalLen() {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 	b[0] = f.Flags
 	b[1] = f.Format
@@ -122,15 +122,19 @@ func (f *RTPHeaderExtensionAdditionalInformationFields) UnmarshalBinary(b []byte
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = RTPHeaderExtensionAdditionalInformationFields{}
+	var tmp RTPHeaderExtensionAdditionalInformationFields
 	if len(b) < 2 {
 		return io.ErrUnexpectedEOF
 	}
-	f.Flags = b[0] & 7
-	if f.Flags&1 != 0 {
-		f.Format = b[1] & 3
+	tmp.Flags = b[0] & 7
+	if tmp.Flags&1 != 0 {
+		tmp.Format = b[1] & 3
 	}
-	f.PSSA = f.Flags&2 != 0 && b[1]&4 != 0
-	f.NPDS = f.Flags&4 != 0 && b[1]&8 != 0
-	return f.validate()
+	tmp.PSSA = tmp.Flags&2 != 0 && b[1]&4 != 0
+	tmp.NPDS = tmp.Flags&4 != 0 && b[1]&8 != 0
+	if err := tmp.validate(); err != nil {
+		return err
+	}
+	*f = tmp
+	return nil
 }

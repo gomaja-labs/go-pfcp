@@ -95,7 +95,7 @@ func helperExtendedSemanticValues() []helperSemanticCase {
 		// TS 29.244 V20.1.0 clause 8.2.157.
 		{name: "MPTCPAddressInformation", input: ie.NewMPTCPAddressInformation(1, 8080, v4, nil), want: &ie.MPTCPAddressInformationFields{Flags: 1, MPTCPProxyType: 1, MPTCPProxyPort: 8080, MPTCPIPv4Address: v4}, minimum: 8},
 		// TS 29.244 V20.1.0 clause 8.2.40.
-		{name: "MeasurementMethod", input: ie.NewMeasurementMethod(1, 0, 1), want: 5, minimum: 1},
+		{name: "MeasurementMethod", input: ie.NewMeasurementMethod(true, false, true), want: 5, minimum: 1},
 		// TS 29.244 V20.1.0 clause 8.2.84.
 		{name: "Multiplier", input: ie.NewMultiplier(1, 2), want: []byte{0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 2}, minimum: 12},
 		// TS 29.244 V20.1.0 clause 8.2.175.
@@ -111,7 +111,7 @@ func helperExtendedSemanticValues() []helperSemanticCase {
 		// TS 29.244 V20.1.0 clause 8.2.56.
 		{name: "OuterHeaderCreation", input: ie.NewOuterHeaderCreation(0x0100, 0x12345678, "192.0.2.1", "", 0, 0, 0), want: &ie.OuterHeaderCreationFields{OuterHeaderCreationDescription: 0x0100, TEID: 0x12345678, IPv4Address: v4}, minimum: 10},
 		// TS 29.244 V20.1.0 clause 8.2.64.
-		{name: "OuterHeaderRemoval", input: ie.NewOuterHeaderRemoval(1, 2), want: []byte{1, 2}, minimum: 1},
+		{name: "OuterHeaderRemoval", input: ie.NewOuterHeaderRemovalWithExtHeaderDeletion(1, 1), want: []byte{1, 1}, minimum: 1},
 		// TS 29.244 V20.1.0 clause 8.2.31.
 		{name: "PFCPSMReqFlags", input: ie.NewPFCPSMReqFlags(5), want: 5, minimum: 1},
 		// TS 29.244 V20.1.0 clause 8.2.119.

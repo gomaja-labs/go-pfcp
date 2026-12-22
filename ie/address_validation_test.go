@@ -24,7 +24,7 @@ type addressSlot struct {
 }
 
 // Each selected address must match its family; absent fields cannot discard arguments.
-// TS 29.244 V20.1.0 clauses 8.1.2 and the address clauses named in each case.
+// TS 29.244 V20.2.0 clauses 8.1.2 and the address clauses named in each case.
 func TestAddressFieldFamilies(t *testing.T) {
 	v4, v6 := net.ParseIP("192.0.2.1"), net.ParseIP("2001:db8::1")
 	a4, a6 := netip.MustParseAddr("192.0.2.1"), netip.MustParseAddr("2001:db8::1")
@@ -171,7 +171,7 @@ func TestAddressSpecialCases(t *testing.T) {
 		t.Run(name, func(t *testing.T) { assertInvalidConstructor(t, item) })
 	}
 	// Inferred FQ-CSID addresses choose an IPv4 encoding for an IPv4 input.
-	// TS 29.244 V20.1.0 clause 8.2.43.
+	// TS 29.244 V20.2.0 clause 8.2.43.
 	for _, addr := range []string{"192.0.2.1", "2001:db8::1"} {
 		f := ie.NewFQCSID(addr, 1, 2)
 		if _, err := f.Marshal(); err != nil {
@@ -291,7 +291,7 @@ func TestAddressConditionalFieldsValidation(t *testing.T) {
 		}
 	}
 	// Selected scalar arguments survive at their width boundaries.
-	f := ie.NewOuterHeaderCreationFields(0xcf00, 0xffffffff, "192.0.2.1", "2001:db8::1", 65535, 0xffffff, 0xffffff)
+	f := ie.NewOuterHeaderCreationFields(0xcf00, 0xffffffff, "192.0.2.1", "2001:db8::1", 65535, 0x07ffff, 0x07ffff)
 	b, err := f.Marshal()
 	if err != nil {
 		t.Fatal(err)

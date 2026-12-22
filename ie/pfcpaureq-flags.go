@@ -5,6 +5,7 @@
 package ie
 
 // NewPFCPAUReqFlags creates a new PFCPAUReqFlags IE.
+// TS 29.244 V20.2.0 clause 8.2.120.
 func NewPFCPAUReqFlags(flag uint8) *IE {
 	return newUint8ValIE(PFCPAUReqFlags, flag)
 }
@@ -19,7 +20,7 @@ func (i *IE) PFCPAUReqFlags() (uint8, error) {
 		return 0, &InvalidTypeError{Type: i.Type}
 	}
 
-	return i.ValueAsUint8()
+	return i.valueAsUint8Masked(0x01)
 }
 
 // HasPARPS reports whether an IE has PARPS bit.

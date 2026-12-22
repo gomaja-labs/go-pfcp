@@ -22,7 +22,7 @@ func TestPFDManagementRequest(t *testing.T) {
 				ie.NewApplicationIDsPFDs(
 					ie.NewApplicationID("https://example.com/apps/go-pfcp/"),
 					ie.NewPFDContext(
-						ie.NewPFDContents("", "", "", []byte(""), "", []string{}, []string{}, []string{}),
+						ie.NewPFDContents("", "", "", []byte(""), "", []string{}, []string{}, nil),
 					),
 				),
 			),
@@ -49,7 +49,7 @@ func TestPFDManagementRequest(t *testing.T) {
 				ie.NewApplicationIDsPFDs(
 					ie.NewApplicationID("te5t@pp"),
 					ie.NewPFDContext(
-						ie.NewPFDContents("", "", "", []byte(""), "", []string{}, []string{}, []string{}),
+						ie.NewPFDContents("", "", "", []byte(""), "", []string{}, []string{}, nil),
 					),
 				),
 				ie.NewNodeIDAddress(netip.MustParseAddr("172.16.41.51")),
@@ -80,7 +80,7 @@ func TestPFDManagementRequest(t *testing.T) {
 				ie.NewApplicationIDsPFDs(
 					ie.NewApplicationID("https://example.com/apps/go-pfcp/"),
 					ie.NewPFDContext(
-						ie.NewPFDContents("aa", "bb", "cc", []byte("dd"), "ee", []string{"11", "22"}, []string{"33", "44"}, []string{"55", "66"}),
+						ie.NewPFDContents("aa", "bb", "cc", []byte("dd"), "ee", []string{"11", "22"}, []string{"33", "44"}, []ie.DomainNameAndProtocol{{DomainName: "55", DomainNameProtocol: "66"}}),
 					),
 				),
 			),
@@ -108,13 +108,13 @@ func TestPFDManagementRequest(t *testing.T) {
 				ie.NewApplicationIDsPFDs(
 					ie.NewApplicationID("https://example.com/apps/go-pfcp/"),
 					ie.NewPFDContext(
-						ie.NewPFDContents("aa", "bb", "cc", []byte("dd"), "ee", []string{"11", "22"}, []string{"33", "44"}, []string{"55", "66"}),
+						ie.NewPFDContents("aa", "bb", "cc", []byte("dd"), "ee", []string{"11", "22"}, []string{"33", "44"}, []ie.DomainNameAndProtocol{{DomainName: "55", DomainNameProtocol: "66"}}),
 					),
 				),
 				ie.NewApplicationIDsPFDs(
 					ie.NewApplicationID("https://example.com/apps/go-pfcp/"),
 					ie.NewPFDContext(
-						ie.NewPFDContents("aa", "bb", "cc", []byte("dd"), "ee", []string{"11", "22"}, []string{"33", "44"}, []string{"55", "66"}),
+						ie.NewPFDContents("aa", "bb", "cc", []byte("dd"), "ee", []string{"11", "22"}, []string{"33", "44"}, []ie.DomainNameAndProtocol{{DomainName: "55", DomainNameProtocol: "66"}}),
 					),
 				),
 			),

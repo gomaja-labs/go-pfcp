@@ -2,26 +2,27 @@ package ie
 
 import (
 	"encoding/json"
+	"io"
 	"unicode/utf8"
 )
 
 // DNSQueryResponseFilterFields is the structured value of DNS Query/Response Filter.
-// TS 29.244 V20.1.0 clause 8.2.201.
+// TS 29.244 V20.2.0 clause 8.2.201.
 type DNSQueryResponseFilterFields struct {
 	// DomainNamePattern contains the exact JSON octet string defined in
-	// TS 29.244 V20.1.0 clause 8.2.201. Validation preserves its spelling.
+	// TS 29.244 V20.2.0 clause 8.2.201. Validation preserves its spelling.
 	DomainNamePattern string
 }
 
 // NewDNSQueryResponseFilter creates a DNS Query/Response Filter IE from its fields.
-// TS 29.244 V20.1.0 clause 8.2.201.
+// TS 29.244 V20.2.0 clause 8.2.201.
 func NewDNSQueryResponseFilter(fields DNSQueryResponseFilterFields) *IE {
 	b, err := fields.Marshal()
 	return addedFieldsIE(DNSQueryResponseFilter, b, err)
 }
 
 // DNSQueryResponseFilter returns the structured DNS Query/Response Filter value.
-// TS 29.244 V20.1.0 clauses 8.2.201 and 8.1.2.
+// TS 29.244 V20.2.0 clauses 8.2.201 and 8.1.2.
 func (i *IE) DNSQueryResponseFilter() (*DNSQueryResponseFilterFields, error) {
 	b, err := addedValuePayload(i, DNSQueryResponseFilter, 1, false)
 	if err != nil {
@@ -35,7 +36,7 @@ func (i *IE) DNSQueryResponseFilter() (*DNSQueryResponseFilterFields, error) {
 }
 
 // ParseDNSQueryResponseFilterFields decodes the known fields; unknown extension octets are ignored.
-// TS 29.244 V20.1.0 clauses 8.2.201 and 8.1.2.
+// TS 29.244 V20.2.0 clauses 8.2.201 and 8.1.2.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseDNSQueryResponseFilterFields(b []byte) (*DNSQueryResponseFilterFields, error) {
 	f := &DNSQueryResponseFilterFields{}
@@ -45,28 +46,30 @@ func ParseDNSQueryResponseFilterFields(b []byte) (*DNSQueryResponseFilterFields,
 	return f, nil
 }
 
-// UnmarshalBinary decodes DNS Query/Response Filter and resets previously decoded fields.
+// UnmarshalBinary replaces the fields only after successful decoding.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func (f *DNSQueryResponseFilterFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = DNSQueryResponseFilterFields{}
+	var tmp DNSQueryResponseFilterFields
 	r := &addedReader{b: b}
 	n := int(r.u16())
 	v := r.take(n)
 	if r.err == nil {
-		f.DomainNamePattern = string(v)
+		tmp.DomainNamePattern = string(v)
 	}
 	if r.err != nil {
 		return r.err
 	}
 
-	if !f.valid() {
+	if !tmp.valid() {
 		return ErrInvalidValue
 	}
+	*f = tmp
 	return nil
 }
+
 func (f *DNSQueryResponseFilterFields) valid() bool {
 	return len(f.DomainNamePattern) <= 65533 && addedDNSPatternValid([]byte(f.DomainNamePattern))
 }
@@ -79,21 +82,37 @@ func (f *DNSQueryResponseFilterFields) Marshal() ([]byte, error) {
 	if !f.valid() {
 		return nil, ErrInvalidValue
 	}
-	b := addedPut16(nil, uint16(len(f.DomainNamePattern)))
-	b = append(b, f.DomainNamePattern...)
-	if len(b) > 65535 {
-		return nil, ErrInvalidValue
-	}
-	return b, nil
+	return f.appendTo(make([]byte, 0, f.MarshalLen())), nil
 }
 
-// MarshalLen returns the encoded value length, or zero for nil or invalid fields.
-func (f *DNSQueryResponseFilterFields) MarshalLen() int { b, _ := f.Marshal(); return len(b) }
+// MarshalLen returns the encoded size without encoding the fields.
+func (f *DNSQueryResponseFilterFields) MarshalLen() int {
+	if f == nil {
+		return 0
+	}
+	return 2 + len(f.DomainNamePattern)
+}
 
-// MarshalTo writes the encoded fields to b, rejecting an undersized buffer.
+// MarshalTo writes the fields to b.
 func (f *DNSQueryResponseFilterFields) MarshalTo(b []byte) error {
-	wire, err := f.Marshal()
-	return addedCopyTo(b, wire, err)
+	if f == nil {
+		return ErrIENotFound
+	}
+	if !f.valid() {
+		return ErrInvalidValue
+	}
+	n := f.MarshalLen()
+	if len(b) < n {
+		return io.ErrShortBuffer
+	}
+	f.appendTo(b[:0:n])
+	return nil
+}
+
+func (f *DNSQueryResponseFilterFields) appendTo(b []byte) []byte {
+	b = addedPut16(b, uint16(len(f.DomainNamePattern)))
+	b = append(b, f.DomainNamePattern...)
+	return b
 }
 
 // addedDNSPatternValid checks the JSON datatype without rewriting or dropping

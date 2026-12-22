@@ -148,53 +148,58 @@ func ParseFTEIDFields(b []byte) (*FTEIDFields, error) {
 	return f, nil
 }
 
-// UnmarshalBinary parses b into IE.
+// UnmarshalBinary replaces the fields only after successful decoding.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func (f *FTEIDFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = FTEIDFields{}
+	var tmp FTEIDFields
 
 	l := len(b)
 	if l < 1 {
 		return io.ErrUnexpectedEOF
 	}
 
-	// TS 29.244 V20.1.0 clauses 8.1.2 and 8.2.3: ignore received spare bits.
-	f.Flags = b[0] & 15
+	// TS 29.244 V20.2.0 clauses 8.1.2 and 8.2.3: ignore received spare bits.
+	tmp.Flags = b[0] & 15
+	if !tmp.validFlags() {
+		return ErrInvalidValue
+	}
 	offset := 1
 
-	if f.HasCh() {
-		if f.HasChID() {
+	if tmp.HasCh() {
+		if tmp.HasChID() {
 			if l < offset+1 {
 				return io.ErrUnexpectedEOF
 			}
-			f.ChooseID = b[offset]
+			tmp.ChooseID = b[offset]
 		}
+		*f = tmp
 		return nil
 	}
 
 	if l < offset+4 {
 		return io.ErrUnexpectedEOF
 	}
-	f.TEID = binary.BigEndian.Uint32(b[offset : offset+4])
+	tmp.TEID = binary.BigEndian.Uint32(b[offset : offset+4])
 	offset += 4
 
-	if f.HasIPv4() {
+	if tmp.HasIPv4() {
 		if l < offset+4 {
 			return io.ErrUnexpectedEOF
 		}
-		f.IPv4Address = net.IP(b[offset : offset+4])
+		tmp.IPv4Address = net.IP(b[offset : offset+4])
 		offset += 4
 	}
-	if f.HasIPv6() {
+	if tmp.HasIPv6() {
 		if l < offset+16 {
 			return io.ErrUnexpectedEOF
 		}
-		f.IPv6Address = net.IP(b[offset : offset+16])
+		tmp.IPv6Address = net.IP(b[offset : offset+16])
 	}
 
+	*f = tmp
 	return nil
 }
 
@@ -211,21 +216,26 @@ func (f *FTEIDFields) Marshal() ([]byte, error) {
 	return b, nil
 }
 
-// MarshalTo puts the byte sequence in the byte array given as b.
+// TS 29.244 V20.2.0 clause 8.2.3.
+func (f *FTEIDFields) validFlags() bool {
+	return f.Flags&^15 == 0 && f.Flags&3 != 0 && (!f.HasChID() || f.HasCh())
+}
+
+// MarshalTo writes the encoded fields to b.
 func (f *FTEIDFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	// TS 29.244 V20.1.0 clause 8.2.3: require an address-family flag,
+	// TS 29.244 V20.2.0 clause 8.2.3: require an address-family flag,
 	// reserve CHID for CH, and send the spare bits as zero.
-	if f.Flags&^uint8(15) != 0 || f.Flags&3 == 0 || f.HasChID() && !f.HasCh() {
+	if !f.validFlags() {
 		return ErrInvalidValue
 	}
 	// With CH clear each flagged address is mandatory.
 	if !f.HasCh() && (f.HasIPv4() && f.IPv4Address.To4() == nil || f.HasIPv6() && (f.IPv6Address.To16() == nil || f.IPv6Address.To4() != nil)) {
 		return ErrInvalidValue
 	}
-	// TS 29.244 V20.1.0 clause 8.2.3: validate address presence and family.
+	// TS 29.244 V20.2.0 clause 8.2.3: validate address presence and family.
 	if f.HasCh() && f.TEID != 0 || !f.HasChID() && f.ChooseID != 0 || !ipv4FieldValid(f.IPv4Address, !f.HasCh() && f.HasIPv4()) || !ipv6FieldValid(f.IPv6Address, !f.HasCh() && f.HasIPv6()) {
 		return ErrInvalidValue
 	}
@@ -233,12 +243,12 @@ func (f *FTEIDFields) MarshalTo(b []byte) error {
 		return ErrInvalidLength
 	}
 	if len(b) < f.MarshalLen() {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 
 	l := len(b)
 	if l < 1 {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 
 	b[0] = f.Flags
@@ -247,7 +257,7 @@ func (f *FTEIDFields) MarshalTo(b []byte) error {
 	if f.HasCh() {
 		if f.HasChID() {
 			if l < offset+1 {
-				return io.ErrUnexpectedEOF
+				return io.ErrShortBuffer
 			}
 			b[offset] = f.ChooseID
 		}
@@ -255,21 +265,21 @@ func (f *FTEIDFields) MarshalTo(b []byte) error {
 	}
 
 	if l < offset+4 {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 	binary.BigEndian.PutUint32(b[offset:offset+4], f.TEID)
 	offset += 4
 
 	if f.HasIPv4() && f.IPv4Address != nil {
 		if l < offset+4 {
-			return io.ErrUnexpectedEOF
+			return io.ErrShortBuffer
 		}
 		copy(b[offset:offset+4], f.IPv4Address.To4())
 		offset += 4
 	}
 	if f.HasIPv6() && f.IPv6Address != nil {
 		if l < offset+16 {
-			return io.ErrUnexpectedEOF
+			return io.ErrShortBuffer
 		}
 		copy(b[offset:offset+16], f.IPv6Address.To16())
 	}

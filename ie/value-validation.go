@@ -3,7 +3,7 @@ package ie
 import "io"
 
 // valueAsUint8Masked interprets a field while preserving the original encoding.
-// TS 29.244 V20.1.0 clause 8.1.2: spare bits are never evaluated on receipt.
+// TS 29.244 V20.2.0 clause 8.1.2: spare bits are never evaluated on receipt.
 func (i *IE) valueAsUint8Masked(mask uint8) (uint8, error) {
 	value, err := i.ValueAsUint8()
 	return value & mask, err
@@ -39,4 +39,12 @@ func (i *IE) validateFixedValue() error {
 // payloadFlag tests a known flag without interpreting spare or extension bits.
 func payloadFlag(i *IE, typ IEType, offset int, mask uint8) bool {
 	return i != nil && i.Type == typ && len(i.Payload) > offset && i.Payload[offset]&mask != 0
+}
+
+// flagBit returns mask when the corresponding option is selected.
+func flagBit(selected bool, mask uint8) uint8 {
+	if selected {
+		return mask
+	}
+	return 0
 }

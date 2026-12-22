@@ -5,8 +5,9 @@
 package ie
 
 // NewGTPUPathInterfaceType creates a new GTPUPathInterfaceType IE.
-func NewGTPUPathInterfaceType(n3, n9 int) *IE {
-	return newUint8ValIE(GTPUPathInterfaceType, uint8((n3<<1)|n9))
+// TS 29.244 V20.2.0 clause 8.2.166.
+func NewGTPUPathInterfaceType(n3, n9 bool) *IE {
+	return newUint8ValIE(GTPUPathInterfaceType, flagBit(n9, 1)|flagBit(n3, 2))
 }
 
 // GTPUPathInterfaceType returns GTPUPathInterfaceType in uint8 if the type of IE matches.
@@ -17,7 +18,7 @@ func (i *IE) GTPUPathInterfaceType() (uint8, error) {
 
 	switch i.Type {
 	case GTPUPathInterfaceType:
-		return i.ValueAsUint8()
+		return i.valueAsUint8Masked(0x03)
 	default:
 		return 0, &InvalidTypeError{Type: i.Type}
 	}

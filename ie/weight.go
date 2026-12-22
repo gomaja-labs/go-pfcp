@@ -5,7 +5,11 @@
 package ie
 
 // NewWeight creates a new Weight IE.
+// TS 29.244 V20.2.0 clause 8.2.126.
 func NewWeight(weight uint8) *IE {
+	if weight > 100 {
+		return newInvalidIE(Weight, ErrInvalidValue)
+	}
 	return newUint8ValIE(Weight, weight)
 }
 
@@ -17,7 +21,11 @@ func (i *IE) Weight() (uint8, error) {
 
 	switch i.Type {
 	case Weight:
-		return i.ValueAsUint8()
+		v, err := i.ValueAsUint8()
+		if v > 100 {
+			v = 0
+		}
+		return v, err
 	default:
 		return 0, &InvalidTypeError{Type: i.Type}
 	}

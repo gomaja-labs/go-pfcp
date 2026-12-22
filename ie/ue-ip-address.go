@@ -77,7 +77,7 @@ func (i *IE) HasCHV6() bool {
 // HasIP6PL reports whether an IE has IP6PL bit.
 // This bit has been introduced in release 16.2
 func (i *IE) HasIP6PL() bool {
-	// TS 29.244 V20.1.0 clause 8.2.25, octet 8 bit 6.
+	// TS 29.244 V20.2.0 clause 8.2.25, octet 8 bit 6.
 	if i != nil && i.Type == UPFunctionFeatures {
 		return payloadFlag(i, UPFunctionFeatures, 3, 0x20)
 	}
@@ -138,7 +138,7 @@ type UEIPAddressFields struct {
 	IPv6Address net.IP
 	// IPv6PrefixDelegationBits is the IPv6 prefix delegation bits.
 	IPv6PrefixDelegationBits uint8
-	// IPv6PrefixLength is the encoded ipv6prefix length in octets.
+	// IPv6PrefixLength is the encoded IPv6 prefix length in bits.
 	IPv6PrefixLength uint8
 }
 
@@ -166,53 +166,60 @@ func ParseUEIPAddressFields(b []byte) (*UEIPAddressFields, error) {
 	return f, nil
 }
 
-// UnmarshalBinary parses b into IE.
+// UnmarshalBinary replaces the fields only after successful decoding.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func (f *UEIPAddressFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = UEIPAddressFields{}
+	var tmp UEIPAddressFields
 
 	l := len(b)
 	if l < 1 {
 		return io.ErrUnexpectedEOF
 	}
 
-	// TS 29.244 V20.1.0 clauses 8.1.2 and 8.2.62: ignore spare bits.
-	f.Flags = b[0] & 127
+	// TS 29.244 V20.2.0 clauses 8.1.2 and 8.2.62: ignore spare bits.
+	tmp.Flags = b[0] & 127
+	if !tmp.validFlags() {
+		return ErrInvalidValue
+	}
 	offset := 1
 
-	if has2ndBit(f.Flags) && !has5thBit(f.Flags) {
+	if has2ndBit(tmp.Flags) && !has5thBit(tmp.Flags) {
 		if l < offset+4 {
 			return io.ErrUnexpectedEOF
 		}
-		f.IPv4Address = net.IP(b[offset : offset+4]).To4()
+		tmp.IPv4Address = net.IP(b[offset : offset+4]).To4()
 		offset += 4
 	}
 
-	if has1stBit(f.Flags) && !has6thBit(f.Flags) {
+	if has1stBit(tmp.Flags) && !has6thBit(tmp.Flags) {
 		if l < offset+16 {
 			return io.ErrUnexpectedEOF
 		}
-		f.IPv6Address = net.IP(b[offset : offset+16]).To16()
+		tmp.IPv6Address = net.IP(b[offset : offset+16]).To16()
 		offset += 16
 	}
 
-	if has4thBit(f.Flags) {
+	if has4thBit(tmp.Flags) {
 		if l < offset+1 {
 			return io.ErrUnexpectedEOF
 		}
-		f.IPv6PrefixDelegationBits = b[offset]
+		tmp.IPv6PrefixDelegationBits = b[offset]
 	}
 
-	if has7thBit(f.Flags) {
+	if has7thBit(tmp.Flags) {
 		if l < offset+1 {
 			return io.ErrUnexpectedEOF
 		}
-		f.IPv6PrefixLength = b[offset]
+		tmp.IPv6PrefixLength = b[offset]
 	}
 
+	if !tmp.validPrefix() {
+		return ErrInvalidValue
+	}
+	*f = tmp
 	return nil
 }
 
@@ -229,30 +236,37 @@ func (f *UEIPAddressFields) Marshal() ([]byte, error) {
 	return b, nil
 }
 
-// MarshalTo puts the byte sequence in the byte array given as b.
+// TS 29.244 V20.2.0 clause 8.2.62. A family may be explicit or chosen.
+// IPv6D and IP6PL are alternatives and both require IPv6.
+func (f *UEIPAddressFields) validFlags() bool {
+	return f.Flags&128 == 0 && f.Flags&0x12 != 0x12 && f.Flags&0x21 != 0x21 &&
+		f.Flags&0x48 != 0x48 && (f.Flags&0x48 == 0 || f.Flags&0x21 != 0)
+}
+
+func (f *UEIPAddressFields) validPrefix() bool {
+	return f.IPv6PrefixDelegationBits <= 64 && f.IPv6PrefixLength <= 128 &&
+		(has4thBit(f.Flags) || f.IPv6PrefixDelegationBits == 0) &&
+		(has7thBit(f.Flags) || f.IPv6PrefixLength == 0)
+}
+
+// MarshalTo writes the encoded fields to b.
 func (f *UEIPAddressFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	// TS 29.244 V20.1.0 clause 8.2.62: IPv6D and IP6PL require V6 or
-	// CHV6, and IP6PL excludes IPv6D. These are send constraints only.
-	if f.Flags&0x48 != 0 && f.Flags&0x21 == 0 || f.Flags&0x48 == 0x48 {
-		return ErrInvalidValue
-	}
-	// Validate address presence and family.
-	if f.Flags&0x12 == 0x12 || f.Flags&0x21 == 0x21 || !has4thBit(f.Flags) && f.IPv6PrefixDelegationBits != 0 || !has7thBit(f.Flags) && f.IPv6PrefixLength != 0 || f.Flags&128 != 0 || !ipv4FieldValid(f.IPv4Address, has2ndBit(f.Flags) && !has5thBit(f.Flags)) || !ipv6FieldValid(f.IPv6Address, has1stBit(f.Flags) && !has6thBit(f.Flags)) {
+	if !f.validFlags() || !f.validPrefix() || !ipv4FieldValid(f.IPv4Address, has2ndBit(f.Flags)) || !ipv6FieldValid(f.IPv6Address, has1stBit(f.Flags)) {
 		return ErrInvalidValue
 	}
 	if f.MarshalLen() > 65535 {
 		return ErrInvalidLength
 	}
 	if len(b) < f.MarshalLen() {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 
 	l := len(b)
 	if l < 1 {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 
 	b[0] = f.Flags

@@ -16,7 +16,7 @@ func NewRemoteGTPUPeer(flags uint8, v4, v6 string, di uint8, ni string, recovery
 	fields := NewRemoteGTPUPeerFields(flags, v4, v6, di, ni, recoveryTimestamp)
 	b, err := fields.Marshal()
 	if err != nil {
-		return newInvalidIE(RemoteGTPUPeer, ErrInvalidValue)
+		return newInvalidFieldsIE(RemoteGTPUPeer, err)
 	}
 
 	return New(RemoteGTPUPeer, b)
@@ -87,7 +87,7 @@ type RemoteGTPUPeerFields struct {
 	DestinationInterface uint8
 	// NILength is the encoded network instance length in octets.
 	NILength uint16
-	// NetworkInstance is the unchanged octet string (TS 29.244 V20.1.0 clauses
+	// NetworkInstance is the unchanged octet string (TS 29.244 V20.2.0 clauses
 	// 8.2.70 and 8.2.4); no character set is imposed or checked.
 	NetworkInstance string
 	// RecoveryTimestamp is the recovery timestamp of the peer GTP-U entity.
@@ -123,73 +123,76 @@ func ParseRemoteGTPUPeerFields(b []byte) (*RemoteGTPUPeerFields, error) {
 	return f, nil
 }
 
-// UnmarshalBinary parses b into IE.
+// UnmarshalBinary replaces the fields only after successful decoding.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func (f *RemoteGTPUPeerFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = RemoteGTPUPeerFields{}
+	var tmp RemoteGTPUPeerFields
 
 	l := len(b)
 	if l < 1 {
 		return io.ErrUnexpectedEOF
 	}
 
-	f.Flags = b[0] & 0x1f
+	tmp.Flags = b[0] & 0x1f
+	if tmp.Flags&3 == 0 {
+		return ErrInvalidValue
+	}
 	offset := 1
 
-	if has2ndBit(f.Flags) {
+	if has2ndBit(tmp.Flags) {
 		if l < offset+4 {
 			return io.ErrUnexpectedEOF
 		}
-		f.IPv4Address = net.IP(b[offset : offset+4]).To4()
+		tmp.IPv4Address = net.IP(b[offset : offset+4]).To4()
 		offset += 4
 	}
 
-	if has1stBit(f.Flags) {
+	if has1stBit(tmp.Flags) {
 		if l < offset+16 {
 			return io.ErrUnexpectedEOF
 		}
-		f.IPv6Address = net.IP(b[offset : offset+16]).To16()
+		tmp.IPv6Address = net.IP(b[offset : offset+16]).To16()
 		offset += 16
 	}
 
-	if has3rdBit(f.Flags) {
+	if has3rdBit(tmp.Flags) {
 		if l < offset+2 {
 			return io.ErrUnexpectedEOF
 		}
-		f.DILength = binary.BigEndian.Uint16(b[offset : offset+2])
+		tmp.DILength = binary.BigEndian.Uint16(b[offset : offset+2])
 		offset += 2
 
-		if l < offset+int(f.DILength) {
+		if l < offset+int(tmp.DILength) {
 			return io.ErrUnexpectedEOF
 		}
-		// TS 29.244 V20.1.0 clauses 8.2.70 and 8.2.24: the first
+		// TS 29.244 V20.2.0 clauses 8.2.70 and 8.2.24: the first
 		// Destination Interface octet is mandatory; extension octets may follow.
-		if f.DILength == 0 {
+		if tmp.DILength == 0 {
 			return ErrInvalidLength
 		}
-		f.DestinationInterface = b[offset] & 0x0f
-		offset += int(f.DILength)
+		tmp.DestinationInterface = b[offset] & 0x0f
+		offset += int(tmp.DILength)
 	}
 
-	if has4thBit(f.Flags) {
+	if has4thBit(tmp.Flags) {
 		if l < offset+2 {
 			return io.ErrUnexpectedEOF
 		}
-		f.NILength = binary.BigEndian.Uint16(b[offset : offset+2])
+		tmp.NILength = binary.BigEndian.Uint16(b[offset : offset+2])
 		offset += 2
 
-		if l < offset+int(f.NILength) {
+		if l < offset+int(tmp.NILength) {
 			return io.ErrUnexpectedEOF
 		}
-		f.NetworkInstance = string(b[offset : offset+int(f.NILength)])
-		offset += int(f.NILength)
+		tmp.NetworkInstance = string(b[offset : offset+int(tmp.NILength)])
+		offset += int(tmp.NILength)
 	}
 
-	// TS 29.244 V20.1.0 clause 8.2.70 references the timestamp in 8.2.114.
-	if f.Flags&0x10 != 0 {
+	// TS 29.244 V20.2.0 clause 8.2.70 references the timestamp in 8.2.114.
+	if tmp.Flags&0x10 != 0 {
 		if l < offset+4 {
 			return io.ErrUnexpectedEOF
 		}
@@ -197,8 +200,9 @@ func (f *RemoteGTPUPeerFields) UnmarshalBinary(b []byte) error {
 		if e != nil {
 			return e
 		}
-		f.RecoveryTimestamp = v
+		tmp.RecoveryTimestamp = v
 	}
+	*f = tmp
 	return nil
 }
 
@@ -215,7 +219,7 @@ func (f *RemoteGTPUPeerFields) Marshal() ([]byte, error) {
 	return b, nil
 }
 
-// MarshalTo puts the byte sequence in the byte array given as b.
+// MarshalTo writes the encoded fields to b.
 func (f *RemoteGTPUPeerFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
@@ -223,7 +227,7 @@ func (f *RemoteGTPUPeerFields) MarshalTo(b []byte) error {
 	if f.invalidArgument || f.Flags&3 == 0 || f.Flags&^uint8(31) != 0 || f.Flags&2 == 0 && len(f.IPv4Address) != 0 || f.Flags&1 == 0 && len(f.IPv6Address) != 0 || f.Flags&4 == 0 && (f.DILength != 0 || f.DestinationInterface != 0) || f.Flags&8 == 0 && (f.NILength != 0 || len(f.NetworkInstance) != 0) || f.Flags&16 == 0 && !f.RecoveryTimestamp.IsZero() || f.DestinationInterface > 15 {
 		return ErrInvalidValue
 	}
-	// TS 29.244 V20.1.0 clause 8.2.70: validate address presence and family.
+	// TS 29.244 V20.2.0 clause 8.2.70: validate address presence and family.
 	if !ipv4FieldValid(f.IPv4Address, has2ndBit(f.Flags)) || !ipv6FieldValid(f.IPv6Address, has1stBit(f.Flags)) {
 		return ErrInvalidValue
 	}
@@ -238,12 +242,12 @@ func (f *RemoteGTPUPeerFields) MarshalTo(b []byte) error {
 	}
 
 	if len(b) < f.MarshalLen() {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 
 	l := len(b)
 	if l < 1 {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 
 	b[0] = f.Flags & 0x1f
@@ -268,7 +272,7 @@ func (f *RemoteGTPUPeerFields) MarshalTo(b []byte) error {
 	if has3rdBit(f.Flags) {
 		binary.BigEndian.PutUint16(b[offset:offset+2], f.DILength)
 		offset += 2
-		// TS 29.244 V20.1.0 clauses 8.1.2 and 8.2.24: zero spare extension octets.
+		// TS 29.244 V20.2.0 clauses 8.1.2 and 8.2.24: zero spare extension octets.
 		clear(b[offset : offset+int(f.DILength)])
 		b[offset] = f.DestinationInterface
 		offset += int(f.DILength)
@@ -321,7 +325,7 @@ func (f *RemoteGTPUPeerFields) MarshalLen() int {
 func NewRemoteGTPUPeerFromFields(fields *RemoteGTPUPeerFields) *IE {
 	b, err := fields.Marshal()
 	if err != nil {
-		return newInvalidIE(RemoteGTPUPeer, ErrInvalidValue)
+		return newInvalidFieldsIE(RemoteGTPUPeer, err)
 	}
 	return New(RemoteGTPUPeer, b)
 }

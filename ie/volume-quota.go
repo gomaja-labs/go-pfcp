@@ -4,11 +4,6 @@
 
 package ie
 
-import (
-	"encoding/binary"
-	"io"
-)
-
 // NewVolumeQuota creates a new VolumeQuota IE.
 func NewVolumeQuota(flags uint8, tvol, uvol, dvol uint64) *IE {
 	fields := NewVolumeQuotaFields(flags, tvol, uvol, dvol)
@@ -54,21 +49,12 @@ type VolumeQuotaFields struct {
 
 // NewVolumeQuotaFields creates a new NewVolumeQuotaFields.
 func NewVolumeQuotaFields(flags uint8, tvol, uvol, dvol uint64) *VolumeQuotaFields {
-	f := &VolumeQuotaFields{Flags: flags}
-
-	if f.HasTOVOL() {
-		f.TotalVolume = tvol
+	return &VolumeQuotaFields{
+		Flags:          flags,
+		TotalVolume:    tvol,
+		UplinkVolume:   uvol,
+		DownlinkVolume: dvol,
 	}
-
-	if f.HasULVOL() {
-		f.UplinkVolume = uvol
-	}
-
-	if f.HasDLVOL() {
-		f.DownlinkVolume = dvol
-	}
-
-	return f
 }
 
 // HasDLVOL reports whether DLVOL flag is set.
@@ -135,45 +121,19 @@ func ParseVolumeQuotaFields(b []byte) (*VolumeQuotaFields, error) {
 	return f, nil
 }
 
-// UnmarshalBinary parses b into IE.
+// UnmarshalBinary decodes the selected fields in TS 29.244 V20.2.0 clause 8.2.50.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func (f *VolumeQuotaFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = VolumeQuotaFields{}
-
-	l := len(b)
-	if l < 2 {
-		return io.ErrUnexpectedEOF
+	var tmp VolumeQuotaFields
+	flags, err := decodeSelected(b, &tmp.TotalVolume, &tmp.UplinkVolume, &tmp.DownlinkVolume)
+	if err != nil {
+		return err
 	}
-
-	f.Flags = b[0]
-	offset := 1
-
-	if f.HasTOVOL() {
-		if l < offset+8 {
-			return io.ErrUnexpectedEOF
-		}
-		f.TotalVolume = binary.BigEndian.Uint64(b[offset : offset+8])
-		offset += 8
-	}
-
-	if f.HasULVOL() {
-		if l < offset+8 {
-			return io.ErrUnexpectedEOF
-		}
-		f.UplinkVolume = binary.BigEndian.Uint64(b[offset : offset+8])
-		offset += 8
-	}
-
-	if f.HasDLVOL() {
-		if l < offset+8 {
-			return io.ErrUnexpectedEOF
-		}
-		f.DownlinkVolume = binary.BigEndian.Uint64(b[offset : offset+8])
-	}
-
+	tmp.Flags = flags
+	*f = tmp
 	return nil
 }
 
@@ -190,50 +150,12 @@ func (f *VolumeQuotaFields) Marshal() ([]byte, error) {
 	return b, nil
 }
 
-// MarshalTo puts the byte sequence in the byte array given as b.
+// MarshalTo writes the encoded fields to b.
 func (f *VolumeQuotaFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	if f.MarshalLen() > 65535 {
-		return ErrInvalidLength
-	}
-	if len(b) < f.MarshalLen() {
-		return io.ErrUnexpectedEOF
-	}
-
-	l := len(b)
-	if l < 1 {
-		return io.ErrUnexpectedEOF
-	}
-
-	b[0] = f.Flags
-	offset := 1
-
-	if f.HasTOVOL() {
-		if l < offset+8 {
-			return io.ErrUnexpectedEOF
-		}
-		binary.BigEndian.PutUint64(b[offset:offset+8], f.TotalVolume)
-		offset += 8
-	}
-
-	if f.HasULVOL() {
-		if l < offset+8 {
-			return io.ErrUnexpectedEOF
-		}
-		binary.BigEndian.PutUint64(b[offset:offset+8], f.UplinkVolume)
-		offset += 8
-	}
-
-	if f.HasDLVOL() {
-		if l < offset+8 {
-			return io.ErrUnexpectedEOF
-		}
-		binary.BigEndian.PutUint64(b[offset:offset+8], f.DownlinkVolume)
-	}
-
-	return nil
+	return encodeSelected(b, f.Flags, f.TotalVolume, f.UplinkVolume, f.DownlinkVolume)
 }
 
 // MarshalLen returns field length in integer.
@@ -241,17 +163,5 @@ func (f *VolumeQuotaFields) MarshalLen() int {
 	if f == nil {
 		return 0
 	}
-
-	l := 1
-	if f.HasTOVOL() {
-		l += 8
-	}
-	if f.HasULVOL() {
-		l += 8
-	}
-	if f.HasDLVOL() {
-		l += 8
-	}
-
-	return l
+	return selectedLen(f.Flags, f.TotalVolume, f.UplinkVolume, f.DownlinkVolume)
 }

@@ -1,11 +1,12 @@
 package ie
 
 import (
+	"io"
 	"net/netip"
 )
 
 // MulticastTransportInformationFields is the structured value of Multicast Transport Information.
-// TS 29.244 V20.1.0 clause 8.2.207.
+// TS 29.244 V20.2.0 clause 8.2.207.
 type MulticastTransportInformationFields struct {
 	// CommonTEID is the common teid.
 	CommonTEID uint32
@@ -16,14 +17,14 @@ type MulticastTransportInformationFields struct {
 }
 
 // NewMulticastTransportInformation creates a Multicast Transport Information IE from its fields.
-// TS 29.244 V20.1.0 clause 8.2.207.
+// TS 29.244 V20.2.0 clause 8.2.207.
 func NewMulticastTransportInformation(fields MulticastTransportInformationFields) *IE {
 	b, err := fields.Marshal()
 	return addedFieldsIE(MulticastTransportInformation, b, err)
 }
 
 // MulticastTransportInformation returns the structured Multicast Transport Information value.
-// TS 29.244 V20.1.0 clauses 8.2.207 and 8.1.2.
+// TS 29.244 V20.2.0 clauses 8.2.207 and 8.1.2.
 func (i *IE) MulticastTransportInformation() (*MulticastTransportInformationFields, error) {
 	b, err := addedValuePayload(i, MulticastTransportInformation, 1, false)
 	if err != nil {
@@ -37,7 +38,7 @@ func (i *IE) MulticastTransportInformation() (*MulticastTransportInformationFiel
 }
 
 // ParseMulticastTransportInformationFields decodes the known fields; unknown extension octets are ignored.
-// TS 29.244 V20.1.0 clauses 8.2.207 and 8.1.2.
+// TS 29.244 V20.2.0 clauses 8.2.207 and 8.1.2.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseMulticastTransportInformationFields(b []byte) (*MulticastTransportInformationFields, error) {
 	f := &MulticastTransportInformationFields{}
@@ -47,26 +48,28 @@ func ParseMulticastTransportInformationFields(b []byte) (*MulticastTransportInfo
 	return f, nil
 }
 
-// UnmarshalBinary decodes Multicast Transport Information and resets previously decoded fields.
+// UnmarshalBinary replaces the fields only after successful decoding.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func (f *MulticastTransportInformationFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = MulticastTransportInformationFields{}
+	var tmp MulticastTransportInformationFields
 	r := &addedReader{b: b}
 	_ = r.u8()
-	f.CommonTEID = r.u32()
-	f.MulticastAddress, f.SourceAddress = addedReadSSM(r)
+	tmp.CommonTEID = r.u32()
+	tmp.MulticastAddress, tmp.SourceAddress = addedReadSSM(r)
 	if r.err != nil {
 		return r.err
 	}
 
-	if !f.valid(false) {
+	if !tmp.valid(false) {
 		return ErrInvalidValue
 	}
+	*f = tmp
 	return nil
 }
+
 func (f *MulticastTransportInformationFields) valid(send bool) bool {
 	return addedSSMValid(f.MulticastAddress, f.SourceAddress, send)
 }
@@ -79,24 +82,40 @@ func (f *MulticastTransportInformationFields) Marshal() ([]byte, error) {
 	if !f.valid(true) {
 		return nil, ErrInvalidValue
 	}
-	b := addedPut32([]byte{0}, f.CommonTEID)
-	b = addedAppendSSM(b, f.MulticastAddress, f.SourceAddress)
-	if len(b) > 65535 {
-		return nil, ErrInvalidValue
+	return f.appendTo(make([]byte, 0, f.MarshalLen())), nil
+}
+
+// MarshalLen returns the encoded size without encoding the fields.
+func (f *MulticastTransportInformationFields) MarshalLen() int {
+	if f == nil {
+		return 0
 	}
-	return b, nil
+	return 7 + (f.MulticastAddress.BitLen()+f.SourceAddress.BitLen())/8
 }
 
-// MarshalLen returns the encoded value length, or zero for nil or invalid fields.
-func (f *MulticastTransportInformationFields) MarshalLen() int { b, _ := f.Marshal(); return len(b) }
-
-// MarshalTo writes the encoded fields to b, rejecting an undersized buffer.
+// MarshalTo writes the fields to b.
 func (f *MulticastTransportInformationFields) MarshalTo(b []byte) error {
-	wire, err := f.Marshal()
-	return addedCopyTo(b, wire, err)
+	if f == nil {
+		return ErrIENotFound
+	}
+	if !f.valid(true) {
+		return ErrInvalidValue
+	}
+	n := f.MarshalLen()
+	if len(b) < n {
+		return io.ErrShortBuffer
+	}
+	f.appendTo(b[:0:n])
+	return nil
 }
 
-// addedSSMValid follows TS 29.244 V20.1.0 clause 8.2.207.
+func (f *MulticastTransportInformationFields) appendTo(b []byte) []byte {
+	b = addedPut32(append(b, 0), f.CommonTEID)
+	b = addedAppendSSM(b, f.MulticastAddress, f.SourceAddress)
+	return b
+}
+
+// addedSSMValid follows TS 29.244 V20.2.0 clause 8.2.207.
 // The binary-address send policy does not restrict received mapped addresses.
 func addedSSMValid(dst, src netip.Addr, send bool) bool {
 	return (!send || !dst.Is4In6() && !src.Is4In6()) && dst.IsValid() && src.IsValid() && dst.Zone() == "" && src.Zone() == "" && dst.IsMulticast() && !src.IsMulticast()

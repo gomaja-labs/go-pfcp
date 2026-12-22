@@ -8,7 +8,7 @@ import (
 )
 
 // OffendingIEInformationFields is the structured value of Offending IE Information.
-// TS 29.244 V20.1.0 clause 8.2.185.
+// TS 29.244 V20.2.0 clause 8.2.185.
 type OffendingIEInformationFields struct {
 	// Type identifies the offending IE type.
 	Type IEType
@@ -17,14 +17,14 @@ type OffendingIEInformationFields struct {
 }
 
 // NewOffendingIEInformation creates a Offending IE Information IE from its fields.
-// TS 29.244 V20.1.0 clause 8.2.185.
+// TS 29.244 V20.2.0 clause 8.2.185.
 func NewOffendingIEInformation(fields OffendingIEInformationFields) *IE {
 	b, err := fields.Marshal()
 	return addedFieldsIE(OffendingIEInformation, b, err)
 }
 
 // OffendingIEInformation returns the structured Offending IE Information value.
-// TS 29.244 V20.1.0 clauses 8.2.185 and 8.1.2.
+// TS 29.244 V20.2.0 clauses 8.2.185 and 8.1.2.
 func (i *IE) OffendingIEInformation() (*OffendingIEInformationFields, error) {
 	b, err := addedValuePayload(i, OffendingIEInformation, 1, false)
 	if err != nil {
@@ -38,7 +38,7 @@ func (i *IE) OffendingIEInformation() (*OffendingIEInformationFields, error) {
 }
 
 // ParseOffendingIEInformationFields decodes the type and the remaining offending value.
-// TS 29.244 V20.1.0 clauses 8.2.185 and 8.1.2.
+// TS 29.244 V20.2.0 clauses 8.2.185 and 8.1.2.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseOffendingIEInformationFields(b []byte) (*OffendingIEInformationFields, error) {
 	f := &OffendingIEInformationFields{}
@@ -48,27 +48,29 @@ func ParseOffendingIEInformationFields(b []byte) (*OffendingIEInformationFields,
 	return f, nil
 }
 
-// UnmarshalBinary decodes Offending IE Information and resets previously decoded fields.
+// UnmarshalBinary replaces the fields only after successful decoding.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func (f *OffendingIEInformationFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = OffendingIEInformationFields{}
+	var tmp OffendingIEInformationFields
 	r := &addedReader{b: b}
-	f.Type = IEType(r.u16())
+	tmp.Type = IEType(r.u16())
 	if r.err == nil {
-		f.Value = append([]byte(nil), r.take(len(b)-r.pos)...)
+		tmp.Value = append([]byte(nil), r.take(len(b)-r.pos)...)
 	}
 	if r.err != nil {
 		return r.err
 	}
 
-	if !f.valid() {
+	if !tmp.valid() {
 		return ErrInvalidValue
 	}
+	*f = tmp
 	return nil
 }
+
 func (f *OffendingIEInformationFields) valid() bool { return len(f.Value) <= 65533 }
 
 // Marshal encodes the known fields with spare bits set to zero.
@@ -79,25 +81,41 @@ func (f *OffendingIEInformationFields) Marshal() ([]byte, error) {
 	if !f.valid() {
 		return nil, ErrInvalidValue
 	}
-	b := addedPut16(nil, uint16(f.Type))
-	b = append(b, f.Value...)
-	if len(b) > 65535 {
-		return nil, ErrInvalidValue
-	}
-	return b, nil
+	return f.appendTo(make([]byte, 0, f.MarshalLen())), nil
 }
 
-// MarshalLen returns the encoded value length, or zero for nil or invalid fields.
-func (f *OffendingIEInformationFields) MarshalLen() int { b, _ := f.Marshal(); return len(b) }
+// MarshalLen returns the encoded size without encoding the fields.
+func (f *OffendingIEInformationFields) MarshalLen() int {
+	if f == nil {
+		return 0
+	}
+	return 2 + len(f.Value)
+}
 
-// MarshalTo writes the encoded fields to b, rejecting an undersized buffer.
+// MarshalTo writes the fields to b.
 func (f *OffendingIEInformationFields) MarshalTo(b []byte) error {
-	wire, err := f.Marshal()
-	return addedCopyTo(b, wire, err)
+	if f == nil {
+		return ErrIENotFound
+	}
+	if !f.valid() {
+		return ErrInvalidValue
+	}
+	n := f.MarshalLen()
+	if len(b) < n {
+		return io.ErrShortBuffer
+	}
+	f.appendTo(b[:0:n])
+	return nil
+}
+
+func (f *OffendingIEInformationFields) appendTo(b []byte) []byte {
+	b = addedPut16(b, uint16(f.Type))
+	b = append(b, f.Value...)
+	return b
 }
 
 // addedValuePayload applies the null, fixed-length and extension rules of
-// TS 29.244 V20.1.0 clause 8.1.2 without changing the retained wire payload.
+// TS 29.244 V20.2.0 clause 8.1.2 without changing the retained wire payload.
 func addedValuePayload(i *IE, typ IEType, minimum int, fixed bool) ([]byte, error) {
 	if i == nil {
 		return nil, ErrIENotFound
@@ -177,19 +195,9 @@ func addedPut16(b []byte, v uint16) []byte { return append(b, byte(v>>8), byte(v
 func addedPut32(b []byte, v uint32) []byte {
 	return append(b, byte(v>>24), byte(v>>16), byte(v>>8), byte(v))
 }
-func addedCopyTo(dst, src []byte, err error) error {
-	if err != nil {
-		return err
-	}
-	if len(dst) < len(src) {
-		return io.ErrUnexpectedEOF
-	}
-	copy(dst, src)
-	return nil
-}
 
 // addedAddressValid distinguishes binary-address send policy from tolerant
-// decoding; each caller specifies its TS 29.244 V20.1.0 address layout.
+// decoding; each caller specifies its TS 29.244 V20.2.0 address layout.
 func addedAddressValid(a netip.Addr, bits int, send bool) bool {
 	return a.IsValid() && a.Zone() == "" && a.BitLen() == bits && (!send || !a.Is4In6())
 }

@@ -10,7 +10,7 @@ import (
 	"github.com/gomaja-labs/go-pfcp/ie"
 )
 
-// Current fields in TS 29.244 V20.1.0 clauses 8.2.5, 8.2.101,
+// Current fields in TS 29.244 V20.2.0 clauses 8.2.5, 8.2.101,
 // 8.2.171, 8.2.70, 8.2.20, 8.2.63 and 8.2.156.
 func TestCurrentLeafFieldPreservation(t *testing.T) {
 	tests := []struct {
@@ -136,7 +136,11 @@ func TestCurrentLeafSemanticValues(t *testing.T) {
 			for k := range ids {
 				ids[k] = uint16(k + 1)
 			}
-			i := ie.NewFQCSID("192.0.2.1", 5, ids...)
+			addr := "192.0.2.1"
+			if count == 0 {
+				addr = "0.0.0.0"
+			}
+			i := ie.NewFQCSID(addr, 5, ids...)
 			v, e := i.FQCSIDNodeType()
 			if e != nil || v != 5 {
 				t.Fatal("Node Type lost", e)

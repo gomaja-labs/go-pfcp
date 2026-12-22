@@ -1,6 +1,6 @@
 package ie
 
-// RATTypeValue encodes RAT Type; TS 29.244 V20.1.0 clause 8.2.186.
+// RATTypeValue encodes RAT Type; TS 29.244 V20.2.0 clause 8.2.186.
 type RATTypeValue uint8
 
 const (
@@ -63,7 +63,7 @@ const (
 )
 
 // NewRATType creates a RAT Type IE.
-// TS 29.244 V20.1.0 clause 8.2.186.
+// TS 29.244 V20.2.0 clause 8.2.186.
 func NewRATType(value RATTypeValue) *IE {
 	if value < 1 || value > 28 {
 		return newInvalidIE(RATType, ErrInvalidValue)
@@ -72,11 +72,14 @@ func NewRATType(value RATTypeValue) *IE {
 }
 
 // RATType returns the RAT Type value, ignoring spare bits.
-// TS 29.244 V20.1.0 clauses 8.2.186 and 8.1.2.
+// TS 29.244 V20.2.0 clauses 8.2.186 and 8.1.2.
 func (i *IE) RATType() (RATTypeValue, error) {
 	b, err := addedValuePayload(i, RATType, 1, false)
 	if err != nil {
 		return 0, err
 	}
-	return RATTypeValue(b[0] & 255), nil
+	if b[0] == 0 {
+		return 0, &DecodeError{Type: RATType, Err: ErrInvalidValue}
+	}
+	return RATTypeValue(b[0]), nil
 }

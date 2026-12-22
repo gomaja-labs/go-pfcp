@@ -4,16 +4,14 @@
 
 package ie
 
-import (
-	"encoding/binary"
-	"io"
-)
+import "encoding/binary"
 
 // NewMultiplier creates a new Multiplier IE.
-func NewMultiplier(val uint64, exp uint32) *IE {
+// TS 29.244 V20.2.0 clause 8.2.84 and RFC 8506 §§8.9–8.10.
+func NewMultiplier(val int64, exp int32) *IE {
 	i := New(Multiplier, make([]byte, 12))
-	binary.BigEndian.PutUint64(i.Payload[0:8], val)
-	binary.BigEndian.PutUint32(i.Payload[8:12], exp)
+	binary.BigEndian.PutUint64(i.Payload[0:8], uint64(val))
+	binary.BigEndian.PutUint32(i.Payload[8:12], uint32(exp))
 
 	return i
 }
@@ -35,37 +33,20 @@ func (i *IE) Multiplier() ([]byte, error) {
 	}
 }
 
-// ValueDigits returns ValueDigits in uint64 if the type of IE matches.
-func (i *IE) ValueDigits() (uint64, error) {
-	if i == nil {
-		return 0, ErrIENotFound
+// ValueDigits returns ValueDigits in int64 if the type of IE matches.
+func (i *IE) ValueDigits() (int64, error) {
+	b, err := i.Multiplier()
+	if err != nil {
+		return 0, err
 	}
-
-	switch i.Type {
-	case Multiplier:
-		return i.ValueAsUint64()
-	default:
-		return 0, &InvalidTypeError{Type: i.Type}
-	}
+	return int64(binary.BigEndian.Uint64(b[:8])), nil
 }
 
-// Exponent returns Exponent in uint32 if the type of IE matches.
-func (i *IE) Exponent() (uint32, error) {
-	if i == nil {
-		return 0, ErrIENotFound
+// Exponent returns Exponent in int32 if the type of IE matches.
+func (i *IE) Exponent() (int32, error) {
+	b, err := i.Multiplier()
+	if err != nil {
+		return 0, err
 	}
-
-	switch i.Type {
-	case Multiplier:
-		if err := i.validateFixedValue(); err != nil {
-			return 0, err
-		}
-		if len(i.Payload) < 12 {
-			return 0, io.ErrUnexpectedEOF
-		}
-
-		return binary.BigEndian.Uint32(i.Payload[8:12]), nil
-	default:
-		return 0, &InvalidTypeError{Type: i.Type}
-	}
+	return int32(binary.BigEndian.Uint32(b[8:12])), nil
 }

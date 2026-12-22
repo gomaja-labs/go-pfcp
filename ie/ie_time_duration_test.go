@@ -570,7 +570,7 @@ func TestDurationIEs(t *testing.T) {
 		}, {
 			description: "TimeOffsetThreshold/ClockDriftControlInformation",
 			structured: ie.NewClockDriftControlInformation(
-				ie.NewRequestedClockDriftInformation(1, 1),
+				ie.NewRequestedClockDriftInformation(true, true),
 				ie.NewTimeOffsetThreshold(10*time.Second),
 			),
 			decoded: 10 * time.Second,

@@ -127,40 +127,41 @@ func ParseMPTCPAddressInformationFields(b []byte) (*MPTCPAddressInformationField
 	return f, nil
 }
 
-// UnmarshalBinary parses b into IE.
+// UnmarshalBinary replaces the fields only after successful decoding.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func (f *MPTCPAddressInformationFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = MPTCPAddressInformationFields{}
+	var tmp MPTCPAddressInformationFields
 
 	l := len(b)
 	if l < 4 {
 		return io.ErrUnexpectedEOF
 	}
 
-	// TS 29.244 V20.1.0 clauses 8.1.2 and 8.2.157: ignore spare bits.
-	f.Flags = b[0] & 3
-	f.MPTCPProxyType = b[1]
-	f.MPTCPProxyPort = binary.BigEndian.Uint16(b[2:4])
+	// TS 29.244 V20.2.0 clauses 8.1.2 and 8.2.157: ignore spare bits.
+	tmp.Flags = b[0] & 3
+	tmp.MPTCPProxyType = b[1]
+	tmp.MPTCPProxyPort = binary.BigEndian.Uint16(b[2:4])
 	offset := 4
 
-	if f.HasIPv4() {
+	if tmp.HasIPv4() {
 		if l < offset+4 {
 			return io.ErrUnexpectedEOF
 		}
-		f.MPTCPIPv4Address = net.IP(b[offset : offset+4])
+		tmp.MPTCPIPv4Address = net.IP(b[offset : offset+4])
 		offset += 4
 	}
 
-	if f.HasIPv6() {
+	if tmp.HasIPv6() {
 		if l < offset+16 {
 			return io.ErrUnexpectedEOF
 		}
-		f.MPTCPIPv6Address = net.IP(b[offset : offset+16])
+		tmp.MPTCPIPv6Address = net.IP(b[offset : offset+16])
 	}
 
+	*f = tmp
 	return nil
 }
 
@@ -177,12 +178,12 @@ func (f *MPTCPAddressInformationFields) Marshal() ([]byte, error) {
 	return b, nil
 }
 
-// MarshalTo puts the byte sequence in the byte array given as b.
+// MarshalTo writes the encoded fields to b.
 func (f *MPTCPAddressInformationFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	// TS 29.244 V20.1.0 clause 8.2.157: validate address presence and family.
+	// TS 29.244 V20.2.0 clause 8.2.157: validate address presence and family.
 	if f.Flags&^uint8(3) != 0 || !ipv4FieldValid(f.MPTCPIPv4Address, f.HasIPv4()) || !ipv6FieldValid(f.MPTCPIPv6Address, f.HasIPv6()) {
 		return ErrInvalidValue
 	}
@@ -190,12 +191,12 @@ func (f *MPTCPAddressInformationFields) MarshalTo(b []byte) error {
 		return ErrInvalidLength
 	}
 	if len(b) < f.MarshalLen() {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 
 	l := len(b)
 	if l < 4 {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 
 	b[0] = f.Flags
@@ -205,7 +206,7 @@ func (f *MPTCPAddressInformationFields) MarshalTo(b []byte) error {
 
 	if f.HasIPv4() {
 		if l < offset+4 {
-			return io.ErrUnexpectedEOF
+			return io.ErrShortBuffer
 		}
 		copy(b[offset:offset+4], f.MPTCPIPv4Address.To4())
 		offset += 4
@@ -213,7 +214,7 @@ func (f *MPTCPAddressInformationFields) MarshalTo(b []byte) error {
 
 	if f.HasIPv6() {
 		if l < offset+16 {
-			return io.ErrUnexpectedEOF
+			return io.ErrShortBuffer
 		}
 		copy(b[offset:offset+16], f.MPTCPIPv6Address.To16())
 	}

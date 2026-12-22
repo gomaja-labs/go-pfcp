@@ -2,6 +2,7 @@ package ie
 
 import (
 	"fmt"
+	"io"
 	"net/netip"
 )
 
@@ -18,7 +19,7 @@ const (
 )
 
 // MBSSessionIdentifierFields is the structured value of MBS Session Identifier.
-// TS 29.244 V20.1.0 clause 8.2.206.
+// TS 29.244 V20.2.0 clause 8.2.206.
 // All value fields follow TMGI, SSMI and NIDI flags; no field is inferred.
 type MBSSessionIdentifierFields struct {
 	// Flags contains the presence and option bits.
@@ -34,14 +35,14 @@ type MBSSessionIdentifierFields struct {
 }
 
 // NewMBSSessionIdentifier creates a MBS Session Identifier IE from its fields.
-// TS 29.244 V20.1.0 clause 8.2.206.
+// TS 29.244 V20.2.0 clause 8.2.206.
 func NewMBSSessionIdentifier(fields MBSSessionIdentifierFields) *IE {
 	b, err := fields.Marshal()
 	return addedFieldsIE(MBSSessionIdentifier, b, err)
 }
 
 // MBSSessionIdentifier returns the structured MBS Session Identifier value.
-// TS 29.244 V20.1.0 clauses 8.2.206 and 8.1.2.
+// TS 29.244 V20.2.0 clauses 8.2.206 and 8.1.2.
 func (i *IE) MBSSessionIdentifier() (*MBSSessionIdentifierFields, error) {
 	b, err := addedValuePayload(i, MBSSessionIdentifier, 1, false)
 	if err != nil {
@@ -55,7 +56,7 @@ func (i *IE) MBSSessionIdentifier() (*MBSSessionIdentifierFields, error) {
 }
 
 // ParseMBSSessionIdentifierFields decodes the known fields; unknown extension octets are ignored.
-// TS 29.244 V20.1.0 clauses 8.2.206 and 8.1.2.
+// TS 29.244 V20.2.0 clauses 8.2.206 and 8.1.2.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseMBSSessionIdentifierFields(b []byte) (*MBSSessionIdentifierFields, error) {
 	f := &MBSSessionIdentifierFields{}
@@ -65,41 +66,44 @@ func ParseMBSSessionIdentifierFields(b []byte) (*MBSSessionIdentifierFields, err
 	return f, nil
 }
 
-// UnmarshalBinary decodes MBS Session Identifier and resets previously decoded fields.
+// UnmarshalBinary replaces the fields only after successful decoding.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func (f *MBSSessionIdentifierFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = MBSSessionIdentifierFields{}
+	var tmp MBSSessionIdentifierFields
 	r := &addedReader{b: b}
-	f.Flags = MBSSessionIdentifierFlags(r.u8() & 7)
-	if f.Flags&MBSSessionTMGI != 0 {
-		copy(f.TMGI[:], r.take(6))
+	tmp.Flags = MBSSessionIdentifierFlags(r.u8() & 7)
+	if tmp.Flags&MBSSessionTMGI != 0 {
+		copy(tmp.TMGI[:], r.take(6))
 	}
-	if f.Flags&MBSSessionSSMI != 0 {
-		f.MulticastAddress, f.SourceAddress = addedReadSSM(r)
+	if tmp.Flags&MBSSessionSSMI != 0 {
+		tmp.MulticastAddress, tmp.SourceAddress = addedReadSSM(r)
 	}
-	if f.Flags&MBSSessionNIDI != 0 {
+	if tmp.Flags&MBSSessionNIDI != 0 {
 		v := r.take(6)
 		if r.err == nil {
 			for _, o := range v {
-				f.NID = f.NID<<8 | uint64(o)
+				tmp.NID = tmp.NID<<8 | uint64(o)
 			}
-			f.NID >>= 4
+			tmp.NID >>= 4
 		}
 	}
 	if r.err != nil {
 		return fmt.Errorf("%w: %w", ErrMalformed, r.err)
 	}
 
-	if !f.valid(false) {
+	if !tmp.valid(false) {
 		return fmt.Errorf("%w: %w", ErrMalformed, ErrInvalidValue)
 	}
+	*f = tmp
 	return nil
 }
+
 func (f *MBSSessionIdentifierFields) valid(send bool) bool {
-	return f.Flags&^7 == 0 && f.NID <= 0xfffffffffff && (f.Flags&MBSSessionNIDI != 0 || f.NID == 0) && (f.Flags&MBSSessionTMGI != 0 || f.TMGI == [6]byte{}) && ((f.Flags&MBSSessionSSMI != 0 && addedSSMValid(f.MulticastAddress, f.SourceAddress, send)) || (f.Flags&MBSSessionSSMI == 0 && !f.MulticastAddress.IsValid() && !f.SourceAddress.IsValid()))
+	return f.Flags&^7 == 0 && f.NID <= 0xfffffffffff && (f.Flags&MBSSessionNIDI != 0 || f.NID == 0) && (f.Flags&MBSSessionTMGI != 0 || f.TMGI == [6]byte{}) &&
+		((f.Flags&MBSSessionSSMI != 0 && addedSSMValid(f.MulticastAddress, f.SourceAddress, send)) || (f.Flags&MBSSessionSSMI == 0 && !f.MulticastAddress.IsValid() && !f.SourceAddress.IsValid()))
 }
 
 // Marshal encodes the known fields with spare bits set to zero.
@@ -110,7 +114,45 @@ func (f *MBSSessionIdentifierFields) Marshal() ([]byte, error) {
 	if !f.valid(true) {
 		return nil, ErrInvalidValue
 	}
-	b := []byte{byte(f.Flags)}
+	return f.appendTo(make([]byte, 0, f.MarshalLen())), nil
+}
+
+// MarshalLen returns the encoded size without encoding the fields.
+func (f *MBSSessionIdentifierFields) MarshalLen() int {
+	if f == nil {
+		return 0
+	}
+	n := 1
+	if f.Flags&MBSSessionTMGI != 0 {
+		n += 6
+	}
+	if f.Flags&MBSSessionSSMI != 0 {
+		n += 2 + (f.MulticastAddress.BitLen()+f.SourceAddress.BitLen())/8
+	}
+	if f.Flags&MBSSessionNIDI != 0 {
+		n += 6
+	}
+	return n
+}
+
+// MarshalTo writes the fields to b.
+func (f *MBSSessionIdentifierFields) MarshalTo(b []byte) error {
+	if f == nil {
+		return ErrIENotFound
+	}
+	if !f.valid(true) {
+		return ErrInvalidValue
+	}
+	n := f.MarshalLen()
+	if len(b) < n {
+		return io.ErrShortBuffer
+	}
+	f.appendTo(b[:0:n])
+	return nil
+}
+
+func (f *MBSSessionIdentifierFields) appendTo(b []byte) []byte {
+	b = append(b, byte(f.Flags))
 	if f.Flags&MBSSessionTMGI != 0 {
 		b = append(b, f.TMGI[:]...)
 	}
@@ -121,17 +163,5 @@ func (f *MBSSessionIdentifierFields) Marshal() ([]byte, error) {
 		v := f.NID << 4
 		b = append(b, byte(v>>40), byte(v>>32), byte(v>>24), byte(v>>16), byte(v>>8), byte(v))
 	}
-	if len(b) > 65535 {
-		return nil, ErrInvalidValue
-	}
-	return b, nil
-}
-
-// MarshalLen returns the encoded value length, or zero for nil or invalid fields.
-func (f *MBSSessionIdentifierFields) MarshalLen() int { b, _ := f.Marshal(); return len(b) }
-
-// MarshalTo writes the encoded fields to b, rejecting an undersized buffer.
-func (f *MBSSessionIdentifierFields) MarshalTo(b []byte) error {
-	wire, err := f.Marshal()
-	return addedCopyTo(b, wire, err)
+	return b
 }

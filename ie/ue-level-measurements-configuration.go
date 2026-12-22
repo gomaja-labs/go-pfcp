@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// Job and measurement values, TS 29.244 V20.1.0 tables 8.2.245-1 and 8.2.245-2.
+// Job and measurement values, TS 29.244 V20.2.0 tables 8.2.245-1 and 8.2.245-2.
 const (
 	// UELevelMeasurementsConfigurationMeasurementsOnly selects Measurements Only.
 	UELevelMeasurementsConfigurationMeasurementsOnly uint8 = 1
@@ -32,13 +32,13 @@ const (
 )
 
 // NewUELevelMeasurementsConfiguration creates a UE Level Measurements Configuration IE.
-// TS 29.244 V20.1.0 clause 8.2.245.
+// TS 29.244 V20.2.0 clause 8.2.245.
 // The time period must be nonnegative whole seconds up to 16777215 seconds.
 func NewUELevelMeasurementsConfiguration(jobType uint8, measurementTypes []uint8, timePeriod time.Duration) *IE {
 	return recentFieldsIE(UELevelMeasurementsConfiguration, NewUELevelMeasurementsConfigurationFields(jobType, append([]uint8(nil), measurementTypes...), timePeriod))
 }
 
-// UELevelMeasurementsConfiguration returns fields defined in TS 29.244 V20.1.0 clause 8.2.245.
+// UELevelMeasurementsConfiguration returns fields defined in TS 29.244 V20.2.0 clause 8.2.245.
 func (i *IE) UELevelMeasurementsConfiguration() (*UELevelMeasurementsConfigurationFields, error) {
 	b, err := recentIEPayload(i, UELevelMeasurementsConfiguration, 1, false)
 	if err != nil {
@@ -51,7 +51,7 @@ func (i *IE) UELevelMeasurementsConfiguration() (*UELevelMeasurementsConfigurati
 	return f, nil
 }
 
-// UELevelMeasurementsConfigurationFields models TS 29.244 V20.1.0 clause 8.2.245.
+// UELevelMeasurementsConfigurationFields models TS 29.244 V20.2.0 clause 8.2.245.
 type UELevelMeasurementsConfigurationFields struct {
 	// JobType selects measurements only or trace and measurements.
 	JobType uint8
@@ -117,7 +117,7 @@ func (f *UELevelMeasurementsConfigurationFields) MarshalTo(b []byte) error {
 		return err
 	}
 	if len(b) < f.MarshalLen() {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 	b[0] = f.JobType
 	b[1] = byte(len(f.MeasurementTypes))
@@ -132,7 +132,7 @@ func (f *UELevelMeasurementsConfigurationFields) UnmarshalBinary(b []byte) error
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = UELevelMeasurementsConfigurationFields{}
+	var tmp UELevelMeasurementsConfigurationFields
 	if len(b) < 2 {
 		return io.ErrUnexpectedEOF
 	}
@@ -140,8 +140,12 @@ func (f *UELevelMeasurementsConfigurationFields) UnmarshalBinary(b []byte) error
 	if len(b) < 5+n {
 		return io.ErrUnexpectedEOF
 	}
-	f.JobType = b[0]
-	f.MeasurementTypes = append([]uint8(nil), b[2:2+n]...)
-	f.TimePeriod = time.Duration(recentUint(b[2+n:5+n])) * time.Second
-	return f.validate()
+	tmp.JobType = b[0]
+	tmp.MeasurementTypes = append([]uint8(nil), b[2:2+n]...)
+	tmp.TimePeriod = time.Duration(recentUint(b[2+n:5+n])) * time.Second
+	if err := tmp.validate(); err != nil {
+		return err
+	}
+	*f = tmp
+	return nil
 }

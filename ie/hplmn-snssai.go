@@ -1,7 +1,9 @@
 package ie
 
+import "io"
+
 // HPLMNSNSSAIFields is the structured value of HPLMN S-NSSAI.
-// TS 29.244 V20.1.0 clause 8.2.232.
+// TS 29.244 V20.2.0 clause 8.2.232.
 type HPLMNSNSSAIFields struct {
 	// SST is the slice/service type.
 	SST uint8
@@ -10,14 +12,14 @@ type HPLMNSNSSAIFields struct {
 }
 
 // NewHPLMNSNSSAI creates a HPLMN S-NSSAI IE from its fields.
-// TS 29.244 V20.1.0 clause 8.2.232.
+// TS 29.244 V20.2.0 clause 8.2.232.
 func NewHPLMNSNSSAI(fields HPLMNSNSSAIFields) *IE {
 	b, err := fields.Marshal()
 	return addedFieldsIE(HPLMNSNSSAI, b, err)
 }
 
 // HPLMNSNSSAI returns the structured HPLMN S-NSSAI value.
-// TS 29.244 V20.1.0 clauses 8.2.232 and 8.1.2.
+// TS 29.244 V20.2.0 clauses 8.2.232 and 8.1.2.
 func (i *IE) HPLMNSNSSAI() (*HPLMNSNSSAIFields, error) {
 	b, err := addedValuePayload(i, HPLMNSNSSAI, 1, false)
 	if err != nil {
@@ -31,7 +33,7 @@ func (i *IE) HPLMNSNSSAI() (*HPLMNSNSSAIFields, error) {
 }
 
 // ParseHPLMNSNSSAIFields decodes exactly four value octets.
-// TS 29.244 V20.1.0 clauses 8.2.232 and 8.1.2.
+// TS 29.244 V20.2.0 clauses 8.2.232 and 8.1.2.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseHPLMNSNSSAIFields(b []byte) (*HPLMNSNSSAIFields, error) {
 	f := &HPLMNSNSSAIFields{}
@@ -41,18 +43,18 @@ func ParseHPLMNSNSSAIFields(b []byte) (*HPLMNSNSSAIFields, error) {
 	return f, nil
 }
 
-// UnmarshalBinary decodes HPLMN S-NSSAI and resets previously decoded fields.
+// UnmarshalBinary replaces the fields only after successful decoding.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func (f *HPLMNSNSSAIFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = HPLMNSNSSAIFields{}
+	var tmp HPLMNSNSSAIFields
 	r := &addedReader{b: b}
-	f.SST = r.u8()
+	tmp.SST = r.u8()
 	v := r.take(3)
 	if r.err == nil {
-		f.SD = uint32(v[0])<<16 | uint32(v[1])<<8 | uint32(v[2])
+		tmp.SD = uint32(v[0])<<16 | uint32(v[1])<<8 | uint32(v[2])
 	}
 	if r.err != nil {
 		return r.err
@@ -60,11 +62,13 @@ func (f *HPLMNSNSSAIFields) UnmarshalBinary(b []byte) error {
 	if r.pos != len(b) {
 		return ErrInvalidLength
 	}
-	if !f.valid() {
+	if !tmp.valid() {
 		return ErrInvalidValue
 	}
+	*f = tmp
 	return nil
 }
+
 func (f *HPLMNSNSSAIFields) valid() bool { return f.SD <= 0xffffff }
 
 // Marshal encodes the known fields with spare bits set to zero.
@@ -75,18 +79,34 @@ func (f *HPLMNSNSSAIFields) Marshal() ([]byte, error) {
 	if !f.valid() {
 		return nil, ErrInvalidValue
 	}
-	b := []byte{f.SST, byte(f.SD >> 16), byte(f.SD >> 8), byte(f.SD)}
-	if len(b) > 65535 {
-		return nil, ErrInvalidValue
-	}
-	return b, nil
+	return f.appendTo(make([]byte, 0, f.MarshalLen())), nil
 }
 
-// MarshalLen returns the encoded value length, or zero for nil or invalid fields.
-func (f *HPLMNSNSSAIFields) MarshalLen() int { b, _ := f.Marshal(); return len(b) }
+// MarshalLen returns the encoded size without encoding the fields.
+func (f *HPLMNSNSSAIFields) MarshalLen() int {
+	if f == nil {
+		return 0
+	}
+	return 4
+}
 
-// MarshalTo writes the encoded fields to b, rejecting an undersized buffer.
+// MarshalTo writes the fields to b.
 func (f *HPLMNSNSSAIFields) MarshalTo(b []byte) error {
-	wire, err := f.Marshal()
-	return addedCopyTo(b, wire, err)
+	if f == nil {
+		return ErrIENotFound
+	}
+	if !f.valid() {
+		return ErrInvalidValue
+	}
+	n := f.MarshalLen()
+	if len(b) < n {
+		return io.ErrShortBuffer
+	}
+	f.appendTo(b[:0:n])
+	return nil
+}
+
+func (f *HPLMNSNSSAIFields) appendTo(b []byte) []byte {
+	b = append(b, f.SST, byte(f.SD>>16), byte(f.SD>>8), byte(f.SD))
+	return b
 }

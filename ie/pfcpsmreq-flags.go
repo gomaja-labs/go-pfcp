@@ -5,8 +5,11 @@
 package ie
 
 // NewPFCPSMReqFlags creates a new PFCPSMReqFlags IE.
-func NewPFCPSMReqFlags(flag uint8) *IE {
-	return newUint8ValIE(PFCPSMReqFlags, flag)
+func NewPFCPSMReqFlags(flags uint8) *IE {
+	if flags&0x18 == 0x18 || flags&0x80 != 0 {
+		return newInvalidIE(PFCPSMReqFlags, ErrInvalidValue)
+	}
+	return newUint8ValIE(PFCPSMReqFlags, flags)
 }
 
 // PFCPSMReqFlags returns PFCPSMReqFlags in uint8 if the type of IE matches.
@@ -17,7 +20,7 @@ func (i *IE) PFCPSMReqFlags() (uint8, error) {
 
 	switch i.Type {
 	case PFCPSMReqFlags:
-		return i.ValueAsUint8()
+		return i.valueAsUint8Masked(0x7f)
 	default:
 		return 0, &InvalidTypeError{Type: i.Type}
 	}
@@ -100,7 +103,7 @@ func (i *IE) HasQAURR() bool {
 }
 
 // HasSUMPC reports whether the SUMPC flag is set.
-// TS 29.244 V20.1.0 clause 8.2.31, octet 5 bit 4.
+// TS 29.244 V20.2.0 clause 8.2.31, octet 5 bit 4.
 func (i *IE) HasSUMPC() bool {
 	if payloadFlag(i, PFCPSEReqFlags, 0, 0x02) {
 		return true
@@ -109,17 +112,17 @@ func (i *IE) HasSUMPC() bool {
 }
 
 // HasRUMUC reports whether the RUMUC flag is set.
-// TS 29.244 V20.1.0 clause 8.2.31, octet 5 bit 5.
+// TS 29.244 V20.2.0 clause 8.2.31, octet 5 bit 5.
 func (i *IE) HasRUMUC() bool { return payloadFlag(i, PFCPSMReqFlags, 0, 0x10) }
 
 // HasDETEID reports whether the DETEID flag is set.
-// TS 29.244 V20.1.0 clause 8.2.31, octet 5 bit 6.
+// TS 29.244 V20.2.0 clause 8.2.31, octet 5 bit 6.
 func (i *IE) HasDETEID() bool { return payloadFlag(i, PFCPSMReqFlags, 0, 0x20) }
 
 // HasHRSBOM reports whether the HRSBOM flag is set.
-// TS 29.244 V20.1.0 clause 8.2.31, octet 5 bit 7.
+// TS 29.244 V20.2.0 clause 8.2.31, octet 5 bit 7.
 func (i *IE) HasHRSBOM() bool {
-	// TS 29.244 V20.1.0 clause 8.2.136 also assigns HRSBOM to octet 5 bit 3.
+	// TS 29.244 V20.2.0 clause 8.2.136 also assigns HRSBOM to octet 5 bit 3.
 	if payloadFlag(i, PFCPSEReqFlags, 0, 0x04) {
 		return true
 	}

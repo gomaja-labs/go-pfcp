@@ -254,7 +254,7 @@ func helperSemanticFlags() []helperFlagCase {
 		{162, 0, 1, "HasPARPS", "8.2.120"},
 		{178, 0, 4, "HasPPE", "existing TestCurrentFlagHelpers"},
 		{179, 0, 1, "HasPRIUEAI", "8.2.130"},
-		{179, 0, 2, "HasPRINT19I", "8.2.130"},
+		{179, 0, 2, "HasPRIN19I", "8.2.130"},
 		{179, 0, 4, "HasPRIN6I", "8.2.130"},
 		{179, 0, 8, "HasDCARONI", "8.2.130"},
 		{184, 0, 1, "HasPSREI", "8.2.134"},
@@ -311,6 +311,9 @@ func TestHelperSemanticFlags(t *testing.T) {
 				t.Run(fmt.Sprintf("bit-%d", bit+1), func(t *testing.T) {
 					payload := make([]byte, 64)
 					payload[tc.octet] = 1 << bit
+					if tc.typ == ie.OuterHeaderCreation && payload[0]&0xc0 != 0 {
+						payload[2] = 7
+					}
 					// PQPM selects a nonempty count-delimited QFI list (clause 8.2.156).
 					if tc.typ == ie.PMFControlInformation && payload[0]&4 != 0 {
 						payload[1] = 1

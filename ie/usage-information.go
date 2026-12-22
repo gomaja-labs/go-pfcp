@@ -5,8 +5,9 @@
 package ie
 
 // NewUsageInformation creates a new UsageInformation IE.
-func NewUsageInformation(bef, aft, uae, ube int) *IE {
-	return newUint8ValIE(UsageInformation, uint8((ube<<3)|(uae<<2)|(aft<<1)|(bef)))
+// TS 29.244 V20.2.0 clause 8.2.59.
+func NewUsageInformation(ube, uae, aft, bef bool) *IE {
+	return newUint8ValIE(UsageInformation, flagBit(bef, 1)|flagBit(aft, 2)|flagBit(uae, 4)|flagBit(ube, 8))
 }
 
 // UsageInformation returns UsageInformation in uint8 if the type of IE matches.
@@ -17,7 +18,7 @@ func (i *IE) UsageInformation() (uint8, error) {
 
 	switch i.Type {
 	case UsageInformation:
-		return i.ValueAsUint8()
+		return i.valueAsUint8Masked(0x0f)
 	default:
 		return 0, &InvalidTypeError{Type: i.Type}
 	}

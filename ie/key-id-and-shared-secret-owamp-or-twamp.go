@@ -7,14 +7,14 @@ import (
 
 // NewKeyIDAndSharedSecretOWAMPOrTWAMP creates a Key ID and Shared Secret (OWAMP or TWAMP) IE.
 // The key ID is UTF-8, at most 80 octets without padding. The shared secret
-// is a UTF-8 encoded ASCII passphrase without CR or LF: TS 29.244 V20.1.0
+// is a UTF-8 encoded ASCII passphrase without CR or LF: TS 29.244 V20.2.0
 // clause 8.2.276, RFC 4656 section 3.1 and RFC 5357 section 3.1.
-// TS 29.244 V20.1.0 clause 8.2.276.
+// TS 29.244 V20.2.0 clause 8.2.276.
 func NewKeyIDAndSharedSecretOWAMPOrTWAMP(keyID, sharedSecret string) *IE {
 	return recentFieldsIE(KeyIDAndSharedSecretOWAMPOrTWAMP, NewKeyIDAndSharedSecretOWAMPOrTWAMPFields(keyID, sharedSecret))
 }
 
-// KeyIDAndSharedSecretOWAMPOrTWAMP returns fields defined in TS 29.244 V20.1.0 clause 8.2.276.
+// KeyIDAndSharedSecretOWAMPOrTWAMP returns fields defined in TS 29.244 V20.2.0 clause 8.2.276.
 func (i *IE) KeyIDAndSharedSecretOWAMPOrTWAMP() (*KeyIDAndSharedSecretOWAMPOrTWAMPFields, error) {
 	b, err := recentIEPayload(i, KeyIDAndSharedSecretOWAMPOrTWAMP, 1, false)
 	if err != nil {
@@ -27,7 +27,7 @@ func (i *IE) KeyIDAndSharedSecretOWAMPOrTWAMP() (*KeyIDAndSharedSecretOWAMPOrTWA
 	return f, nil
 }
 
-// KeyIDAndSharedSecretOWAMPOrTWAMPFields models TS 29.244 V20.1.0 clause 8.2.276.
+// KeyIDAndSharedSecretOWAMPOrTWAMPFields models TS 29.244 V20.2.0 clause 8.2.276.
 type KeyIDAndSharedSecretOWAMPOrTWAMPFields struct {
 	// KeyID is the key ID.
 	KeyID string
@@ -90,7 +90,7 @@ func (f *KeyIDAndSharedSecretOWAMPOrTWAMPFields) MarshalTo(b []byte) error {
 		return err
 	}
 	if len(b) < f.MarshalLen() {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 	b[0] = byte(len(f.KeyID))
 	copy(b[1:], f.KeyID)
@@ -106,7 +106,7 @@ func (f *KeyIDAndSharedSecretOWAMPOrTWAMPFields) UnmarshalBinary(b []byte) error
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = KeyIDAndSharedSecretOWAMPOrTWAMPFields{}
+	var tmp KeyIDAndSharedSecretOWAMPOrTWAMPFields
 	if len(b) < 1 {
 		return io.ErrUnexpectedEOF
 	}
@@ -118,7 +118,11 @@ func (f *KeyIDAndSharedSecretOWAMPOrTWAMPFields) UnmarshalBinary(b []byte) error
 	if len(b) < 2+n+m {
 		return io.ErrUnexpectedEOF
 	}
-	f.KeyID = string(b[1 : 1+n])
-	f.SharedSecret = string(b[2+n : 2+n+m])
-	return f.validate()
+	tmp.KeyID = string(b[1 : 1+n])
+	tmp.SharedSecret = string(b[2+n : 2+n+m])
+	if err := tmp.validate(); err != nil {
+		return err
+	}
+	*f = tmp
+	return nil
 }

@@ -24,7 +24,7 @@ type bufferEncoder interface {
 	MarshalTo([]byte) error
 }
 
-// TS 29.244 V20.1.0 clause 8.1.2: send every spare octet as zero.
+// TS 29.244 V20.2.0 clause 8.1.2: send every spare octet as zero.
 func TestMarshalToInitializesCoveredBytes(t *testing.T) {
 	check := func(t *testing.T, value bufferEncoder) {
 		t.Helper()
@@ -235,12 +235,8 @@ func TestFTEIDRequiresFlaggedAddressFamily(t *testing.T) {
 
 func TestPMFEmptyReceivedList(t *testing.T) {
 	assertInvalidConstructor(t, ie.NewPMFControlInformation(4))
-	f, err := ie.ParsePMFControlInformationFields([]byte{0xfc, 0, 0xff})
-	if err != nil {
+	if _, err := ie.ParsePMFControlInformationFields([]byte{0xfc, 0, 0xff}); !errors.Is(err, ie.ErrInvalidLength) {
 		t.Fatal(err)
-	}
-	if f.Flags != 4 || len(f.QFIs) != 0 {
-		t.Fatal("received empty list or spare bits changed")
 	}
 }
 
@@ -257,7 +253,7 @@ func TestObsoleteFlagHelpersRemoved(t *testing.T) {
 
 }
 
-// TS 29.244 V20.1.0 clause 8.2.43: the count is four bits and
+// TS 29.244 V20.2.0 clause 8.2.43: the count is four bits and
 // Node Type is a mandatory separate octet after the advertised CSIDs.
 func TestFQCSIDCountBoundary(t *testing.T) {
 	for _, addr := range []string{"192.0.2.1", "2001:db8::1", "00000001"} {
@@ -268,7 +264,7 @@ func TestFQCSIDCountBoundary(t *testing.T) {
 					ids[n] = uint16(0x102 + n)
 				}
 				item := ie.NewFQCSID(addr, 5, ids...)
-				if count > 15 {
+				if count == 0 || count > 15 {
 					assertInvalidConstructor(t, item)
 					return
 				}
@@ -290,7 +286,7 @@ func TestFQCSIDCountBoundary(t *testing.T) {
 	}
 }
 
-// TS 29.244 V20.1.0 clause 8.2.3 requires V4 or V6 and permits CHID only with CH.
+// TS 29.244 V20.2.0 clause 8.2.3 requires V4 or V6 and permits CHID only with CH.
 func TestFTEIDFlagRules(t *testing.T) {
 	for flags := 0; flags < 256; flags++ {
 		var v4, v6 net.IP

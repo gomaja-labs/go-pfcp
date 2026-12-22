@@ -5,6 +5,7 @@
 package ie
 
 // NewEthernetFilterProperties creates a new EthernetFilterProperties IE.
+// TS 29.244 V20.2.0 clause 8.2.99.
 func NewEthernetFilterProperties(props uint8) *IE {
 	return newUint8ValIE(EthernetFilterProperties, props)
 }
@@ -17,7 +18,7 @@ func (i *IE) EthernetFilterProperties() (uint8, error) {
 
 	switch i.Type {
 	case EthernetFilterProperties:
-		return i.ValueAsUint8()
+		return i.valueAsUint8Masked(0x01)
 	default:
 		return 0, &InvalidTypeError{Type: i.Type}
 	}

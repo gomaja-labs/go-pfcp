@@ -5,7 +5,7 @@ import (
 	"net/netip"
 )
 
-// MoQRelayIPAddress flags and values, TS 29.244 V20.1.0 clause 8.2.270.
+// MoQRelayIPAddress flags and values, TS 29.244 V20.2.0 clause 8.2.270.
 const (
 	// MoQRelayIPAddressV4 marks the presence of an IPv4 address.
 	MoQRelayIPAddressV4 uint8 = 2
@@ -14,13 +14,13 @@ const (
 )
 
 // NewMoQRelayIPAddress creates a MoQ Relay IP Address IE.
-// TS 29.244 V20.1.0 clause 8.2.270.
+// TS 29.244 V20.2.0 clause 8.2.270.
 func NewMoQRelayIPAddress(flags uint8, ipv4Address netip.Addr, ipv6Address netip.Addr) *IE {
 	return recentFieldsIE(MoQRelayIPAddress, NewMoQRelayIPAddressFields(flags, ipv4Address, ipv6Address))
 }
 
 // MoQRelayIPAddress returns the MoQ Relay IP Address fields.
-// TS 29.244 V20.1.0 clause 8.2.270.
+// TS 29.244 V20.2.0 clause 8.2.270.
 func (i *IE) MoQRelayIPAddress() (*MoQRelayIPAddressFields, error) {
 	b, err := recentIEPayload(i, MoQRelayIPAddress, 1, false)
 	if err != nil {
@@ -33,7 +33,7 @@ func (i *IE) MoQRelayIPAddress() (*MoQRelayIPAddressFields, error) {
 	return f, nil
 }
 
-// MoQRelayIPAddressFields models TS 29.244 V20.1.0 clause 8.2.270.
+// MoQRelayIPAddressFields models TS 29.244 V20.2.0 clause 8.2.270.
 // Flags select optional fields; nonzero values for absent fields are rejected.
 type MoQRelayIPAddressFields struct {
 	// Flags contains the presence and option bits.
@@ -113,7 +113,7 @@ func (f *MoQRelayIPAddressFields) MarshalTo(b []byte) error {
 		return err
 	}
 	if len(b) < f.MarshalLen() {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 	b[0] = f.Flags
 	offset := 1
@@ -133,24 +133,28 @@ func (f *MoQRelayIPAddressFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = MoQRelayIPAddressFields{}
+	var tmp MoQRelayIPAddressFields
 	if len(b) < 1 {
 		return io.ErrUnexpectedEOF
 	}
-	f.Flags = b[0] & 3
+	tmp.Flags = b[0] & 3
 	offset := 1
-	if f.Flags&2 != 0 {
+	if tmp.Flags&2 != 0 {
 		if len(b)-offset < 4 {
 			return io.ErrUnexpectedEOF
 		}
-		f.IPv4Address, _ = netip.AddrFromSlice(b[offset : offset+4])
+		tmp.IPv4Address, _ = netip.AddrFromSlice(b[offset : offset+4])
 		offset += 4
 	}
-	if f.Flags&1 != 0 {
+	if tmp.Flags&1 != 0 {
 		if len(b)-offset < 16 {
 			return io.ErrUnexpectedEOF
 		}
-		f.IPv6Address, _ = netip.AddrFromSlice(b[offset : offset+16])
+		tmp.IPv6Address, _ = netip.AddrFromSlice(b[offset : offset+16])
 	}
-	return f.validate(false)
+	if err := tmp.validate(false); err != nil {
+		return err
+	}
+	*f = tmp
+	return nil
 }

@@ -68,7 +68,7 @@ func TestSessionModificationRequest(t *testing.T) {
 							ie.NewSDFFilter("aaaaaaaa", []byte("bb"), []byte("cccc"), []byte{0x04, 0x64, 0x64}, 0xffffffff),
 						),
 					),
-					ie.NewOuterHeaderRemoval(0x01, 0x02),
+					ie.NewOuterHeaderRemovalWithExtHeaderDeletion(1, 1),
 					ie.NewFARID(0xffffffff),
 					ie.NewURRID(0xffffffff),
 					ie.NewQERID(0xffffffff),
@@ -95,7 +95,7 @@ func TestSessionModificationRequest(t *testing.T) {
 						ie.NewForwardingPolicy("go-pfcp"),
 						ie.NewHeaderEnrichment(ie.HeaderTypeHTTP, "name", "value"),
 						ie.NewTrafficEndpointID(0x01),
-						ie.NewProxying(1, 1),
+						ie.NewProxying(true, true),
 						ie.NewTGPPInterfaceType(ie.TGPPInterfaceTypeS1U),
 						ie.NewDataNetworkAccessIdentifier("go-pfcp"),
 					),
@@ -113,7 +113,7 @@ func TestSessionModificationRequest(t *testing.T) {
 				),
 				ie.NewCreateURR(
 					ie.NewURRID(0xffffffff),
-					ie.NewMeasurementMethod(1, 1, 1),
+					ie.NewMeasurementMethod(true, true, true),
 					ie.NewReportingTriggers(0x11, 0x22),
 					ie.NewMeasurementPeriod(10*time.Second),
 					ie.NewVolumeThreshold(0x07, 0x3333333333333333, 0x1111111111111111, 0x2222222222222222),
@@ -138,7 +138,7 @@ func TestSessionModificationRequest(t *testing.T) {
 					ie.NewTimeQuotaMechanism(ie.BTITCTP, 10*time.Second),
 					ie.NewAggregatedURRs(
 						ie.NewAggregatedURRID(0xffffffff),
-						ie.NewMultiplier(0xffffffffffffffff, 0x11223344),
+						ie.NewMultiplier(-1, 0x11223344),
 					),
 					ie.NewFARID(0xffffffff),
 					ie.NewEthernetInactivityTimer(10*time.Second),
@@ -172,7 +172,7 @@ func TestSessionModificationRequest(t *testing.T) {
 					ie.NewBARID(0xff),
 					ie.NewDownlinkDataNotificationDelay(100*time.Millisecond),
 					ie.NewSuggestedBufferingPacketsCount(0x01),
-					ie.NewMTEDTControlInformation(1),
+					ie.NewMTEDTControlInformation(true),
 				),
 				ie.NewCreateTrafficEndpoint(
 					ie.NewTrafficEndpointID(0x01),
@@ -191,7 +191,7 @@ func TestSessionModificationRequest(t *testing.T) {
 				),
 				ie.NewUpdatePDR(
 					ie.NewPDRID(0xffff),
-					ie.NewOuterHeaderRemoval(0x01, 0x02),
+					ie.NewOuterHeaderRemovalWithExtHeaderDeletion(1, 1),
 					ie.NewPrecedence(0x11111111),
 					ie.NewPDI(
 						ie.NewSourceInterface(ie.SrcInterfaceAccess),
@@ -258,7 +258,7 @@ func TestSessionModificationRequest(t *testing.T) {
 				),
 				ie.NewUpdateURR(
 					ie.NewURRID(0xffffffff),
-					ie.NewMeasurementMethod(1, 1, 1),
+					ie.NewMeasurementMethod(true, true, true),
 					ie.NewReportingTriggers(0x11, 0x22),
 					ie.NewMeasurementPeriod(10*time.Second),
 					ie.NewVolumeThreshold(0x07, 0x3333333333333333, 0x1111111111111111, 0x2222222222222222),
@@ -283,7 +283,7 @@ func TestSessionModificationRequest(t *testing.T) {
 					ie.NewTimeQuotaMechanism(ie.BTITCTP, 10*time.Second),
 					ie.NewAggregatedURRs(
 						ie.NewAggregatedURRID(0xffffffff),
-						ie.NewMultiplier(0xffffffffffffffff, 0x11223344),
+						ie.NewMultiplier(-1, 0x11223344),
 					),
 					ie.NewFARID(0xffffffff),
 					ie.NewEthernetInactivityTimer(10*time.Second),
@@ -317,7 +317,7 @@ func TestSessionModificationRequest(t *testing.T) {
 					ie.NewBARID(0xff),
 					ie.NewDownlinkDataNotificationDelay(100*time.Millisecond),
 					ie.NewSuggestedBufferingPacketsCount(0x01),
-					ie.NewMTEDTControlInformation(1),
+					ie.NewMTEDTControlInformation(true),
 				),
 				ie.NewUpdateTrafficEndpoint(
 					ie.NewTrafficEndpointID(0x01),
@@ -400,7 +400,7 @@ func TestSessionModificationRequest(t *testing.T) {
 				ie.NewCreateSRR(
 					ie.NewSRRID(255),
 					ie.NewAccessAvailabilityControlInformation(
-						ie.NewRequestedAccessAvailabilityInformation(1),
+						ie.NewRequestedAccessAvailabilityInformation(true),
 					),
 					ie.NewQoSMonitoringPerQoSFlowControlInformation(
 						ie.NewQFI(0x01),
@@ -414,7 +414,7 @@ func TestSessionModificationRequest(t *testing.T) {
 				ie.NewUpdateSRR(
 					ie.NewSRRID(255),
 					ie.NewAccessAvailabilityControlInformation(
-						ie.NewRequestedAccessAvailabilityInformation(1),
+						ie.NewRequestedAccessAvailabilityInformation(true),
 					),
 					ie.NewQoSMonitoringPerQoSFlowControlInformation(
 						ie.NewQFI(0x01),
@@ -426,8 +426,8 @@ func TestSessionModificationRequest(t *testing.T) {
 					),
 				),
 				ie.NewProvideATSSSControlInformation(
-					ie.NewMPTCPControlInformation(1),
-					ie.NewATSSSLLControlInformation(1),
+					ie.NewMPTCPControlInformation(true),
+					ie.NewATSSSLLControlInformation(true),
 					ie.NewPMFControlInformation(1),
 				),
 				ie.NewEthernetContextInformation(
@@ -437,7 +437,7 @@ func TestSessionModificationRequest(t *testing.T) {
 						mac1, mac2, mac3, mac4,
 					),
 				),
-				ie.NewAccessAvailabilityInformation(3, 3),
+				ie.NewAccessAvailabilityInformation(1, 1),
 				ie.NewQueryPacketRateStatusWithinSessionModificationRequest(
 					ie.NewQERID(0xffffffff),
 				),
@@ -498,7 +498,7 @@ func TestSessionModificationRequest(t *testing.T) {
 				0x63, 0x63, 0x63, 0x63, // SPI
 				0x04, 0x64, 0x64, // FL
 				0xff, 0xff, 0xff, 0xff, // BID
-				0x00, 0x5f, 0x00, 0x02, 0x01, 0x02,
+				0x00, 0x5f, 0x00, 0x02, 0x01, 0x01,
 				0x00, 0x6c, 0x00, 0x04, 0xff, 0xff, 0xff, 0xff,
 				0x00, 0x51, 0x00, 0x04, 0xff, 0xff, 0xff, 0xff,
 				0x00, 0x6d, 0x00, 0x04, 0xff, 0xff, 0xff, 0xff,
@@ -625,7 +625,7 @@ func TestSessionModificationRequest(t *testing.T) {
 				// UpdatePDR
 				0x00, 0x09, 0x01, 0x7a,
 				0x00, 0x38, 0x00, 0x02, 0xff, 0xff,
-				0x00, 0x5f, 0x00, 0x02, 0x01, 0x02,
+				0x00, 0x5f, 0x00, 0x02, 0x01, 0x01,
 				0x00, 0x1d, 0x00, 0x04, 0x11, 0x11, 0x11, 0x11,
 				0x00, 0x02, 0x01, 0x09,
 				0x00, 0x14, 0x00, 0x01, 0x00,
@@ -896,7 +896,7 @@ func TestSessionModificationRequest(t *testing.T) {
 				0x03, 0x07, 0xf9, 0xff,
 				0x03, 0x07, 0xf9, 0xff,
 				// AccessAvailabilityInformation
-				0x00, 0xdb, 0x00, 0x01, 0x0f,
+				0x00, 0xdb, 0x00, 0x01, 0x05,
 				// QueryPacketRateStatusWithinSessionModificationRequest
 				0x01, 0x07, 0x00, 0x08, 0x00, 0x6d, 0x00, 0x04, 0xff, 0xff, 0xff, 0xff,
 				// SNSSAI
@@ -952,7 +952,7 @@ func TestSessionModificationRequest(t *testing.T) {
 							ie.NewSDFFilter("aaaaaaaa", []byte("bb"), []byte("cccc"), []byte{0x04, 0x64, 0x64}, 0xffffffff),
 						),
 					),
-					ie.NewOuterHeaderRemoval(0x01, 0x02),
+					ie.NewOuterHeaderRemovalWithExtHeaderDeletion(1, 1),
 					ie.NewFARID(0xffffffff),
 					ie.NewURRID(0xffffffff),
 					ie.NewQERID(0xffffffff),
@@ -993,7 +993,7 @@ func TestSessionModificationRequest(t *testing.T) {
 							ie.NewSDFFilter("aaaaaaaa", []byte("bb"), []byte("cccc"), []byte{0x04, 0x64, 0x64}, 0xffffffff),
 						),
 					),
-					ie.NewOuterHeaderRemoval(0x01, 0x02),
+					ie.NewOuterHeaderRemovalWithExtHeaderDeletion(1, 1),
 					ie.NewFARID(0xffffffff),
 					ie.NewURRID(0xffffffff),
 					ie.NewQERID(0xffffffff),
@@ -1020,7 +1020,7 @@ func TestSessionModificationRequest(t *testing.T) {
 						ie.NewForwardingPolicy("go-pfcp"),
 						ie.NewHeaderEnrichment(ie.HeaderTypeHTTP, "name", "value"),
 						ie.NewTrafficEndpointID(0x01),
-						ie.NewProxying(1, 1),
+						ie.NewProxying(true, true),
 						ie.NewTGPPInterfaceType(ie.TGPPInterfaceTypeS1U),
 						ie.NewDataNetworkAccessIdentifier("go-pfcp"),
 					),
@@ -1038,7 +1038,7 @@ func TestSessionModificationRequest(t *testing.T) {
 				),
 				ie.NewCreateURR(
 					ie.NewURRID(0xffffffff),
-					ie.NewMeasurementMethod(1, 1, 1),
+					ie.NewMeasurementMethod(true, true, true),
 					ie.NewReportingTriggers(0x11, 0x22),
 					ie.NewMeasurementPeriod(10*time.Second),
 					ie.NewVolumeThreshold(0x07, 0x3333333333333333, 0x1111111111111111, 0x2222222222222222),
@@ -1063,7 +1063,7 @@ func TestSessionModificationRequest(t *testing.T) {
 					ie.NewTimeQuotaMechanism(ie.BTITCTP, 10*time.Second),
 					ie.NewAggregatedURRs(
 						ie.NewAggregatedURRID(0xffffffff),
-						ie.NewMultiplier(0xffffffffffffffff, 0x11223344),
+						ie.NewMultiplier(-1, 0x11223344),
 					),
 					ie.NewFARID(0xffffffff),
 					ie.NewEthernetInactivityTimer(10*time.Second),
@@ -1097,7 +1097,7 @@ func TestSessionModificationRequest(t *testing.T) {
 					ie.NewBARID(0xff),
 					ie.NewDownlinkDataNotificationDelay(100*time.Millisecond),
 					ie.NewSuggestedBufferingPacketsCount(0x01),
-					ie.NewMTEDTControlInformation(1),
+					ie.NewMTEDTControlInformation(true),
 				),
 				ie.NewCreateTrafficEndpoint(
 					ie.NewTrafficEndpointID(0x01),
@@ -1116,7 +1116,7 @@ func TestSessionModificationRequest(t *testing.T) {
 				),
 				ie.NewUpdatePDR(
 					ie.NewPDRID(0xffff),
-					ie.NewOuterHeaderRemoval(0x01, 0x02),
+					ie.NewOuterHeaderRemovalWithExtHeaderDeletion(1, 1),
 					ie.NewPrecedence(0x11111111),
 					ie.NewPDI(
 						ie.NewSourceInterface(ie.SrcInterfaceAccess),
@@ -1183,7 +1183,7 @@ func TestSessionModificationRequest(t *testing.T) {
 				),
 				ie.NewUpdateURR(
 					ie.NewURRID(0xffffffff),
-					ie.NewMeasurementMethod(1, 1, 1),
+					ie.NewMeasurementMethod(true, true, true),
 					ie.NewReportingTriggers(0x11, 0x22),
 					ie.NewMeasurementPeriod(10*time.Second),
 					ie.NewVolumeThreshold(0x07, 0x3333333333333333, 0x1111111111111111, 0x2222222222222222),
@@ -1208,7 +1208,7 @@ func TestSessionModificationRequest(t *testing.T) {
 					ie.NewTimeQuotaMechanism(ie.BTITCTP, 10*time.Second),
 					ie.NewAggregatedURRs(
 						ie.NewAggregatedURRID(0xffffffff),
-						ie.NewMultiplier(0xffffffffffffffff, 0x11223344),
+						ie.NewMultiplier(-1, 0x11223344),
 					),
 					ie.NewFARID(0xffffffff),
 					ie.NewEthernetInactivityTimer(10*time.Second),
@@ -1242,7 +1242,7 @@ func TestSessionModificationRequest(t *testing.T) {
 					ie.NewBARID(0xff),
 					ie.NewDownlinkDataNotificationDelay(100*time.Millisecond),
 					ie.NewSuggestedBufferingPacketsCount(0x01),
-					ie.NewMTEDTControlInformation(1),
+					ie.NewMTEDTControlInformation(true),
 				),
 				ie.NewUpdateTrafficEndpoint(
 					ie.NewTrafficEndpointID(0x01),
@@ -1325,7 +1325,7 @@ func TestSessionModificationRequest(t *testing.T) {
 				ie.NewCreateSRR(
 					ie.NewSRRID(255),
 					ie.NewAccessAvailabilityControlInformation(
-						ie.NewRequestedAccessAvailabilityInformation(1),
+						ie.NewRequestedAccessAvailabilityInformation(true),
 					),
 					ie.NewQoSMonitoringPerQoSFlowControlInformation(
 						ie.NewQFI(0x01),
@@ -1339,7 +1339,7 @@ func TestSessionModificationRequest(t *testing.T) {
 				ie.NewUpdateSRR(
 					ie.NewSRRID(255),
 					ie.NewAccessAvailabilityControlInformation(
-						ie.NewRequestedAccessAvailabilityInformation(1),
+						ie.NewRequestedAccessAvailabilityInformation(true),
 					),
 					ie.NewQoSMonitoringPerQoSFlowControlInformation(
 						ie.NewQFI(0x01),
@@ -1351,8 +1351,8 @@ func TestSessionModificationRequest(t *testing.T) {
 					),
 				),
 				ie.NewProvideATSSSControlInformation(
-					ie.NewMPTCPControlInformation(1),
-					ie.NewATSSSLLControlInformation(1),
+					ie.NewMPTCPControlInformation(true),
+					ie.NewATSSSLLControlInformation(true),
 					ie.NewPMFControlInformation(1),
 				),
 				ie.NewEthernetContextInformation(
@@ -1362,7 +1362,7 @@ func TestSessionModificationRequest(t *testing.T) {
 						mac1, mac2, mac3, mac4,
 					),
 				),
-				ie.NewAccessAvailabilityInformation(3, 3),
+				ie.NewAccessAvailabilityInformation(1, 1),
 				ie.NewQueryPacketRateStatusWithinSessionModificationRequest(
 					ie.NewQERID(0xffffffff),
 				),
@@ -1423,7 +1423,7 @@ func TestSessionModificationRequest(t *testing.T) {
 				0x63, 0x63, 0x63, 0x63, // SPI
 				0x04, 0x64, 0x64, // FL
 				0xff, 0xff, 0xff, 0xff, // BID
-				0x00, 0x5f, 0x00, 0x02, 0x01, 0x02,
+				0x00, 0x5f, 0x00, 0x02, 0x01, 0x01,
 				0x00, 0x6c, 0x00, 0x04, 0xff, 0xff, 0xff, 0xff,
 				0x00, 0x51, 0x00, 0x04, 0xff, 0xff, 0xff, 0xff,
 				0x00, 0x6d, 0x00, 0x04, 0xff, 0xff, 0xff, 0xff,
@@ -1481,7 +1481,7 @@ func TestSessionModificationRequest(t *testing.T) {
 				0x63, 0x63, 0x63, 0x63, // SPI
 				0x04, 0x64, 0x64, // FL
 				0xff, 0xff, 0xff, 0xff, // BID
-				0x00, 0x5f, 0x00, 0x02, 0x01, 0x02,
+				0x00, 0x5f, 0x00, 0x02, 0x01, 0x01,
 				0x00, 0x6c, 0x00, 0x04, 0xff, 0xff, 0xff, 0xff,
 				0x00, 0x51, 0x00, 0x04, 0xff, 0xff, 0xff, 0xff,
 				0x00, 0x6d, 0x00, 0x04, 0xff, 0xff, 0xff, 0xff,
@@ -1608,7 +1608,7 @@ func TestSessionModificationRequest(t *testing.T) {
 				// UpdatePDR
 				0x00, 0x09, 0x01, 0x7a,
 				0x00, 0x38, 0x00, 0x02, 0xff, 0xff,
-				0x00, 0x5f, 0x00, 0x02, 0x01, 0x02,
+				0x00, 0x5f, 0x00, 0x02, 0x01, 0x01,
 				0x00, 0x1d, 0x00, 0x04, 0x11, 0x11, 0x11, 0x11,
 				0x00, 0x02, 0x01, 0x09,
 				0x00, 0x14, 0x00, 0x01, 0x00,
@@ -1879,7 +1879,7 @@ func TestSessionModificationRequest(t *testing.T) {
 				0x03, 0x07, 0xf9, 0xff,
 				0x03, 0x07, 0xf9, 0xff,
 				// AccessAvailabilityInformation
-				0x00, 0xdb, 0x00, 0x01, 0x0f,
+				0x00, 0xdb, 0x00, 0x01, 0x05,
 				// QueryPacketRateStatusWithinSessionModificationRequest
 				0x01, 0x07, 0x00, 0x08, 0x00, 0x6d, 0x00, 0x04, 0xff, 0xff, 0xff, 0xff,
 				// SNSSAI

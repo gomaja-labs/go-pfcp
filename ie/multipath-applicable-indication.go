@@ -4,7 +4,7 @@
 
 package ie
 
-// TS 29.244 V20.1.0 clause 8.2.181.
+// TS 29.244 V20.2.0 clause 8.2.181.
 
 // NewMultipathApplicableIndication creates a new MultipathApplicableIndication IE.
 func NewMultipathApplicableIndication(flag uint8) *IE {
@@ -19,7 +19,7 @@ func (i *IE) MultipathApplicableIndication() (uint8, error) {
 
 	switch i.Type {
 	case MultipathApplicableIndication:
-		return i.ValueAsUint8()
+		return i.valueAsUint8Masked(0x03)
 	default:
 		return 0, &InvalidTypeError{Type: i.Type}
 	}
@@ -44,9 +44,9 @@ func (i *IE) HasMAI() bool {
 }
 
 // HasMTAI reports whether the MTAI flag is set.
-// TS 29.244 V20.1.0 clause 8.2.181, octet 5 bit 1.
+// TS 29.244 V20.2.0 clause 8.2.181, octet 5 bit 1.
 func (i *IE) HasMTAI() bool { return payloadFlag(i, MultipathApplicableIndication, 0, 0x01) }
 
 // HasMQAI reports whether the MQAI flag is set.
-// TS 29.244 V20.1.0 clause 8.2.181, octet 5 bit 2.
+// TS 29.244 V20.2.0 clause 8.2.181, octet 5 bit 2.
 func (i *IE) HasMQAI() bool { return payloadFlag(i, MultipathApplicableIndication, 0, 0x02) }

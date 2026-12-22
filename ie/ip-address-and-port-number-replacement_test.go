@@ -68,10 +68,10 @@ func TestIPAddressAndPortNumberReplacementValidation(t *testing.T) {
 	for _, v := range []ie.IPAddressAndPortNumberReplacementFields{{Flags: 128}, {Flags: 1}, {Flags: 2, DestinationIPv6: netip.MustParseAddr("192.0.2.1")}, {Flags: 64, SourcePort: 1}, {Flags: 64, DestinationIPv4: netip.MustParseAddr("192.0.2.1")}} {
 		assertAddedInvalid(t, ie.NewIPAddressAndPortNumberReplacement(v))
 	}
-	// Receiver interprets present fields rather than applying sender policy.
+	// UMN6RS excludes explicit replacement fields in either direction.
 	for _, b := range [][]byte{{0}, {4, 0, 0}, {65, 192, 0, 2, 1}} {
-		if _, e := ie.New(ie.IPAddressAndPortNumberReplacement, b).IPAddressAndPortNumberReplacement(); e != nil {
-			t.Fatal(e)
+		if _, e := ie.New(ie.IPAddressAndPortNumberReplacement, b).IPAddressAndPortNumberReplacement(); e == nil {
+			t.Fatal("invalid selection accepted")
 		}
 	}
 }

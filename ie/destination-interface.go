@@ -22,6 +22,9 @@ const (
 
 // NewDestinationInterface creates a new DestinationInterface IE.
 func NewDestinationInterface(intf uint8) *IE {
+	if intf > 5 {
+		return newInvalidIE(DestinationInterface, ErrInvalidValue)
+	}
 	return newUint8ValIE(DestinationInterface, intf)
 }
 
@@ -33,7 +36,7 @@ func (i *IE) DestinationInterface() (uint8, error) {
 
 	switch i.Type {
 	case DestinationInterface:
-		// TS 29.244 V20.1.0 clauses 8.1.2 and 8.2.24: ignore spare bits.
+		// TS 29.244 V20.2.0 clauses 8.1.2 and 8.2.24: ignore spare bits.
 		return i.valueAsUint8Masked(0x0f)
 	default:
 		return 0, &InvalidTypeError{Type: i.Type}

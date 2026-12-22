@@ -25,7 +25,11 @@ func (i *IE) RequestedQoSMonitoring() (uint16, error) {
 		if len(i.Payload) < 2 {
 			return 0, io.ErrUnexpectedEOF
 		}
-		return uint16(i.Payload[0]) | uint16(i.Payload[1]&3)<<8, nil
+		v := uint16(i.Payload[0]) | uint16(i.Payload[1]&3)<<8
+		if v == 0 {
+			return 0, &DecodeError{Type: RequestedQoSMonitoring, Err: ErrInvalidValue}
+		}
+		return v, nil
 	default:
 		return 0, &InvalidTypeError{Type: i.Type}
 	}
@@ -76,7 +80,7 @@ func (i *IE) HasDL() bool {
 
 // NewRequestedQoSMonitoringFlags encodes both request octets. Bits 0..7 are
 // octet 5 and bits 8..9 are DLAB/ULAB in octet 6.
-// TS 29.244 V20.1.0 clause 8.2.167.
+// TS 29.244 V20.2.0 clause 8.2.167.
 func NewRequestedQoSMonitoringFlags(flags uint16) *IE {
 	if flags == 0 || flags&^uint16(0x3ff) != 0 {
 		return newInvalidIE(RequestedQoSMonitoring, ErrInvalidValue)
@@ -105,7 +109,7 @@ func (i *IE) HasULAB() bool { v, e := i.RequestedQoSMonitoring(); return e == ni
 // RequestsDLDR reports whether monitoring of downlink data rate is requested.
 func (i *IE) RequestsDLDR() bool { v, e := i.RequestedQoSMonitoring(); return e == nil && v&0x40 != 0 }
 
-// Requested QoS monitoring flags, TS 29.244 V20.1.0 clause 8.2.167.
+// Requested QoS monitoring flags, TS 29.244 V20.2.0 clause 8.2.167.
 const (
 	// RequestedQoSMonitoringDLPD selects DLPD.
 	RequestedQoSMonitoringDLPD uint16 = 1 << 0

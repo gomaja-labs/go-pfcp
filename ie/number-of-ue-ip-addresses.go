@@ -105,37 +105,38 @@ func ParseNumberOfUEIPAddressesFields(b []byte) (*NumberOfUEIPAddressesFields, e
 	return f, nil
 }
 
-// UnmarshalBinary parses b into IE.
+// UnmarshalBinary decodes the selected fields in TS 29.244 V20.2.0 clause 8.2.183.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func (f *NumberOfUEIPAddressesFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = NumberOfUEIPAddressesFields{}
+	var tmp NumberOfUEIPAddressesFields
 
 	l := len(b)
 	if l < 1 {
 		return io.ErrUnexpectedEOF
 	}
 
-	f.Flags = b[0]
+	tmp.Flags = b[0] & 3
 	offset := 1
 
-	if f.HasNumIPv4() {
+	if tmp.HasNumIPv4() {
 		if l < offset+4 {
 			return io.ErrUnexpectedEOF
 		}
-		f.NumberOfUEIPv4Addresses = binary.BigEndian.Uint32(b[offset : offset+4])
+		tmp.NumberOfUEIPv4Addresses = binary.BigEndian.Uint32(b[offset : offset+4])
 		offset += 4
 	}
 
-	if f.HasNumIPv6() {
+	if tmp.HasNumIPv6() {
 		if l < offset+4 {
 			return io.ErrUnexpectedEOF
 		}
-		f.NumberOfUEIPv6Addresses = binary.BigEndian.Uint32(b[offset : offset+4])
+		tmp.NumberOfUEIPv6Addresses = binary.BigEndian.Uint32(b[offset : offset+4])
 	}
 
+	*f = tmp
 	return nil
 }
 
@@ -152,21 +153,21 @@ func (f *NumberOfUEIPAddressesFields) Marshal() ([]byte, error) {
 	return b, nil
 }
 
-// MarshalTo puts the byte sequence in the byte array given as b.
+// MarshalTo writes the encoded fields to b.
 func (f *NumberOfUEIPAddressesFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	if f.MarshalLen() > 65535 {
-		return ErrInvalidLength
+	if f.Flags&^3 != 0 {
+		return ErrInvalidValue
 	}
 	if len(b) < f.MarshalLen() {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 
 	l := len(b)
 	if l < 1 {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 
 	b[0] = f.Flags
@@ -174,7 +175,7 @@ func (f *NumberOfUEIPAddressesFields) MarshalTo(b []byte) error {
 
 	if f.HasNumIPv4() {
 		if l < offset+4 {
-			return io.ErrUnexpectedEOF
+			return io.ErrShortBuffer
 		}
 		binary.BigEndian.PutUint32(b[offset:offset+4], f.NumberOfUEIPv4Addresses)
 		offset += 4
@@ -182,7 +183,7 @@ func (f *NumberOfUEIPAddressesFields) MarshalTo(b []byte) error {
 
 	if f.HasNumIPv6() {
 		if l < offset+4 {
-			return io.ErrUnexpectedEOF
+			return io.ErrShortBuffer
 		}
 		binary.BigEndian.PutUint32(b[offset:offset+4], f.NumberOfUEIPv6Addresses)
 	}

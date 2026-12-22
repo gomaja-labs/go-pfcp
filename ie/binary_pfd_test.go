@@ -16,11 +16,11 @@ import (
 // TS 29.244 V20.1.0 clause 5.2.1A.4 note 2 leaves Custom PFD
 // Content interpretation implementation specific; clause 8.2.39 frames it.
 func TestBinaryCustomPFDContent(t *testing.T) {
-	newIE, ok := any(ie.NewPFDContents).(func(string, string, string, []byte, string, []string, []string, []string) *ie.IE)
+	newIE, ok := any(ie.NewPFDContents).(func(string, string, string, []byte, string, []string, []string, []ie.DomainNameAndProtocol) *ie.IE)
 	if !ok {
 		t.Fatalf("custom PFD constructor must accept []byte, got %T", ie.NewPFDContents)
 	}
-	newFields, ok := any(ie.NewPFDContentsFields).(func(string, string, string, []byte, string, []string, []string, []string) *ie.PFDContentsFields)
+	newFields, ok := any(ie.NewPFDContentsFields).(func(string, string, string, []byte, string, []string, []string, []ie.DomainNameAndProtocol) *ie.PFDContentsFields)
 	if !ok {
 		t.Fatalf("custom PFD fields constructor must accept []byte, got %T", ie.NewPFDContentsFields)
 	}

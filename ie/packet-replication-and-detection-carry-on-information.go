@@ -5,6 +5,7 @@
 package ie
 
 // NewPacketReplicationAndDetectionCarryOnInformation creates a new PacketReplicationAndDetectionCarryOnInformation IE.
+// TS 29.244 V20.2.0 clause 8.2.130.
 func NewPacketReplicationAndDetectionCarryOnInformation(flag uint8) *IE {
 	return newUint8ValIE(PacketReplicationAndDetectionCarryOnInformation, flag)
 }
@@ -17,7 +18,7 @@ func (i *IE) PacketReplicationAndDetectionCarryOnInformation() (uint8, error) {
 
 	switch i.Type {
 	case PacketReplicationAndDetectionCarryOnInformation:
-		return i.ValueAsUint8()
+		return i.valueAsUint8Masked(0x0f)
 	default:
 		return 0, &InvalidTypeError{Type: i.Type}
 	}
@@ -37,8 +38,8 @@ func (i *IE) HasPRIUEAI() bool {
 	return has1stBit(v)
 }
 
-// HasPRINT19I reports whether an IE has PRINT19I bit.
-func (i *IE) HasPRINT19I() bool {
+// HasPRIN19I reports whether an IE has PRIN19I bit.
+func (i *IE) HasPRIN19I() bool {
 	if i == nil {
 		return false
 	}

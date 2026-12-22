@@ -14,7 +14,7 @@ func NewSDFFilter(fd string, ttc, spi, fl []byte, fid uint32) *IE {
 	f := NewSDFFilterFields(fd, ttc, spi, fl, fid)
 	b, err := f.Marshal()
 	if err != nil {
-		return newInvalidIE(SDFFilter, ErrInvalidValue)
+		return newInvalidFieldsIE(SDFFilter, err)
 	}
 
 	return New(SDFFilter, b)
@@ -193,66 +193,66 @@ func ParseSDFFilterFields(b []byte) (*SDFFilterFields, error) {
 	return f, nil
 }
 
-// UnmarshalBinary parses b into IE.
+// UnmarshalBinary replaces the fields only after successful decoding.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func (f *SDFFilterFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = SDFFilterFields{}
+	var tmp SDFFilterFields
 
 	l := len(b)
 	if l < 2 {
 		return io.ErrUnexpectedEOF
 	}
 
-	f.Flags = b[0] & 0x3f
+	tmp.Flags = b[0] & 0x3f
 	offset := 2 // 2nd octet is spare
 
-	// TS 29.244 V20.1.0 clause 8.2.5.
-	if f.HasFD() {
+	// TS 29.244 V20.2.0 clause 8.2.5.
+	if tmp.HasFD() {
 		value, err := takeLength16(b, &offset)
 		if err != nil {
 			return err
 		}
-		f.FDLength = uint16(len(value))
-		f.FlowDescription = string(value)
+		tmp.FDLength = uint16(len(value))
+		tmp.FlowDescription = string(value)
 	}
 
-	if f.HasTTC() {
+	if tmp.HasTTC() {
 		if len(b[offset:]) < 2 {
 			return io.ErrUnexpectedEOF
 		}
-		f.ToSTrafficClass = append([]byte(nil), b[offset:offset+2]...)
+		tmp.ToSTrafficClass = append([]byte(nil), b[offset:offset+2]...)
 		offset += 2
 	}
 
-	if f.HasSPI() {
+	if tmp.HasSPI() {
 		if len(b[offset:]) < 4 {
 			return io.ErrUnexpectedEOF
 		}
-		f.SecurityParameterIndex = append([]byte(nil), b[offset:offset+4]...)
+		tmp.SecurityParameterIndex = append([]byte(nil), b[offset:offset+4]...)
 		offset += 4
 	}
 
-	if f.HasFL() {
+	if tmp.HasFL() {
 		if len(b[offset:]) < 3 {
 			return io.ErrUnexpectedEOF
 		}
-		f.FlowLabel = append([]byte(nil), b[offset:offset+3]...)
-		f.FlowLabel[0] &= 0x0f // TS 29.244 V20.1.0 clauses 8.2.5 and 8.1.2.
+		tmp.FlowLabel = append([]byte(nil), b[offset:offset+3]...)
+		tmp.FlowLabel[0] &= 0x0f // TS 29.244 V20.2.0 clauses 8.2.5 and 8.1.2.
 		offset += 3
 	}
 
-	if f.HasBID() {
+	if tmp.HasBID() {
 		if len(b[offset:]) < 4 {
 			return io.ErrUnexpectedEOF
 		}
-		f.SDFFilterID = binary.BigEndian.Uint32(b[offset : offset+4])
+		tmp.SDFFilterID = binary.BigEndian.Uint32(b[offset : offset+4])
 		offset += 4
 	}
 
-	if f.Flags&0x20 != 0 {
+	if tmp.Flags&0x20 != 0 {
 		if len(b) < offset+1 {
 			return io.ErrUnexpectedEOF
 		}
@@ -261,7 +261,7 @@ func (f *SDFFilterFields) UnmarshalBinary(b []byte) error {
 		if n == 0 {
 			return ErrInvalidLength
 		}
-		f.MultiplexedMedia = make([]SDFMultiplexedMedia, 0, n)
+		tmp.MultiplexedMedia = make([]SDFMultiplexedMedia, 0, n)
 		for range n {
 			v, e := takeLength16(b, &offset)
 			if e != nil {
@@ -271,9 +271,10 @@ func (f *SDFFilterFields) UnmarshalBinary(b []byte) error {
 			if e := entry.UnmarshalBinary(v); e != nil {
 				return e
 			}
-			f.MultiplexedMedia = append(f.MultiplexedMedia, entry)
+			tmp.MultiplexedMedia = append(tmp.MultiplexedMedia, entry)
 		}
 	}
+	*f = tmp
 	return nil
 }
 
@@ -290,7 +291,7 @@ func (f *SDFFilterFields) Marshal() ([]byte, error) {
 	return b, nil
 }
 
-// MarshalTo puts the byte sequence in the byte array given as b.
+// MarshalTo writes the encoded fields to b.
 func (f *SDFFilterFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
@@ -314,12 +315,12 @@ func (f *SDFFilterFields) MarshalTo(b []byte) error {
 		return ErrInvalidValue
 	}
 	if len(b) < f.MarshalLen() {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 
 	l := len(b)
 	if l < 1 {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 
 	b[0] = f.Flags & 0x3f
@@ -410,7 +411,7 @@ func (f *SDFFilterFields) MarshalLen() int {
 func NewSDFFilterFromFields(fields *SDFFilterFields) *IE {
 	b, err := fields.Marshal()
 	if err != nil {
-		return newInvalidIE(SDFFilter, ErrInvalidValue)
+		return newInvalidFieldsIE(SDFFilter, err)
 	}
 	return New(SDFFilter, b)
 }

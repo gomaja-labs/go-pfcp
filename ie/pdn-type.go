@@ -21,6 +21,9 @@ const (
 
 // NewPDNType creates a new PDNType IE.
 func NewPDNType(typ uint8) *IE {
+	if typ == 0 || typ > 5 {
+		return newInvalidIE(PDNType, ErrInvalidValue)
+	}
 	return newUint8ValIE(PDNType, typ)
 }
 
@@ -34,6 +37,6 @@ func (i *IE) PDNType() (uint8, error) {
 		return 0, &InvalidTypeError{Type: i.Type}
 	}
 
-	// TS 29.244 V20.1.0 clauses 8.1.2 and 8.2.79: ignore spare bits.
+	// TS 29.244 V20.2.0 clauses 8.1.2 and 8.2.79: ignore spare bits.
 	return i.valueAsUint8Masked(0x07)
 }

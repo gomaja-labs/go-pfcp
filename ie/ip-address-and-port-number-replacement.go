@@ -1,6 +1,7 @@
 package ie
 
 import (
+	"io"
 	"net/netip"
 )
 
@@ -25,11 +26,9 @@ const (
 )
 
 // IPAddressAndPortNumberReplacementFields is the structured value of IPAddressAndPortNumberReplacement.
-// TS 29.244 V20.1.0 clause 8.2.200.
+// TS 29.244 V20.2.0 clause 8.2.200.
 // Flags occupy octet 5 only, as the clause's bit definitions specify; the
 // figure's "5 to 6" label is an editorial error. Values start at octet 6.
-// The IE constructor requires an address unless UMN6RS is set, and forbids
-// address and port fields with UMN6RS. The decoder follows the received flags.
 type IPAddressAndPortNumberReplacementFields struct {
 	// Flags contains the presence and option bits.
 	Flags IPReplacementFlags
@@ -48,21 +47,14 @@ type IPAddressAndPortNumberReplacementFields struct {
 }
 
 // NewIPAddressAndPortNumberReplacement creates an IE, retaining invalid arguments as an encoding error.
-// TS 29.244 V20.1.0 clause 8.2.200.
+// TS 29.244 V20.2.0 clause 8.2.200.
 func NewIPAddressAndPortNumberReplacement(fields IPAddressAndPortNumberReplacementFields) *IE {
-	if fields.Flags&IPReplacementUseMappedN6 != 0 {
-		if fields.Flags&63 != 0 {
-			return newInvalidIE(IPAddressAndPortNumberReplacement, ErrInvalidValue)
-		}
-	} else if fields.Flags&27 == 0 {
-		return newInvalidIE(IPAddressAndPortNumberReplacement, ErrInvalidValue)
-	}
 	b, err := fields.Marshal()
 	return addedFieldsIE(IPAddressAndPortNumberReplacement, b, err)
 }
 
 // IPAddressAndPortNumberReplacement returns the known fields, ignoring explicitly allowed extensions.
-// TS 29.244 V20.1.0 clauses 8.2.200 and 8.1.2.
+// TS 29.244 V20.2.0 clauses 8.2.200 and 8.1.2.
 func (i *IE) IPAddressAndPortNumberReplacement() (*IPAddressAndPortNumberReplacementFields, error) {
 	b, e := addedValuePayload(i, IPAddressAndPortNumberReplacement, 1, false)
 	if e != nil {
@@ -85,40 +77,59 @@ func ParseIPAddressAndPortNumberReplacementFields(b []byte) (*IPAddressAndPortNu
 	return f, nil
 }
 
-// UnmarshalBinary resets the value and decodes the known fields.
+// UnmarshalBinary replaces the fields only after successful decoding.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func (f *IPAddressAndPortNumberReplacementFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = IPAddressAndPortNumberReplacementFields{}
+	var tmp IPAddressAndPortNumberReplacementFields
 	r := &addedReader{b: b}
-	f.Flags = IPReplacementFlags(r.u8() & 127)
-	if f.Flags&1 != 0 {
-		f.DestinationIPv4 = r.ip(4)
+	tmp.Flags = IPReplacementFlags(r.u8() & 127)
+	if tmp.Flags&1 != 0 {
+		tmp.DestinationIPv4 = r.ip(4)
 	}
-	if f.Flags&2 != 0 {
-		f.DestinationIPv6 = r.ip(16)
+	if tmp.Flags&2 != 0 {
+		tmp.DestinationIPv6 = r.ip(16)
 	}
-	if f.Flags&4 != 0 {
-		f.DestinationPort = r.u16()
+	if tmp.Flags&4 != 0 {
+		tmp.DestinationPort = r.u16()
 	}
-	if f.Flags&8 != 0 {
-		f.SourceIPv4 = r.ip(4)
+	if tmp.Flags&8 != 0 {
+		tmp.SourceIPv4 = r.ip(4)
 	}
-	if f.Flags&16 != 0 {
-		f.SourceIPv6 = r.ip(16)
+	if tmp.Flags&16 != 0 {
+		tmp.SourceIPv6 = r.ip(16)
 	}
-	if f.Flags&32 != 0 {
-		f.SourcePort = r.u16()
+	if tmp.Flags&32 != 0 {
+		tmp.SourcePort = r.u16()
 	}
-	return r.err
-}
-func (f *IPAddressAndPortNumberReplacementFields) valid(send bool) bool {
-	return f.Flags&^127 == 0 && ((f.Flags&1 != 0 && addedAddressValid(f.DestinationIPv4, 32, send)) || (f.Flags&1 == 0 && !f.DestinationIPv4.IsValid())) && ((f.Flags&2 != 0 && addedAddressValid(f.DestinationIPv6, 128, send)) || (f.Flags&2 == 0 && !f.DestinationIPv6.IsValid())) && ((f.Flags&8 != 0 && addedAddressValid(f.SourceIPv4, 32, send)) || (f.Flags&8 == 0 && !f.SourceIPv4.IsValid())) && ((f.Flags&16 != 0 && addedAddressValid(f.SourceIPv6, 128, send)) || (f.Flags&16 == 0 && !f.SourceIPv6.IsValid())) && (f.Flags&4 != 0 || f.DestinationPort == 0) && (f.Flags&32 != 0 || f.SourcePort == 0)
+	if r.err != nil {
+		return r.err
+	}
+	if !tmp.valid(false) {
+		return ErrInvalidValue
+	}
+	*f = tmp
+	return nil
 }
 
-// Marshal encodes known fields with spare bits set to zero.
+func (f *IPAddressAndPortNumberReplacementFields) valid(send bool) bool {
+	if f.Flags&IPReplacementUseMappedN6 != 0 {
+		if f.Flags != IPReplacementUseMappedN6 {
+			return false
+		}
+	} else if f.Flags&(IPReplacementDestinationV4|IPReplacementDestinationV6|IPReplacementSourceV4|IPReplacementSourceV6) == 0 {
+		return false
+	}
+	return f.Flags&^127 == 0 &&
+		((f.Flags&1 != 0 && addedAddressValid(f.DestinationIPv4, 32, send)) || (f.Flags&1 == 0 && !f.DestinationIPv4.IsValid())) &&
+		((f.Flags&2 != 0 && addedAddressValid(f.DestinationIPv6, 128, send)) || (f.Flags&2 == 0 && !f.DestinationIPv6.IsValid())) &&
+		((f.Flags&8 != 0 && addedAddressValid(f.SourceIPv4, 32, send)) || (f.Flags&8 == 0 && !f.SourceIPv4.IsValid())) &&
+		((f.Flags&16 != 0 && addedAddressValid(f.SourceIPv6, 128, send)) || (f.Flags&16 == 0 && !f.SourceIPv6.IsValid())) && (f.Flags&4 != 0 || f.DestinationPort == 0) && (f.Flags&32 != 0 || f.SourcePort == 0)
+}
+
+// Marshal encodes the known fields with spare bits set to zero.
 func (f *IPAddressAndPortNumberReplacementFields) Marshal() ([]byte, error) {
 	if f == nil {
 		return nil, ErrIENotFound
@@ -126,7 +137,42 @@ func (f *IPAddressAndPortNumberReplacementFields) Marshal() ([]byte, error) {
 	if !f.valid(true) {
 		return nil, ErrInvalidValue
 	}
-	b := []byte{byte(f.Flags)}
+	return f.appendTo(make([]byte, 0, f.MarshalLen())), nil
+}
+
+// MarshalLen returns the encoded size without encoding the fields.
+func (f *IPAddressAndPortNumberReplacementFields) MarshalLen() int {
+	if f == nil {
+		return 0
+	}
+	n := 1 + (f.DestinationIPv4.BitLen()+f.DestinationIPv6.BitLen()+f.SourceIPv4.BitLen()+f.SourceIPv6.BitLen())/8
+	if f.Flags&IPReplacementDestinationPort != 0 {
+		n += 2
+	}
+	if f.Flags&IPReplacementSourcePort != 0 {
+		n += 2
+	}
+	return n
+}
+
+// MarshalTo writes the fields to b.
+func (f *IPAddressAndPortNumberReplacementFields) MarshalTo(b []byte) error {
+	if f == nil {
+		return ErrIENotFound
+	}
+	if !f.valid(true) {
+		return ErrInvalidValue
+	}
+	n := f.MarshalLen()
+	if len(b) < n {
+		return io.ErrShortBuffer
+	}
+	f.appendTo(b[:0:n])
+	return nil
+}
+
+func (f *IPAddressAndPortNumberReplacementFields) appendTo(b []byte) []byte {
+	b = append(b, byte(f.Flags))
 	if f.Flags&1 != 0 {
 		b = append(b, f.DestinationIPv4.AsSlice()...)
 	}
@@ -145,17 +191,5 @@ func (f *IPAddressAndPortNumberReplacementFields) Marshal() ([]byte, error) {
 	if f.Flags&32 != 0 {
 		b = addedPut16(b, f.SourcePort)
 	}
-	return b, nil
-}
-
-// MarshalLen returns the encoded length, or zero for nil or invalid fields.
-func (f *IPAddressAndPortNumberReplacementFields) MarshalLen() int {
-	b, _ := f.Marshal()
-	return len(b)
-}
-
-// MarshalTo writes the fields, rejecting undersized buffers.
-func (f *IPAddressAndPortNumberReplacementFields) MarshalTo(b []byte) error {
-	wire, e := f.Marshal()
-	return addedCopyTo(b, wire, e)
+	return b
 }

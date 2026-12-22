@@ -91,7 +91,7 @@ func TestMediaDistributionSessionMessages(t *testing.T) {
 // TS 29.244 V20.2.0 Tables 7.5.8.1-1 and 7.5.8.3-1, clause 8.2.289.
 func TestMediaDistributionUsageReport(t *testing.T) {
 	usage := ie.NewUsageReportWithinSessionReportRequest(ie.NewURRID(42), ie.NewURSEQN(1), ie.NewUsageReportTrigger(1, 0), ie.NewUserPlaneMediaDistributionIndicator(true))
-	m := NewSessionReportRequest(1, 2, ie.NewReportType(0, 0, 1, 0), usage)
+	m := NewSessionReportRequest(1, 2, ie.NewReportType(ie.ReportTypeUSAR), usage)
 	got := roundTripSessionVector(t, m, 56, 1, []byte{
 		0, 39, 0, 1, 2,
 		0, 80, 0, 27,

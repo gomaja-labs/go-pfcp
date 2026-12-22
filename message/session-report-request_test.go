@@ -21,7 +21,7 @@ func TestSessionReportRequest(t *testing.T) {
 			Description: "Single IE",
 			Structured: message.NewSessionReportRequest(
 				seid, seq,
-				ie.NewReportType(1, 1, 1, 1),
+				ie.NewReportType(0x0f),
 				ie.NewDownlinkDataReport(
 					ie.NewPDRID(0xffff),
 					ie.NewDownlinkDataServiceInformation(true, true, 7, 63),
@@ -30,7 +30,7 @@ func TestSessionReportRequest(t *testing.T) {
 				ie.NewUsageReportWithinSessionReportRequest(
 					ie.NewURRID(0xffffffff),
 					ie.NewURSEQN(0xffffffff),
-					ie.NewUsageReportTrigger(0xff, 0xff, 0xff),
+					ie.NewUsageReportTrigger(0xff, 0xff, 0x3f),
 					ie.NewStartTime(time.Date(2019, time.January, 1, 0, 0, 0, 0, time.UTC)),
 					ie.NewEndTime(time.Date(2019, time.January, 1, 0, 0, 0, 0, time.UTC)),
 					ie.NewVolumeMeasurement(0x3f, 0x1111111111111111, 0x2222222222222222, 0x3333333333333333, 0x4444444444444444, 0x5555555555555555, 0x6666666666666666),
@@ -44,7 +44,7 @@ func TestSessionReportRequest(t *testing.T) {
 					ie.NewUEIPAddress(0x02, "127.0.0.1", "", 0, 0),
 					ie.NewTimeOfFirstPacket(time.Date(2019, time.January, 1, 0, 0, 0, 0, time.UTC)),
 					ie.NewTimeOfLastPacket(time.Date(2019, time.January, 1, 0, 0, 0, 0, time.UTC)),
-					ie.NewUsageInformation(1, 1, 1, 1),
+					ie.NewUsageInformation(true, true, true, true),
 					ie.NewQueryURRReference(0xffffffff),
 					ie.NewEventTimeStamp(time.Date(2019, time.January, 1, 0, 0, 0, 0, time.UTC)),
 					ie.NewEthernetTrafficInformation(
@@ -91,7 +91,7 @@ func TestSessionReportRequest(t *testing.T) {
 				ie.NewSessionReport(
 					ie.NewSRRID(255),
 					ie.NewAccessAvailabilityControlInformation(
-						ie.NewRequestedAccessAvailabilityInformation(1),
+						ie.NewRequestedAccessAvailabilityInformation(true),
 					),
 					ie.NewQoSMonitoringReport(
 						ie.NewQFI(0x01),
@@ -111,7 +111,7 @@ func TestSessionReportRequest(t *testing.T) {
 				0x00, 0x50, 0x01, 0x5e,
 				0x00, 0x51, 0x00, 0x04, 0xff, 0xff, 0xff, 0xff,
 				0x00, 0x68, 0x00, 0x04, 0xff, 0xff, 0xff, 0xff,
-				0x00, 0x3f, 0x00, 0x03, 0xff, 0xff, 0xff,
+				0x00, 0x3f, 0x00, 0x03, 0xff, 0xff, 0x3f,
 				0x00, 0x4b, 0x00, 0x04, 0xdf, 0xd5, 0x2c, 0x00,
 				0x00, 0x4c, 0x00, 0x04, 0xdf, 0xd5, 0x2c, 0x00,
 				0x00, 0x42, 0x00, 0x31,
@@ -199,7 +199,7 @@ func TestSessionReportRequest(t *testing.T) {
 			Description: "Multiple IEs",
 			Structured: message.NewSessionReportRequest(
 				seid, seq,
-				ie.NewReportType(1, 1, 1, 1),
+				ie.NewReportType(0x0f),
 				ie.NewDownlinkDataReport(
 					ie.NewPDRID(0xffff),
 					ie.NewDownlinkDataServiceInformation(true, true, 7, 63),
@@ -208,7 +208,7 @@ func TestSessionReportRequest(t *testing.T) {
 				ie.NewUsageReportWithinSessionReportRequest(
 					ie.NewURRID(0xffffffff),
 					ie.NewURSEQN(0xffffffff),
-					ie.NewUsageReportTrigger(0xff, 0xff, 0xff),
+					ie.NewUsageReportTrigger(0xff, 0xff, 0x3f),
 					ie.NewStartTime(time.Date(2019, time.January, 1, 0, 0, 0, 0, time.UTC)),
 					ie.NewEndTime(time.Date(2019, time.January, 1, 0, 0, 0, 0, time.UTC)),
 					ie.NewVolumeMeasurement(0x3f, 0x1111111111111111, 0x2222222222222222, 0x3333333333333333, 0x4444444444444444, 0x5555555555555555, 0x6666666666666666),
@@ -222,7 +222,7 @@ func TestSessionReportRequest(t *testing.T) {
 					ie.NewUEIPAddress(0x02, "127.0.0.1", "", 0, 0),
 					ie.NewTimeOfFirstPacket(time.Date(2019, time.January, 1, 0, 0, 0, 0, time.UTC)),
 					ie.NewTimeOfLastPacket(time.Date(2019, time.January, 1, 0, 0, 0, 0, time.UTC)),
-					ie.NewUsageInformation(1, 1, 1, 1),
+					ie.NewUsageInformation(true, true, true, true),
 					ie.NewQueryURRReference(0xffffffff),
 					ie.NewEventTimeStamp(time.Date(2019, time.January, 1, 0, 0, 0, 0, time.UTC)),
 					ie.NewEthernetTrafficInformation(
@@ -269,7 +269,7 @@ func TestSessionReportRequest(t *testing.T) {
 				ie.NewSessionReport(
 					ie.NewSRRID(255),
 					ie.NewAccessAvailabilityControlInformation(
-						ie.NewRequestedAccessAvailabilityInformation(1),
+						ie.NewRequestedAccessAvailabilityInformation(true),
 					),
 					ie.NewQoSMonitoringReport(
 						ie.NewQFI(0x01),
@@ -281,7 +281,7 @@ func TestSessionReportRequest(t *testing.T) {
 				ie.NewSessionReport(
 					ie.NewSRRID(1),
 					ie.NewAccessAvailabilityControlInformation(
-						ie.NewRequestedAccessAvailabilityInformation(1),
+						ie.NewRequestedAccessAvailabilityInformation(true),
 					),
 					ie.NewQoSMonitoringReport(
 						ie.NewQFI(0x01),
@@ -301,7 +301,7 @@ func TestSessionReportRequest(t *testing.T) {
 				0x00, 0x50, 0x01, 0x5e,
 				0x00, 0x51, 0x00, 0x04, 0xff, 0xff, 0xff, 0xff,
 				0x00, 0x68, 0x00, 0x04, 0xff, 0xff, 0xff, 0xff,
-				0x00, 0x3f, 0x00, 0x03, 0xff, 0xff, 0xff,
+				0x00, 0x3f, 0x00, 0x03, 0xff, 0xff, 0x3f,
 				0x00, 0x4b, 0x00, 0x04, 0xdf, 0xd5, 0x2c, 0x00,
 				0x00, 0x4c, 0x00, 0x04, 0xdf, 0xd5, 0x2c, 0x00,
 				0x00, 0x42, 0x00, 0x31,

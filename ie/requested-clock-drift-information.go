@@ -5,8 +5,12 @@
 package ie
 
 // NewRequestedClockDriftInformation creates a new RequestedClockDriftInformation IE.
-func NewRequestedClockDriftInformation(rrcr, rrto uint8) *IE {
-	return newUint8ValIE(RequestedClockDriftInformation, (rrcr<<1)|rrto)
+// TS 29.244 V20.2.0 clause 8.2.145.
+func NewRequestedClockDriftInformation(rrto, rrcr bool) *IE {
+	if !rrto && !rrcr {
+		return newInvalidIE(RequestedClockDriftInformation, ErrInvalidValue)
+	}
+	return newUint8ValIE(RequestedClockDriftInformation, flagBit(rrto, 1)|flagBit(rrcr, 2))
 }
 
 // RequestedClockDriftInformation returns RequestedClockDriftInformation in uint8 if the type of IE matches.
@@ -17,7 +21,7 @@ func (i *IE) RequestedClockDriftInformation() (uint8, error) {
 
 	switch i.Type {
 	case RequestedClockDriftInformation:
-		return i.ValueAsUint8()
+		return i.valueAsUint8Masked(0x03)
 	default:
 		return 0, &InvalidTypeError{Type: i.Type}
 	}

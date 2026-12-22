@@ -5,7 +5,7 @@ import (
 	"net/netip"
 )
 
-// N6RoutingInformation flags and values, TS 29.244 V20.1.0 clause 8.2.243.
+// N6RoutingInformation flags and values, TS 29.244 V20.2.0 clause 8.2.243.
 const (
 	// N6RoutingInformationSIPV4 selects SIPV4.
 	N6RoutingInformationSIPV4 uint8 = 1
@@ -22,13 +22,13 @@ const (
 )
 
 // NewN6RoutingInformation creates a N6 Routing Information IE.
-// TS 29.244 V20.1.0 clause 8.2.243.
+// TS 29.244 V20.2.0 clause 8.2.243.
 func NewN6RoutingInformation(flags uint8, sourceIPv4Address netip.Addr, sourceIPv6Address netip.Addr, sourcePort uint16, destinationIPv4Address netip.Addr, destinationIPv6Address netip.Addr, destinationPort uint16) *IE {
 	return recentFieldsIE(N6RoutingInformation, NewN6RoutingInformationFields(flags, sourceIPv4Address, sourceIPv6Address, sourcePort, destinationIPv4Address, destinationIPv6Address, destinationPort))
 }
 
 // N6RoutingInformation returns the N6 Routing Information fields.
-// TS 29.244 V20.1.0 clause 8.2.243.
+// TS 29.244 V20.2.0 clause 8.2.243.
 func (i *IE) N6RoutingInformation() (*N6RoutingInformationFields, error) {
 	b, err := recentIEPayload(i, N6RoutingInformation, 1, false)
 	if err != nil {
@@ -41,7 +41,7 @@ func (i *IE) N6RoutingInformation() (*N6RoutingInformationFields, error) {
 	return f, nil
 }
 
-// N6RoutingInformationFields models TS 29.244 V20.1.0 clause 8.2.243.
+// N6RoutingInformationFields models TS 29.244 V20.2.0 clause 8.2.243.
 // Flags select optional fields; nonzero values for absent fields are rejected.
 type N6RoutingInformationFields struct {
 	// Flags contains the presence and option bits.
@@ -159,7 +159,7 @@ func (f *N6RoutingInformationFields) MarshalTo(b []byte) error {
 		return err
 	}
 	if len(b) < f.MarshalLen() {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 	b[0] = f.Flags
 	offset := 1
@@ -195,52 +195,56 @@ func (f *N6RoutingInformationFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = N6RoutingInformationFields{}
+	var tmp N6RoutingInformationFields
 	if len(b) < 1 {
 		return io.ErrUnexpectedEOF
 	}
-	f.Flags = b[0] & 63
+	tmp.Flags = b[0] & 63
 	offset := 1
-	if f.Flags&1 != 0 {
+	if tmp.Flags&1 != 0 {
 		if len(b)-offset < 4 {
 			return io.ErrUnexpectedEOF
 		}
-		f.SourceIPv4Address, _ = netip.AddrFromSlice(b[offset : offset+4])
+		tmp.SourceIPv4Address, _ = netip.AddrFromSlice(b[offset : offset+4])
 		offset += 4
 	}
-	if f.Flags&2 != 0 {
+	if tmp.Flags&2 != 0 {
 		if len(b)-offset < 16 {
 			return io.ErrUnexpectedEOF
 		}
-		f.SourceIPv6Address, _ = netip.AddrFromSlice(b[offset : offset+16])
+		tmp.SourceIPv6Address, _ = netip.AddrFromSlice(b[offset : offset+16])
 		offset += 16
 	}
-	if f.Flags&4 != 0 {
+	if tmp.Flags&4 != 0 {
 		if len(b)-offset < 2 {
 			return io.ErrUnexpectedEOF
 		}
-		f.SourcePort = uint16(recentUint(b[offset : offset+2]))
+		tmp.SourcePort = uint16(recentUint(b[offset : offset+2]))
 		offset += 2
 	}
-	if f.Flags&8 != 0 {
+	if tmp.Flags&8 != 0 {
 		if len(b)-offset < 4 {
 			return io.ErrUnexpectedEOF
 		}
-		f.DestinationIPv4Address, _ = netip.AddrFromSlice(b[offset : offset+4])
+		tmp.DestinationIPv4Address, _ = netip.AddrFromSlice(b[offset : offset+4])
 		offset += 4
 	}
-	if f.Flags&16 != 0 {
+	if tmp.Flags&16 != 0 {
 		if len(b)-offset < 16 {
 			return io.ErrUnexpectedEOF
 		}
-		f.DestinationIPv6Address, _ = netip.AddrFromSlice(b[offset : offset+16])
+		tmp.DestinationIPv6Address, _ = netip.AddrFromSlice(b[offset : offset+16])
 		offset += 16
 	}
-	if f.Flags&32 != 0 {
+	if tmp.Flags&32 != 0 {
 		if len(b)-offset < 2 {
 			return io.ErrUnexpectedEOF
 		}
-		f.DestinationPort = uint16(recentUint(b[offset : offset+2]))
+		tmp.DestinationPort = uint16(recentUint(b[offset : offset+2]))
 	}
-	return f.validate(false)
+	if err := tmp.validate(false); err != nil {
+		return err
+	}
+	*f = tmp
+	return nil
 }

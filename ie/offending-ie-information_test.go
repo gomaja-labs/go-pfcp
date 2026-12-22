@@ -192,7 +192,7 @@ func assertAddedFields(t *testing.T, i *ie.IE, f addedFields, payload []byte, na
 		t.Fatalf("%s: constructor inputs changed: %v", name, e)
 	}
 	for n := 0; n < min(len(payload), 64); n++ {
-		if !errors.Is(f.MarshalTo(make([]byte, n)), io.ErrUnexpectedEOF) {
+		if !errors.Is(f.MarshalTo(make([]byte, n)), io.ErrShortBuffer) {
 			t.Fatalf("fields short buffer %d", n)
 		}
 	}

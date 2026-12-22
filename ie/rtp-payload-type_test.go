@@ -137,7 +137,7 @@ func checkNewFields(t *testing.T, f newFields, parse func([]byte) (newFields, er
 		if _, err = parse(b[:n]); err == nil {
 			t.Fatalf("accepted Fields truncation at %d", n)
 		}
-		if err = f.MarshalTo(make([]byte, n)); !errors.Is(err, io.ErrUnexpectedEOF) {
+		if err = f.MarshalTo(make([]byte, n)); !errors.Is(err, io.ErrShortBuffer) {
 			t.Fatal("Fields short buffer", err)
 		}
 	}

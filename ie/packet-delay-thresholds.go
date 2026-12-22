@@ -4,11 +4,6 @@
 
 package ie
 
-import (
-	"encoding/binary"
-	"io"
-)
-
 // NewPacketDelayThresholds creates a new PacketDelayThresholds IE.
 func NewPacketDelayThresholds(flags uint8, dl, ul, rp uint32) *IE {
 	fields := NewPacketDelayThresholdsFields(flags, dl, ul, rp)
@@ -126,45 +121,19 @@ func ParsePacketDelayThresholdsFields(b []byte) (*PacketDelayThresholdsFields, e
 	return f, nil
 }
 
-// UnmarshalBinary parses b into IE.
+// UnmarshalBinary decodes the selected fields in TS 29.244 V20.2.0 clause 8.2.169.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func (f *PacketDelayThresholdsFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = PacketDelayThresholdsFields{}
-
-	l := len(b)
-	if l < 1 {
-		return io.ErrUnexpectedEOF
+	var tmp PacketDelayThresholdsFields
+	flags, err := decodeSelected(b, &tmp.DownlinkPacketDelayThresholds, &tmp.UplinkPacketDelayThresholds, &tmp.RoundTripPacketDelayThresholds)
+	if err != nil {
+		return err
 	}
-
-	f.Flags = b[0]
-	offset := 1
-
-	if f.HasDL() {
-		if l < offset+4 {
-			return io.ErrUnexpectedEOF
-		}
-		f.DownlinkPacketDelayThresholds = binary.BigEndian.Uint32(b[offset : offset+4])
-		offset += 4
-	}
-
-	if f.HasUL() {
-		if l < offset+4 {
-			return io.ErrUnexpectedEOF
-		}
-		f.UplinkPacketDelayThresholds = binary.BigEndian.Uint32(b[offset : offset+4])
-		offset += 4
-	}
-
-	if f.HasRP() {
-		if l < offset+4 {
-			return io.ErrUnexpectedEOF
-		}
-		f.RoundTripPacketDelayThresholds = binary.BigEndian.Uint32(b[offset : offset+4])
-	}
-
+	tmp.Flags = flags
+	*f = tmp
 	return nil
 }
 
@@ -181,50 +150,12 @@ func (f *PacketDelayThresholdsFields) Marshal() ([]byte, error) {
 	return b, nil
 }
 
-// MarshalTo puts the byte sequence in the byte array given as b.
+// MarshalTo writes the encoded fields to b.
 func (f *PacketDelayThresholdsFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	if f.MarshalLen() > 65535 {
-		return ErrInvalidLength
-	}
-	if len(b) < f.MarshalLen() {
-		return io.ErrUnexpectedEOF
-	}
-
-	l := len(b)
-	if l < 1 {
-		return io.ErrUnexpectedEOF
-	}
-
-	b[0] = f.Flags
-	offset := 1
-
-	if f.HasDL() {
-		if l < offset+4 {
-			return io.ErrUnexpectedEOF
-		}
-		binary.BigEndian.PutUint32(b[offset:offset+4], f.DownlinkPacketDelayThresholds)
-		offset += 4
-	}
-
-	if f.HasUL() {
-		if l < offset+4 {
-			return io.ErrUnexpectedEOF
-		}
-		binary.BigEndian.PutUint32(b[offset:offset+4], f.UplinkPacketDelayThresholds)
-		offset += 4
-	}
-
-	if f.HasRP() {
-		if l < offset+4 {
-			return io.ErrUnexpectedEOF
-		}
-		binary.BigEndian.PutUint32(b[offset:offset+4], f.RoundTripPacketDelayThresholds)
-	}
-
-	return nil
+	return encodeSelected(b, f.Flags, f.DownlinkPacketDelayThresholds, f.UplinkPacketDelayThresholds, f.RoundTripPacketDelayThresholds)
 }
 
 // MarshalLen returns field length in integer.
@@ -232,16 +163,5 @@ func (f *PacketDelayThresholdsFields) MarshalLen() int {
 	if f == nil {
 		return 0
 	}
-
-	l := 1
-	if f.HasDL() {
-		l += 4
-	}
-	if f.HasUL() {
-		l += 4
-	}
-	if f.HasRP() {
-		l += 4
-	}
-	return l
+	return selectedLen(f.Flags, f.DownlinkPacketDelayThresholds, f.UplinkPacketDelayThresholds, f.RoundTripPacketDelayThresholds)
 }

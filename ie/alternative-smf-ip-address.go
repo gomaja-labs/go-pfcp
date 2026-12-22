@@ -111,38 +111,42 @@ func ParseAlternativeSMFIPAddressFields(b []byte) (*AlternativeSMFIPAddressField
 	return f, nil
 }
 
-// UnmarshalBinary parses b into IE.
+// UnmarshalBinary replaces the fields only after successful decoding.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func (f *AlternativeSMFIPAddressFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = AlternativeSMFIPAddressFields{}
+	var tmp AlternativeSMFIPAddressFields
 
 	l := len(b)
-	if l < 2 {
+	if l < 1 {
 		return io.ErrUnexpectedEOF
 	}
 
-	// TS 29.244 V20.1.0 clauses 8.1.2 and 8.2.129: ignore spare bits.
-	f.Flags = b[0] & 7
+	// TS 29.244 V20.2.0 clauses 8.1.2 and 8.2.129: ignore spare bits.
+	tmp.Flags = b[0] & 7
+	if tmp.Flags&3 == 0 {
+		return ErrInvalidValue
+	}
 	offset := 1
 
-	if f.HasIPv4() {
+	if tmp.HasIPv4() {
 		if l < offset+4 {
 			return io.ErrUnexpectedEOF
 		}
-		f.IPv4Address = net.IP(b[offset : offset+4])
+		tmp.IPv4Address = net.IP(b[offset : offset+4])
 		offset += 4
 	}
 
-	if f.HasIPv6() {
+	if tmp.HasIPv6() {
 		if l < offset+16 {
 			return io.ErrUnexpectedEOF
 		}
-		f.IPv6Address = net.IP(b[offset : offset+16])
+		tmp.IPv6Address = net.IP(b[offset : offset+16])
 	}
 
+	*f = tmp
 	return nil
 }
 
@@ -159,12 +163,12 @@ func (f *AlternativeSMFIPAddressFields) Marshal() ([]byte, error) {
 	return b, nil
 }
 
-// MarshalTo puts the byte sequence in the byte array given as b.
+// MarshalTo writes the encoded fields to b.
 func (f *AlternativeSMFIPAddressFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	// TS 29.244 V20.1.0 clause 8.2.129: validate address presence and family.
+	// TS 29.244 V20.2.0 clause 8.2.129: validate address presence and family.
 	if f.Flags&^uint8(7) != 0 || f.Flags&3 == 0 || !ipv4FieldValid(f.IPv4Address, f.HasIPv4()) || !ipv6FieldValid(f.IPv6Address, f.HasIPv6()) {
 		return ErrInvalidValue
 	}
@@ -172,12 +176,12 @@ func (f *AlternativeSMFIPAddressFields) MarshalTo(b []byte) error {
 		return ErrInvalidLength
 	}
 	if len(b) < f.MarshalLen() {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 
 	l := len(b)
 	if l < 1 {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 
 	b[0] = f.Flags
@@ -185,14 +189,14 @@ func (f *AlternativeSMFIPAddressFields) MarshalTo(b []byte) error {
 
 	if f.IPv4Address != nil {
 		if l < offset+4 {
-			return io.ErrUnexpectedEOF
+			return io.ErrShortBuffer
 		}
 		copy(b[offset:offset+4], f.IPv4Address.To4())
 		offset += 4
 	}
 	if f.IPv6Address != nil {
 		if l < offset+16 {
-			return io.ErrUnexpectedEOF
+			return io.ErrShortBuffer
 		}
 		copy(b[offset:offset+16], f.IPv6Address.To16())
 	}
@@ -218,15 +222,15 @@ func (f *AlternativeSMFIPAddressFields) MarshalLen() int {
 }
 
 // HasPPE reports whether this is the preferred alternative PFCP entity.
-// TS 29.244 V20.1.0 clause 8.2.129, octet 5 bit 3.
+// TS 29.244 V20.2.0 clause 8.2.129, octet 5 bit 3.
 func (i *IE) HasPPE() bool { return payloadFlag(i, AlternativeSMFIPAddress, 0, 0x04) }
 
 // HasPPE reports whether the preferred PFCP entity flag is set.
-// TS 29.244 V20.1.0 clause 8.2.129, octet 5 bit 3.
+// TS 29.244 V20.2.0 clause 8.2.129, octet 5 bit 3.
 func (f *AlternativeSMFIPAddressFields) HasPPE() bool { return f != nil && f.Flags&0x04 != 0 }
 
 // SetPPEFlag marks the alternative SMF address as the preferred PFCP entity.
-// TS 29.244 V20.1.0 clause 8.2.129, octet 5 bit 3.
+// TS 29.244 V20.2.0 clause 8.2.129, octet 5 bit 3.
 func (f *AlternativeSMFIPAddressFields) SetPPEFlag() {
 	if f != nil {
 		f.Flags |= 0x04

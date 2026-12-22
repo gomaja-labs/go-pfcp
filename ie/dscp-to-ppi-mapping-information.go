@@ -1,7 +1,9 @@
 package ie
 
+import "io"
+
 // DSCPToPPIMappingInformationFields is the structured value of DSCPToPPIMappingInformation.
-// TS 29.244 V20.1.0 clause 8.2.214.
+// TS 29.244 V20.2.0 clause 8.2.214.
 // PPI occupies three bits in octet 5 and each following octet contains one
 // six-bit DSCP. The list contains 1 to 63 values. Extension octets cannot be
 // distinguished from DSCP values because no count or terminator is encoded.
@@ -13,7 +15,7 @@ type DSCPToPPIMappingInformationFields struct {
 }
 
 // NewDSCPToPPIMappingInformation creates an IE, retaining invalid arguments as an encoding error.
-// TS 29.244 V20.1.0 clause 8.2.214.
+// TS 29.244 V20.2.0 clause 8.2.214.
 func NewDSCPToPPIMappingInformation(fields DSCPToPPIMappingInformationFields) *IE {
 
 	b, err := fields.Marshal()
@@ -22,7 +24,7 @@ func NewDSCPToPPIMappingInformation(fields DSCPToPPIMappingInformationFields) *I
 
 // DSCPToPPIMappingInformation returns the PPI and all DSCP values.
 // The payload has no distinguishable extension boundary.
-// TS 29.244 V20.1.0 clauses 8.2.214 and 8.1.2.
+// TS 29.244 V20.2.0 clauses 8.2.214 and 8.1.2.
 func (i *IE) DSCPToPPIMappingInformation() (*DSCPToPPIMappingInformationFields, error) {
 	b, e := addedValuePayload(i, DSCPToPPIMappingInformation, 0, false)
 	if e != nil {
@@ -45,28 +47,30 @@ func ParseDSCPToPPIMappingInformationFields(b []byte) (*DSCPToPPIMappingInformat
 	return f, nil
 }
 
-// UnmarshalBinary resets the value and decodes the known fields.
+// UnmarshalBinary replaces the fields only after successful decoding.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func (f *DSCPToPPIMappingInformationFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = DSCPToPPIMappingInformationFields{}
+	var tmp DSCPToPPIMappingInformationFields
 	if len(b) < 2 || len(b) > 64 {
 		return ErrMalformed
 	}
-	f.PPI = b[0] & 7
-	f.DSCP = make([]uint8, len(b)-1)
+	tmp.PPI = b[0] & 7
+	tmp.DSCP = make([]uint8, len(b)-1)
 	for j, v := range b[1:] {
-		f.DSCP[j] = v & 63
+		tmp.DSCP[j] = v & 63
 	}
+	*f = tmp
 	return nil
 }
+
 func (f *DSCPToPPIMappingInformationFields) valid() bool {
 	return f.PPI <= 7 && len(f.DSCP) >= 1 && len(f.DSCP) <= 63 && f.validDSCP()
 }
 
-// Marshal encodes known fields with spare bits set to zero.
+// Marshal encodes the known fields with spare bits set to zero.
 func (f *DSCPToPPIMappingInformationFields) Marshal() ([]byte, error) {
 	if f == nil {
 		return nil, ErrIENotFound
@@ -74,16 +78,37 @@ func (f *DSCPToPPIMappingInformationFields) Marshal() ([]byte, error) {
 	if !f.valid() {
 		return nil, ErrInvalidValue
 	}
-	return append([]byte{f.PPI}, f.DSCP...), nil
+	return f.appendTo(make([]byte, 0, f.MarshalLen())), nil
 }
 
-// MarshalLen returns the encoded length, or zero for nil or invalid fields.
-func (f *DSCPToPPIMappingInformationFields) MarshalLen() int { b, _ := f.Marshal(); return len(b) }
+// MarshalLen returns the encoded size without encoding the fields.
+func (f *DSCPToPPIMappingInformationFields) MarshalLen() int {
+	if f == nil {
+		return 0
+	}
+	return 1 + len(f.DSCP)
+}
 
-// MarshalTo writes the fields, rejecting undersized buffers.
+// MarshalTo writes the fields to b.
 func (f *DSCPToPPIMappingInformationFields) MarshalTo(b []byte) error {
-	wire, e := f.Marshal()
-	return addedCopyTo(b, wire, e)
+	if f == nil {
+		return ErrIENotFound
+	}
+	if !f.valid() {
+		return ErrInvalidValue
+	}
+	n := f.MarshalLen()
+	if len(b) < n {
+		return io.ErrShortBuffer
+	}
+	f.appendTo(b[:0:n])
+	return nil
+}
+
+func (f *DSCPToPPIMappingInformationFields) appendTo(b []byte) []byte {
+	b = append(b, f.PPI)
+	b = append(b, f.DSCP...)
+	return b
 }
 
 func (f *DSCPToPPIMappingInformationFields) validDSCP() bool {

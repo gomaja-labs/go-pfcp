@@ -10,7 +10,7 @@ import (
 )
 
 // DroppedDLTrafficThresholdFields contains independently present packet and byte limits.
-// TS 29.244 V20.1.0 clause 8.2.49.
+// TS 29.244 V20.2.0 clause 8.2.49.
 type DroppedDLTrafficThresholdFields struct {
 	// Flags contains the presence and option bits.
 	Flags uint8
@@ -63,22 +63,23 @@ func (f *DroppedDLTrafficThresholdFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = DroppedDLTrafficThresholdFields{}
+	var tmp DroppedDLTrafficThresholdFields
 	if len(b) < 1 {
 		return io.ErrUnexpectedEOF
 	}
-	f.Flags = b[0] & 3
-	if len(b) < f.MarshalLen() {
+	tmp.Flags = b[0] & 3
+	if len(b) < tmp.MarshalLen() {
 		return io.ErrUnexpectedEOF
 	}
 	o := 1
-	if f.Flags&1 != 0 {
-		f.DownlinkPackets = binary.BigEndian.Uint64(b[o : o+8])
+	if tmp.Flags&1 != 0 {
+		tmp.DownlinkPackets = binary.BigEndian.Uint64(b[o : o+8])
 		o += 8
 	}
-	if f.Flags&2 != 0 {
-		f.DownlinkDataBytes = binary.BigEndian.Uint64(b[o : o+8])
+	if tmp.Flags&2 != 0 {
+		tmp.DownlinkDataBytes = binary.BigEndian.Uint64(b[o : o+8])
 	}
+	*f = tmp
 	return nil
 }
 
@@ -118,7 +119,7 @@ func (f *DroppedDLTrafficThresholdFields) MarshalTo(b []byte) error {
 		return ErrInvalidValue
 	}
 	if len(b) < f.MarshalLen() {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 	b[0] = f.Flags
 	o := 1

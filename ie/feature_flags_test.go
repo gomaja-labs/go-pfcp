@@ -176,7 +176,14 @@ func TestCurrentFlagHelpers(t *testing.T) {
 				t.Fatal("nil, wrong type or null IE reported set flag")
 			}
 			for bit := 0; bit < 8; bit++ {
-				p := make([]byte, tc.octet+1)
+				size := tc.octet + 1
+				if tc.typ == ie.UPFunctionFeatures && size == 1 {
+					if invoke(ie.New(tc.typ, []byte{255})) {
+						t.Fatal("truncated UP features")
+					}
+					size = 2
+				}
+				p := make([]byte, size)
 				p[tc.octet] = 1 << bit
 				if got := invoke(ie.New(tc.typ, p)); got != (bit == tc.bit) {
 					t.Fatalf("one hot bit %d returned %v", bit, got)

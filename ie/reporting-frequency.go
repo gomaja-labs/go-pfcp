@@ -6,7 +6,7 @@ package ie
 
 // NewReportingFrequency creates a new ReportingFrequency IE.
 func NewReportingFrequency(perio, evett bool) *IE {
-	// TS 29.244 V20.1.0 clause 8.2.168: the former SESRL bit is reserved.
+	// TS 29.244 V20.2.0 clause 8.2.168: the former SESRL bit is reserved.
 	var flags uint8
 	if perio {
 		flags |= 2
@@ -28,8 +28,11 @@ func (i *IE) ReportingFrequency() (uint8, error) {
 
 	switch i.Type {
 	case ReportingFrequency:
-		// TS 29.244 V20.1.0 clause 8.2.168: ignore received spare/reserved bits.
+		// TS 29.244 V20.2.0 clause 8.2.168: ignore received spare/reserved bits.
 		v, err := i.ValueAsUint8()
+		if err == nil && v&3 == 0 {
+			return 0, &DecodeError{Type: ReportingFrequency, Err: ErrInvalidValue}
+		}
 		return v & 3, err
 	default:
 		return 0, &InvalidTypeError{Type: i.Type}

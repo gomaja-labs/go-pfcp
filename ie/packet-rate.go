@@ -124,48 +124,51 @@ func ParsePacketRateFields(b []byte) (*PacketRateFields, error) {
 	return f, nil
 }
 
-// UnmarshalBinary parses b into IE.
+// UnmarshalBinary replaces the fields only after successful decoding.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func (f *PacketRateFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = PacketRateFields{}
+	var tmp PacketRateFields
 
 	l := len(b)
-	// TS 29.244 V20.1.0 clause 8.2.63: one fixed flags octet.
+	// TS 29.244 V20.2.0 clause 8.2.63: one fixed flags octet.
 	if l < 1 {
 		return io.ErrUnexpectedEOF
 	}
 
-	f.Flags = b[0] & 7
+	tmp.Flags = b[0] & 7
+	if tmp.Flags == 0 {
+		return ErrInvalidValue
+	}
 	offset := 1
 
-	if has1stBit(f.Flags) {
+	if has1stBit(tmp.Flags) {
 		if l < offset+3 {
 			return io.ErrUnexpectedEOF
 		}
-		f.UplinkTimeUnit = packetRateTimeUnit(b[offset])
-		f.UplinkPacketRate = binary.BigEndian.Uint16(b[offset+1 : offset+3])
+		tmp.UplinkTimeUnit = packetRateTimeUnit(b[offset])
+		tmp.UplinkPacketRate = binary.BigEndian.Uint16(b[offset+1 : offset+3])
 		offset += 3
 	}
 
-	if has2ndBit(f.Flags) {
+	if has2ndBit(tmp.Flags) {
 		if l < offset+3 {
 			return io.ErrUnexpectedEOF
 		}
-		f.DownlinkTimeUnit = packetRateTimeUnit(b[offset])
-		f.DownlinkPacketRate = binary.BigEndian.Uint16(b[offset+1 : offset+3])
+		tmp.DownlinkTimeUnit = packetRateTimeUnit(b[offset])
+		tmp.DownlinkPacketRate = binary.BigEndian.Uint16(b[offset+1 : offset+3])
 		offset += 3
 	}
 
-	// TS 29.244 V20.1.0 clause 8.2.63: APRC uses the same direction flags.
+	// TS 29.244 V20.2.0 clause 8.2.63: APRC uses the same direction flags.
 	for _, v := range []struct {
 		bit  uint8
 		unit *uint8
 		rate *uint16
-	}{{1, &f.AdditionalUplinkTimeUnit, &f.AdditionalUplinkPacketRate}, {2, &f.AdditionalDownlinkTimeUnit, &f.AdditionalDownlinkPacketRate}} {
-		if f.Flags&4 != 0 && f.Flags&v.bit != 0 {
+	}{{1, &tmp.AdditionalUplinkTimeUnit, &tmp.AdditionalUplinkPacketRate}, {2, &tmp.AdditionalDownlinkTimeUnit, &tmp.AdditionalDownlinkPacketRate}} {
+		if tmp.Flags&4 != 0 && tmp.Flags&v.bit != 0 {
 			if l < offset+3 {
 				return io.ErrUnexpectedEOF
 			}
@@ -174,6 +177,7 @@ func (f *PacketRateFields) UnmarshalBinary(b []byte) error {
 			offset += 3
 		}
 	}
+	*f = tmp
 	return nil
 }
 
@@ -190,7 +194,7 @@ func (f *PacketRateFields) Marshal() ([]byte, error) {
 	return b, nil
 }
 
-// MarshalTo puts the byte sequence in the byte array given as b.
+// MarshalTo writes the encoded fields to b.
 func (f *PacketRateFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
@@ -205,13 +209,13 @@ func (f *PacketRateFields) MarshalTo(b []byte) error {
 		return ErrInvalidLength
 	}
 	if len(b) < f.MarshalLen() {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 
 	l := len(b)
-	// TS 29.244 V20.1.0 clause 8.2.63: one fixed flags octet.
+	// TS 29.244 V20.2.0 clause 8.2.63: one fixed flags octet.
 	if l < 1 {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 
 	b[0] = f.Flags & 7
@@ -277,7 +281,7 @@ func NewPacketRateFromFields(fields *PacketRateFields) *IE {
 	return New(PacketRate, b)
 }
 
-// TS 29.244 V20.1.0 Table 8.2.63.1 interprets reserved time units as minutes.
+// TS 29.244 V20.2.0 Table 8.2.63.1 interprets reserved time units as minutes.
 func packetRateTimeUnit(v uint8) uint8 {
 	v &= 7
 	if v > 4 {

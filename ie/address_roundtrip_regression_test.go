@@ -13,7 +13,7 @@ import (
 	"github.com/gomaja-labs/go-pfcp/ie"
 )
 
-// TS 29.244 V20.1.0 clause 8.2.20; RFC 8506 section 8.38;
+// TS 29.244 V20.2.0 clause 8.2.20; RFC 8506 section 8.38;
 // RFC 5952 section 5 explicitly permits IPv4-mapped IPv6 mixed notation.
 func TestRedirectMappedIPv6(t *testing.T) {
 	const addr = "::ffff:192.0.2.1"
@@ -40,7 +40,7 @@ func TestRedirectMappedIPv6(t *testing.T) {
 
 // Each receive payload is independent of the encoder under test. Binary IPv6
 // fields reject mapped addresses on send and preserve them on receive.
-// The case names identify the applicable TS 29.244 V20.1.0 clauses.
+// The case names identify the applicable TS 29.244 V20.2.0 clauses.
 func TestMappedIPv6AddressRoundTrip(t *testing.T) {
 	mapped := netip.MustParseAddr("::ffff:192.0.2.1")
 	absent := netip.Addr{}
@@ -111,7 +111,7 @@ func TestMappedIPv6AddressRoundTrip(t *testing.T) {
 	}
 }
 
-// TS 29.244 V20.1.0 clause 8.2.62: IP6PL requires V6 or CHV6
+// TS 29.244 V20.2.0 clause 8.2.62: IP6PL requires V6 or CHV6
 // and excludes IPv6D; IPv6D also requires V6 or CHV6. Receive stays tolerant.
 func TestUEIPAddressPrefixConditions(t *testing.T) {
 	for _, family := range []uint8{0, 1, 0x20} {
@@ -151,8 +151,12 @@ func TestUEIPAddressPrefixConditions(t *testing.T) {
 					}
 				}
 				parsed, err := ie.ParseUEIPAddressFields(raw)
-				if err != nil || parsed.Flags != flags {
-					t.Fatalf("receive tolerance: %v", err)
+				if invalid {
+					if !errors.Is(err, ie.ErrInvalidValue) {
+						t.Fatalf("invalid prefix: %v", err)
+					}
+				} else if err != nil || parsed.Flags != flags {
+					t.Fatalf("valid prefix: %v", err)
 				}
 			})
 		}
@@ -160,7 +164,7 @@ func TestUEIPAddressPrefixConditions(t *testing.T) {
 }
 
 func TestOuterHeaderCreationRequiresDescription(t *testing.T) {
-	// TS 29.244 V20.1.0 clause 8.2.56 requires a nonzero description.
+	// TS 29.244 V20.2.0 clause 8.2.56 requires a nonzero description.
 	assertInvalidConstructor(t, ie.NewOuterHeaderCreation(0, 0, "", "", 0, 0, 0))
 	fields := ie.NewOuterHeaderCreationFields(0, 0, "", "", 0, 0, 0)
 	if _, err := fields.Marshal(); !errors.Is(err, ie.ErrInvalidValue) {
@@ -169,18 +173,18 @@ func TestOuterHeaderCreationRequiresDescription(t *testing.T) {
 	if err := fields.MarshalTo(make([]byte, 2)); !errors.Is(err, ie.ErrInvalidValue) {
 		t.Errorf("MarshalTo: %v", err)
 	}
-	// Clause 8.1.2 still permits a null IE, and receive does not enforce send rules.
+	// Clause 8.1.2 still permits a null IE, distinct from an empty description.
 	wire, err := ie.New(ie.OuterHeaderCreation, nil).Marshal()
 	if err != nil || len(wire) != 4 {
 		t.Fatalf("null IE: %v", err)
 	}
-	if _, err := ie.ParseOuterHeaderCreationFields([]byte{0, 0}); err != nil {
-		t.Fatalf("receive tolerance: %v", err)
+	if _, err := ie.ParseOuterHeaderCreationFields([]byte{0, 0}); !errors.Is(err, ie.ErrInvalidValue) {
+		t.Fatalf("empty description: %v", err)
 	}
 }
 
 func TestSourceIPAddressFlagsOnly(t *testing.T) {
-	// TS 29.244 V20.1.0 clause 8.2.138: all fields after flags are optional.
+	// TS 29.244 V20.2.0 clause 8.2.138: all fields after flags are optional.
 	item := ie.NewSourceIPAddress(nil, nil, 0)
 	wire, err := item.Marshal()
 	if err != nil || !bytes.Equal(wire, []byte{0, 192, 0, 1, 0}) {
@@ -205,7 +209,7 @@ func TestSourceIPAddressFlagsOnly(t *testing.T) {
 }
 
 func TestMappedIPv6ExplicitConstructors(t *testing.T) {
-	// TS 29.244 V20.1.0 clauses 8.2.38 and 8.2.188. Reject mapped
+	// TS 29.244 V20.2.0 clauses 8.2.38 and 8.2.188. Reject mapped
 	// values on send so incidental IPv4 representations cannot change identity.
 	mapped := netip.MustParseAddr("::ffff:192.0.2.1")
 	t.Run("NodeID", func(t *testing.T) {
@@ -227,7 +231,7 @@ func TestMappedIPv6ExplicitConstructors(t *testing.T) {
 }
 
 func TestMappedNetIPAddressReceive(t *testing.T) {
-	// TS 29.244 V20.1.0 clauses 8.2.3, 8.2.37, 8.2.56, 8.2.62 and
+	// TS 29.244 V20.2.0 clauses 8.2.3, 8.2.37, 8.2.56, 8.2.62 and
 	// 8.2.138: receive preserves the sixteen IPv6 address octets even though
 	// net.IP cannot retain their explicit family for subsequent typed encoding.
 	mapped := netip.MustParseAddr("::ffff:192.0.2.1").AsSlice()

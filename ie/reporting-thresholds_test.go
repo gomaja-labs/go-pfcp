@@ -60,7 +60,7 @@ func TestReportingThresholds(t *testing.T) {
 				}
 			}
 			for n := 0; n < f.MarshalLen(); n++ {
-				if err = f.MarshalTo(make([]byte, n)); !errors.Is(err, io.ErrUnexpectedEOF) {
+				if err = f.MarshalTo(make([]byte, n)); !errors.Is(err, io.ErrShortBuffer) {
 					t.Fatal("short Fields buffer", err)
 				}
 			}

@@ -115,7 +115,7 @@ func (i *IE) HasIPv4() bool {
 		}
 		return v.HasIPv4()
 	case IPVersion:
-		// TS 29.244 V20.1.0 clause 8.2.177: V4 bit 1, V6 bit 2.
+		// TS 29.244 V20.2.0 clause 8.2.177: V4 bit 1, V6 bit 2.
 		v, err := i.IPVersion()
 		if err != nil {
 			return false
@@ -148,7 +148,7 @@ func (i *IE) HasIPv6() bool {
 			return false
 		}
 
-		// TS 29.244 V20.1.0 clause 8.2.62: CHV6, not CHV4, suppresses IPv6.
+		// TS 29.244 V20.2.0 clause 8.2.62: CHV6, not CHV4, suppresses IPv6.
 		return has1stBit(i.Payload[0]) && !has6thBit(i.Payload[0])
 	case FSEID:
 		v, err := i.FSEID()
@@ -163,7 +163,7 @@ func (i *IE) HasIPv6() bool {
 		}
 		return v.HasIPv6()
 	case IPVersion:
-		// TS 29.244 V20.1.0 clause 8.2.177: V4 bit 1, V6 bit 2.
+		// TS 29.244 V20.2.0 clause 8.2.177: V4 bit 1, V6 bit 2.
 		v, err := i.IPVersion()
 		if err != nil {
 			return false
@@ -313,30 +313,33 @@ func ParseOuterHeaderCreationFields(b []byte) (*OuterHeaderCreationFields, error
 	return f, nil
 }
 
-// UnmarshalBinary parses b into IE.
+// UnmarshalBinary replaces the fields only after successful decoding.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func (f *OuterHeaderCreationFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = OuterHeaderCreationFields{}
+	var tmp OuterHeaderCreationFields
 
 	l := len(b)
 	if l < 2 {
 		return io.ErrUnexpectedEOF
 	}
 
-	// TS 29.244 V20.1.0 Table 8.2.56-1: octet 6 bits 4-8 are spare.
-	f.OuterHeaderCreationDescription = binary.BigEndian.Uint16(b[0:2]) & 0xff07
+	// TS 29.244 V20.2.0 Table 8.2.56-1: octet 6 bits 4-8 are spare.
+	tmp.OuterHeaderCreationDescription = binary.BigEndian.Uint16(b[0:2]) & 0xff07
+	if tmp.OuterHeaderCreationDescription == 0 {
+		return ErrInvalidValue
+	}
 	offset := 2
 
-	// TS 29.244 V20.1.0 Table 8.2.56-1: tags use bits 5/7 and 5/8.
+	// TS 29.244 V20.2.0 Table 8.2.56-1: tags use bits 5/7 and 5/8.
 	oct5 := b[0]
 	if has1stBit(oct5) || has2ndBit(oct5) {
 		if l < offset+4 {
 			return io.ErrUnexpectedEOF
 		}
-		f.TEID = binary.BigEndian.Uint32(b[offset : offset+4])
+		tmp.TEID = binary.BigEndian.Uint32(b[offset : offset+4])
 		offset += 4
 	}
 
@@ -344,7 +347,7 @@ func (f *OuterHeaderCreationFields) UnmarshalBinary(b []byte) error {
 		if l < offset+4 {
 			return io.ErrUnexpectedEOF
 		}
-		f.IPv4Address = net.IP(b[offset : offset+4]).To4()
+		tmp.IPv4Address = net.IP(b[offset : offset+4]).To4()
 		offset += 4
 	}
 
@@ -352,7 +355,7 @@ func (f *OuterHeaderCreationFields) UnmarshalBinary(b []byte) error {
 		if l < offset+16 {
 			return io.ErrUnexpectedEOF
 		}
-		f.IPv6Address = net.IP(b[offset : offset+16]).To16()
+		tmp.IPv6Address = net.IP(b[offset : offset+16]).To16()
 		offset += 16
 	}
 
@@ -360,7 +363,7 @@ func (f *OuterHeaderCreationFields) UnmarshalBinary(b []byte) error {
 		if l < offset+2 {
 			return io.ErrUnexpectedEOF
 		}
-		f.PortNumber = binary.BigEndian.Uint16(b[offset : offset+2])
+		tmp.PortNumber = binary.BigEndian.Uint16(b[offset : offset+2])
 		offset += 2
 	}
 
@@ -368,7 +371,10 @@ func (f *OuterHeaderCreationFields) UnmarshalBinary(b []byte) error {
 		if l < offset+3 {
 			return io.ErrUnexpectedEOF
 		}
-		f.CTag = uint32(b[offset])<<16 | uint32(b[offset+1])<<8 | uint32(b[offset+2])
+		if _, err := ParseCTAGFields(b[offset : offset+3]); err != nil {
+			return err
+		}
+		tmp.CTag = uint32(b[offset])<<16 | uint32(b[offset+1])<<8 | uint32(b[offset+2])
 		offset += 3
 	}
 
@@ -376,9 +382,13 @@ func (f *OuterHeaderCreationFields) UnmarshalBinary(b []byte) error {
 		if l < offset+3 {
 			return io.ErrUnexpectedEOF
 		}
-		f.STag = uint32(b[offset])<<16 | uint32(b[offset+1])<<8 | uint32(b[offset+2])
+		if _, err := ParseSTAGFields(b[offset : offset+3]); err != nil {
+			return err
+		}
+		tmp.STag = uint32(b[offset])<<16 | uint32(b[offset+1])<<8 | uint32(b[offset+2])
 	}
 
+	*f = tmp
 	return nil
 }
 
@@ -395,13 +405,13 @@ func (f *OuterHeaderCreationFields) Marshal() ([]byte, error) {
 	return b, nil
 }
 
-// MarshalTo puts the byte sequence in the byte array given as b.
+// MarshalTo writes the encoded fields to b.
 func (f *OuterHeaderCreationFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	// TS 29.244 V20.1.0 clause 8.2.56: at least one description bit is
-	// required for a non-null value. This send constraint does not affect decode.
+	// TS 29.244 V20.2.0 clause 8.2.56: at least one description bit is
+	// required for a non-null value.
 	if f.OuterHeaderCreationDescription == 0 {
 		return ErrInvalidValue
 	}
@@ -412,16 +422,26 @@ func (f *OuterHeaderCreationFields) MarshalTo(b []byte) error {
 		f.OuterHeaderCreationDescription&^uint16(0xff07) != 0 || !ipv4FieldValid(f.IPv4Address, f.HasIPv4()) || !ipv6FieldValid(f.IPv6Address, f.HasIPv6()) {
 		return ErrInvalidValue
 	}
+	var ctag, stag []byte
+	if f.HasCTag() {
+		ctag = []byte{byte(f.CTag >> 16), byte(f.CTag >> 8), byte(f.CTag)}
+	}
+	if f.HasSTag() {
+		stag = []byte{byte(f.STag >> 16), byte(f.STag >> 8), byte(f.STag)}
+	}
+	if err := validateEmbeddedTags(ctag, stag, true); err != nil {
+		return err
+	}
 	if f.MarshalLen() > 65535 {
 		return ErrInvalidLength
 	}
 	if len(b) < f.MarshalLen() {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 
 	l := len(b)
 	if l < 2 {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 
 	binary.BigEndian.PutUint16(b[0:2], f.OuterHeaderCreationDescription)
@@ -456,16 +476,12 @@ func (f *OuterHeaderCreationFields) MarshalTo(b []byte) error {
 	}
 
 	if has7thBit(oct5) {
-		p := make([]byte, 4)
-		binary.BigEndian.PutUint32(p, f.CTag)
-		copy(b[offset:offset+3], p[1:4])
+		copy(b[offset:offset+3], ctag)
 		offset += 3
 	}
 
 	if has8thBit(oct5) {
-		p := make([]byte, 4)
-		binary.BigEndian.PutUint32(p, f.STag)
-		copy(b[offset:offset+3], p[1:4])
+		copy(b[offset:offset+3], stag)
 	}
 
 	return nil

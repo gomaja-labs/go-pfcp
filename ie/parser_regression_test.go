@@ -10,6 +10,8 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/google/go-cmp/cmp"
+
 	"github.com/gomaja-labs/go-pfcp/ie"
 	identity "github.com/gomaja/go-3gpp-identity"
 )
@@ -71,13 +73,23 @@ func TestPFDContentsFlagRoundTrip(t *testing.T) {
 					values[k] = ""
 				}
 			}
-			lists := [][]string{{"p", "qr", ""}, {"stu", "v"}, {"w", "xyz"}}
+			lists := [][]string{{"p", "qr", ""}, {"stu", "v"}}
 			for k := range lists {
 				if flags&(1<<(k+5)) == 0 {
 					lists[k] = nil
 				}
 			}
-			want := ie.NewPFDContentsFields(values[0], values[1], values[2], []byte(values[3]), values[4], lists[0], lists[1], lists[2])
+			var pairs []ie.DomainNameAndProtocol
+			if flags&128 != 0 {
+				pairs = []ie.DomainNameAndProtocol{{DomainName: "w", DomainNameProtocol: "xyz"}}
+			}
+			want := ie.NewPFDContentsFields(values[0], values[1], values[2], []byte(values[3]), values[4], lists[0], lists[1], pairs)
+			if flags&0x14 == 0x10 {
+				if _, err := want.Marshal(); !errors.Is(err, ie.ErrInvalidValue) {
+					t.Fatal(err)
+				}
+				return
+			}
 			if p := panicOf(func() {
 				b, e := want.Marshal()
 				if e != nil {
@@ -99,7 +111,7 @@ func TestPFDContentsFlagRoundTrip(t *testing.T) {
 
 func TestFQCSIDCounts(t *testing.T) {
 	for _, addr := range []string{"192.0.2.1", "2001:db8::1", "01020304"} {
-		for n := 0; n <= 15; n++ {
+		for n := 1; n <= 15; n++ {
 			ids := make([]uint16, n)
 			for k := range ids {
 				ids[k] = uint16(k + 700)
@@ -148,10 +160,10 @@ func TestOuterHeaderFlagRoundTrip(t *testing.T) {
 				port = 8805
 			}
 			if flags&64 != 0 {
-				ctag = 0x123456
+				ctag = 0x073456
 			}
 			if flags&128 != 0 {
-				stag = 0xabcdef
+				stag = 0x07cdef
 			}
 			want := ie.NewOuterHeaderCreationFields(uint16(flags)<<8, teid, v4, v6, port, ctag, stag)
 			if flags == 0 {
@@ -181,10 +193,10 @@ func TestOuterHeaderFlagRoundTrip(t *testing.T) {
 
 func TestMACListRoundTrip(t *testing.T) {
 	for _, removed := range []bool{false, true} {
-		for n := 0; n < 3; n++ {
+		for n := 1; n < 3; n++ {
 			for tags := 0; tags < 4; tags++ {
 				t.Run(fmt.Sprintf("count_%d", n)+fmt.Sprintf("tags_%d", tags)+map[bool]string{false: "detected", true: "removed"}[removed], func(t *testing.T) {
-					ct, st := ie.New(ie.CTAG, nil), ie.New(ie.STAG, nil)
+					var ct, st *ie.IE
 					if tags&1 != 0 {
 						ct = ie.NewCTAG(7, 1, 1, 100)
 					}
@@ -206,7 +218,7 @@ func TestMACListRoundTrip(t *testing.T) {
 							if e != nil {
 								t.Fatal(e)
 							}
-							if !reflect.DeepEqual(got, want) {
+							if !cmp.Equal(got, want, constructorComparers) {
 								t.Error("removed MACs/tags lost")
 							}
 						} else {
@@ -219,7 +231,7 @@ func TestMACListRoundTrip(t *testing.T) {
 							if e != nil {
 								t.Fatal(e)
 							}
-							if !reflect.DeepEqual(got, want) {
+							if !cmp.Equal(got, want, constructorComparers) {
 								t.Error("detected MACs/tags lost")
 							}
 						}
@@ -322,16 +334,16 @@ func TestFieldsShortMarshal(t *testing.T) {
 	}
 }
 
-// TS 29.244 V20.1.0 clause 8.1.2 requires ignoring spare bits and unknown
+// TS 29.244 V20.2.0 clause 8.1.2 requires ignoring spare bits and unknown
 // extension octets. These payloads triggered panics, but are not invalid lengths.
 func TestSpareBitsAndExtensions(t *testing.T) {
-	if _, err := ie.ParseOuterHeaderCreationFields([]byte{0, 0x40, 0, 0, 0}); err != nil {
+	if _, err := ie.ParseOuterHeaderCreationFields([]byte{0, 0x41, 0, 0, 0}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ie.ParseMACAddressesDetectedFields([]byte{0, 0, 0, 0, 0, 0, 0}); err != nil {
+	if _, err := ie.ParseMACAddressesDetectedFields([]byte{1, 0, 0, 0, 0, 0, 0, 0, 0, 0}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ie.ParseMACAddressesRemovedFields([]byte{0, 0, 0, 0, 0, 0, 0}); err != nil {
+	if _, err := ie.ParseMACAddressesRemovedFields([]byte{1, 0, 0, 0, 0, 0, 0, 0, 0, 0}); err != nil {
 		t.Fatal(err)
 	}
 }

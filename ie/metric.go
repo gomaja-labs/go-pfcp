@@ -5,7 +5,11 @@
 package ie
 
 // NewMetric creates a new Metric IE.
+// TS 29.244 V20.2.0 clause 8.2.34.
 func NewMetric(metric uint8) *IE {
+	if metric > 100 {
+		return newInvalidIE(Metric, ErrInvalidValue)
+	}
 	return newUint8ValIE(Metric, metric)
 }
 
@@ -17,7 +21,11 @@ func (i *IE) Metric() (uint8, error) {
 
 	switch i.Type {
 	case Metric:
-		return i.ValueAsUint8()
+		v, err := i.ValueAsUint8()
+		if v > 100 {
+			v = 0
+		}
+		return v, err
 	default:
 		return 0, &InvalidTypeError{Type: i.Type}
 	}

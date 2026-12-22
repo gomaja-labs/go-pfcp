@@ -6,6 +6,7 @@ package ie
 
 import (
 	"io"
+	"strings"
 )
 
 // HeaderType definitions.
@@ -63,9 +64,9 @@ type HeaderEnrichmentFields struct {
 func NewHeaderEnrichmentFields(typ uint8, name, value string) *HeaderEnrichmentFields {
 	return &HeaderEnrichmentFields{
 		HeaderType:       typ,
-		NameLength:       uint8(len([]byte(name))),
+		NameLength:       uint8(len(name)),
 		HeaderFieldName:  name,
-		ValueLength:      uint8(len([]byte(value))),
+		ValueLength:      uint8(len(value)),
 		HeaderFieldValue: value,
 	}
 }
@@ -80,40 +81,44 @@ func ParseHeaderEnrichmentFields(b []byte) (*HeaderEnrichmentFields, error) {
 	return f, nil
 }
 
-// UnmarshalBinary parses b into IE.
+// UnmarshalBinary replaces the fields only after successful decoding.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func (f *HeaderEnrichmentFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = HeaderEnrichmentFields{}
+	var tmp HeaderEnrichmentFields
 
 	l := len(b)
 	if l < 2 {
 		return io.ErrUnexpectedEOF
 	}
 
-	f.HeaderType = b[0]
-	f.NameLength = b[1]
+	tmp.HeaderType = b[0] & 0x1f
+	tmp.NameLength = b[1]
 	offset := 2
 
-	if l < offset+int(f.NameLength) {
+	if l < offset+int(tmp.NameLength) {
 		return io.ErrUnexpectedEOF
 	}
-	f.HeaderFieldName = string(b[offset : offset+int(f.NameLength)])
-	offset += int(f.NameLength)
+	tmp.HeaderFieldName = string(b[offset : offset+int(tmp.NameLength)])
+	offset += int(tmp.NameLength)
 
 	if l < offset+1 {
 		return io.ErrUnexpectedEOF
 	}
-	f.ValueLength = b[offset]
+	tmp.ValueLength = b[offset]
 	offset++
 
-	if l < offset+int(f.ValueLength) {
+	if l < offset+int(tmp.ValueLength) {
 		return io.ErrUnexpectedEOF
 	}
-	f.HeaderFieldValue = string(b[offset : offset+int(f.ValueLength)])
+	tmp.HeaderFieldValue = string(b[offset : offset+int(tmp.ValueLength)])
 
+	if !tmp.validHTTP() {
+		return ErrInvalidValue
+	}
+	*f = tmp
 	return nil
 }
 
@@ -130,8 +135,22 @@ func (f *HeaderEnrichmentFields) Marshal() ([]byte, error) {
 	return b, nil
 }
 
-// MarshalTo puts the byte sequence in the byte array given as b.
-// TS 29.244 V20.1.0 clause 8.2.67: name and value use one-octet lengths.
+// TS 29.244 V20.2.0 clause 8.2.67 and RFC 9110 §§5.1, 5.5 and 5.6.2.
+func (f *HeaderEnrichmentFields) validHTTP() bool {
+	if f.Flags != 0 || f.HeaderType != HeaderTypeHTTP || f.HeaderFieldName == "" || strings.ContainsAny(f.HeaderFieldValue, "\r\n\x00") {
+		return false
+	}
+	for _, c := range f.HeaderFieldName {
+		if c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || strings.ContainsRune("!#$%&'*+-.^_`|~", c) {
+			continue
+		}
+		return false
+	}
+	return true
+}
+
+// MarshalTo writes the encoded fields to b.
+// TS 29.244 V20.2.0 clause 8.2.67: name and value use one-octet lengths.
 func (f *HeaderEnrichmentFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
@@ -142,13 +161,16 @@ func (f *HeaderEnrichmentFields) MarshalTo(b []byte) error {
 	if int(f.NameLength) != len(f.HeaderFieldName) || int(f.ValueLength) != len(f.HeaderFieldValue) {
 		return ErrInvalidLength
 	}
+	if !f.validHTTP() {
+		return ErrInvalidValue
+	}
 	if len(b) < f.MarshalLen() {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 
 	l := len(b)
 	if l < 2 {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 
 	b[0] = f.HeaderType
@@ -173,8 +195,8 @@ func (f *HeaderEnrichmentFields) MarshalLen() int {
 	}
 
 	l := 3
-	l += len([]byte(f.HeaderFieldName))
-	l += len([]byte(f.HeaderFieldValue))
+	l += len(f.HeaderFieldName)
+	l += len(f.HeaderFieldValue)
 
 	return l
 }

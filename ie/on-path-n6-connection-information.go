@@ -5,7 +5,7 @@ import (
 	"net/netip"
 )
 
-// OnPathN6ConnectionInformation flags and values, TS 29.244 V20.1.0 clause 8.2.261.
+// OnPathN6ConnectionInformation flags and values, TS 29.244 V20.2.0 clause 8.2.261.
 const (
 	// OnPathN6ConnectionInformationV4 marks the presence of an IPv4 address.
 	OnPathN6ConnectionInformationV4 uint8 = 8
@@ -20,13 +20,13 @@ const (
 )
 
 // NewOnPathN6ConnectionInformation creates a On-path N6 Connection Information IE.
-// TS 29.244 V20.1.0 clause 8.2.261.
+// TS 29.244 V20.2.0 clause 8.2.261.
 func NewOnPathN6ConnectionInformation(flags uint8, ipv4Address netip.Addr, ipv6Address netip.Addr, portNumber uint16) *IE {
 	return recentFieldsIE(OnPathN6ConnectionInformation, NewOnPathN6ConnectionInformationFields(flags, ipv4Address, ipv6Address, portNumber))
 }
 
 // OnPathN6ConnectionInformation returns the On-path N6 Connection Information fields.
-// TS 29.244 V20.1.0 clause 8.2.261.
+// TS 29.244 V20.2.0 clause 8.2.261.
 func (i *IE) OnPathN6ConnectionInformation() (*OnPathN6ConnectionInformationFields, error) {
 	b, err := recentIEPayload(i, OnPathN6ConnectionInformation, 1, false)
 	if err != nil {
@@ -39,7 +39,7 @@ func (i *IE) OnPathN6ConnectionInformation() (*OnPathN6ConnectionInformationFiel
 	return f, nil
 }
 
-// OnPathN6ConnectionInformationFields models TS 29.244 V20.1.0 clause 8.2.261.
+// OnPathN6ConnectionInformationFields models TS 29.244 V20.2.0 clause 8.2.261.
 // Flags select optional fields; nonzero values for absent fields are rejected.
 type OnPathN6ConnectionInformationFields struct {
 	// Flags contains the presence and option bits.
@@ -127,7 +127,7 @@ func (f *OnPathN6ConnectionInformationFields) MarshalTo(b []byte) error {
 		return err
 	}
 	if len(b) < f.MarshalLen() {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 	b[0] = f.Flags
 	offset := 1
@@ -151,31 +151,35 @@ func (f *OnPathN6ConnectionInformationFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = OnPathN6ConnectionInformationFields{}
+	var tmp OnPathN6ConnectionInformationFields
 	if len(b) < 1 {
 		return io.ErrUnexpectedEOF
 	}
-	f.Flags = b[0] & 63
+	tmp.Flags = b[0] & 63
 	offset := 1
-	if f.Flags&8 != 0 {
+	if tmp.Flags&8 != 0 {
 		if len(b)-offset < 4 {
 			return io.ErrUnexpectedEOF
 		}
-		f.IPv4Address, _ = netip.AddrFromSlice(b[offset : offset+4])
+		tmp.IPv4Address, _ = netip.AddrFromSlice(b[offset : offset+4])
 		offset += 4
 	}
-	if f.Flags&16 != 0 {
+	if tmp.Flags&16 != 0 {
 		if len(b)-offset < 16 {
 			return io.ErrUnexpectedEOF
 		}
-		f.IPv6Address, _ = netip.AddrFromSlice(b[offset : offset+16])
+		tmp.IPv6Address, _ = netip.AddrFromSlice(b[offset : offset+16])
 		offset += 16
 	}
-	if f.Flags&32 != 0 {
+	if tmp.Flags&32 != 0 {
 		if len(b)-offset < 2 {
 			return io.ErrUnexpectedEOF
 		}
-		f.PortNumber = uint16(recentUint(b[offset : offset+2]))
+		tmp.PortNumber = uint16(recentUint(b[offset : offset+2]))
 	}
-	return f.validate(false)
+	if err := tmp.validate(false); err != nil {
+		return err
+	}
+	*f = tmp
+	return nil
 }

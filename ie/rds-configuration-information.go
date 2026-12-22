@@ -5,8 +5,9 @@
 package ie
 
 // NewRDSConfigurationInformation creates a new RDSConfigurationInformation IE.
-func NewRDSConfigurationInformation(rds uint8) *IE {
-	return newUint8ValIE(RDSConfigurationInformation, rds&0x01)
+// TS 29.244 V20.2.0 clause 8.2.180.
+func NewRDSConfigurationInformation(rds bool) *IE {
+	return newUint8ValIE(RDSConfigurationInformation, flagBit(rds, 1))
 }
 
 // RDSConfigurationInformation returns RDSConfigurationInformation in uint8 if the type of IE matches.
@@ -17,7 +18,7 @@ func (i *IE) RDSConfigurationInformation() (uint8, error) {
 
 	switch i.Type {
 	case RDSConfigurationInformation:
-		return i.ValueAsUint8()
+		return i.valueAsUint8Masked(0x01)
 	default:
 		return 0, &InvalidTypeError{Type: i.Type}
 	}
@@ -25,7 +26,7 @@ func (i *IE) RDSConfigurationInformation() (uint8, error) {
 
 // HasRDS reports whether an IE has RDS bit.
 func (i *IE) HasRDS() bool {
-	// TS 29.244 V20.1.0 clause 8.2.25, octet 9 bit 8.
+	// TS 29.244 V20.2.0 clause 8.2.25, octet 9 bit 8.
 	if i != nil && i.Type == UPFunctionFeatures {
 		return payloadFlag(i, UPFunctionFeatures, 4, 0x80)
 	}

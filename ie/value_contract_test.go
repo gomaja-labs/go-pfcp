@@ -12,7 +12,7 @@ import (
 )
 
 func TestLeafValueContracts(t *testing.T) {
-	// Fixed versus extendable classifications: TS 29.244 V20.1.0 Table 8.1.2-1.
+	// Fixed versus extendable classifications: TS 29.244 V20.2.0 Table 8.1.2-1.
 	for _, tc := range []struct {
 		i       *ie.IE
 		minimum int
@@ -89,7 +89,7 @@ func TestLeafValueContracts(t *testing.T) {
 }
 
 func TestLeafSemanticBoundaries(t *testing.T) {
-	// TS 29.244 V20.1.0 clauses 8.2.140 and 8.2.89.
+	// TS 29.244 V20.2.0 clauses 8.2.140 and 8.2.89.
 	if v, e := ie.NewCreateBridgeRouterInfo(2).CreateBridgeRouterInfo(); e != nil || v != 2 {
 		t.Fatalf("RII constructor value=%d error=%v", v, e)
 	}
@@ -97,7 +97,7 @@ func TestLeafSemanticBoundaries(t *testing.T) {
 		t.Fatalf("direct QFI spare bits value=%d error=%v", v, e)
 	}
 
-	// TS 29.244 V20.1.0 clause 8.2.26: MBS and ordinary forwarding are exclusive.
+	// TS 29.244 V20.2.0 clause 8.2.26: MBS and ordinary forwarding are exclusive.
 	for _, f := range []byte{8, 16, 24} {
 		if e := ie.NewApplyAction(2, f).ValidateApplyAction(); e == nil {
 			t.Fatal("accepted FORW with MBS")
@@ -201,7 +201,7 @@ func TestAlternativeSMFPreference(t *testing.T) {
 }
 
 // SRR IDs use the one-octet format of clause 8.2.151, including when carried
-// in Failed Rule ID (TS 29.244 V20.1.0 clause 8.2.80).
+// in Failed Rule ID (TS 29.244 V20.2.0 clause 8.2.80).
 func TestFailedSRRIDWidth(t *testing.T) {
 	i := ie.NewFailedRuleID(6, 0x12)
 	if len(i.Payload) != 2 {
@@ -221,13 +221,13 @@ func TestFailedSRRIDWidth(t *testing.T) {
 func TestFixedMultiplierComponents(t *testing.T) {
 	for _, name := range []string{"ValueDigits", "Exponent"} {
 		t.Run(name, func(t *testing.T) {
-			invoke := func(i *ie.IE) (uint64, error) {
+			invoke := func(i *ie.IE) (int64, error) {
 				v := reflect.ValueOf(i).MethodByName(name).Call(nil)
 				var e error
 				if !v[1].IsNil() {
 					e = v[1].Interface().(error)
 				}
-				return v[0].Uint(), e
+				return v[0].Int(), e
 			}
 			if v, e := invoke(ie.NewMultiplier(1, 1)); e != nil || v != 1 {
 				t.Fatalf("value=%d error=%v", v, e)

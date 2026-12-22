@@ -22,25 +22,25 @@ func TestUint8IEs(t *testing.T) {
 	}{
 		{
 			description: "AccessAvailabilityInformation",
-			structured:  ie.NewAccessAvailabilityInformation(3, 3),
-			decoded:     0x0f,
+			structured:  ie.NewAccessAvailabilityInformation(1, 1),
+			decoded:     0x05,
 			decoderFunc: func(i *ie.IE) (uint8, error) { return i.AccessAvailabilityInformation() },
 		}, {
 			description: "AccessAvailabilityInformation/AvailabilityStatus",
-			structured:  ie.NewAccessAvailabilityInformation(3, 3),
-			decoded:     3,
+			structured:  ie.NewAccessAvailabilityInformation(1, 1),
+			decoded:     1,
 			decoderFunc: func(i *ie.IE) (uint8, error) { return i.AvailabilityStatus() },
 		}, {
 			description: "AccessAvailabilityInformation/AccessType",
-			structured:  ie.NewAccessAvailabilityInformation(3, 3),
-			decoded:     3,
+			structured:  ie.NewAccessAvailabilityInformation(1, 1),
+			decoded:     1,
 			decoderFunc: func(i *ie.IE) (uint8, error) { return i.AccessType() },
 		}, {
 			description: "AccessAvailabilityInformation/AccessAvailabilityReport",
 			structured: ie.NewAccessAvailabilityReport(
-				ie.NewAccessAvailabilityInformation(3, 3),
+				ie.NewAccessAvailabilityInformation(1, 1),
 			),
-			decoded: 0x0f,
+			decoded: 0x05,
 			decoderFunc: func(i *ie.IE) (uint8, error) {
 				f0, err := i.AccessAvailabilityReport()
 				if err != nil {
@@ -50,14 +50,14 @@ func TestUint8IEs(t *testing.T) {
 			},
 		}, {
 			description: "ATSSSLLControlInformation",
-			structured:  ie.NewATSSSLLControlInformation(1),
+			structured:  ie.NewATSSSLLControlInformation(true),
 			decoded:     1,
 			decoderFunc: func(i *ie.IE) (uint8, error) { return i.ATSSSLLControlInformation() },
 		}, {
 			description: "ATSSSLLControlInformation/ProvideATSSSControlInformation",
 			structured: ie.NewProvideATSSSControlInformation(
-				ie.NewMPTCPControlInformation(1),
-				ie.NewATSSSLLControlInformation(1),
+				ie.NewMPTCPControlInformation(true),
+				ie.NewATSSSLLControlInformation(true),
 			),
 			decoded: 1,
 			decoderFunc: func(i *ie.IE) (uint8, error) {
@@ -69,13 +69,13 @@ func TestUint8IEs(t *testing.T) {
 			},
 		}, {
 			description: "ATSSSLLInformation",
-			structured:  ie.NewATSSSLLInformation(1),
+			structured:  ie.NewATSSSLLInformation(true),
 			decoded:     1,
 			decoderFunc: func(i *ie.IE) (uint8, error) { return i.ATSSSLLInformation() },
 		}, {
 			description: "ATSSSLLInformation/ATSSSLLParameters",
 			structured: ie.NewATSSSLLParameters(
-				ie.NewATSSSLLInformation(1),
+				ie.NewATSSSLLInformation(true),
 			),
 			decoded: 1,
 			decoderFunc: func(i *ie.IE) (uint8, error) {
@@ -93,7 +93,7 @@ func TestUint8IEs(t *testing.T) {
 					ie.NewLinkSpecificMultipathIPAddress(net.ParseIP("127.0.0.1"), net.ParseIP("2001::1"), net.ParseIP("127.0.0.1"), net.ParseIP("2001::1")),
 				),
 				ie.NewATSSSLLParameters(
-					ie.NewATSSSLLInformation(1),
+					ie.NewATSSSLLInformation(true),
 				),
 			),
 			decoded: 1,
@@ -236,7 +236,7 @@ func TestUint8IEs(t *testing.T) {
 		}, {
 			description: "DestinationInterface/ForwardingParameters",
 			structured: ie.NewForwardingParameters(
-				ie.NewDestinationInterface(0xff),
+				ie.New(ie.DestinationInterface, []byte{0xff}),
 				ie.NewNetworkInstance("some.instance.example"),
 			),
 			decoded: 0x0f,
@@ -250,7 +250,7 @@ func TestUint8IEs(t *testing.T) {
 		}, {
 			description: "DestinationInterface/UpdateForwardingParameters",
 			structured: ie.NewUpdateForwardingParameters(
-				ie.NewDestinationInterface(0xff),
+				ie.New(ie.DestinationInterface, []byte{0xff}),
 				ie.NewNetworkInstance("some.instance.example"),
 			),
 			decoded: 0x0f,
@@ -264,7 +264,7 @@ func TestUint8IEs(t *testing.T) {
 		}, {
 			description: "DestinationInterface/DuplicatingParameters",
 			structured: ie.NewDuplicatingParameters(
-				ie.NewDestinationInterface(0xff),
+				ie.New(ie.DestinationInterface, []byte{0xff}),
 				ie.NewNetworkInstance("some.instance.example"),
 			),
 			decoded: 0x0f,
@@ -278,7 +278,7 @@ func TestUint8IEs(t *testing.T) {
 		}, {
 			description: "DestinationInterface/UpdateDuplicatingParameters",
 			structured: ie.NewUpdateDuplicatingParameters(
-				ie.NewDestinationInterface(0xff),
+				ie.New(ie.DestinationInterface, []byte{0xff}),
 				ie.NewNetworkInstance("some.instance.example"),
 			),
 			decoded: 0x0f,
@@ -497,14 +497,14 @@ func TestUint8IEs(t *testing.T) {
 			},
 		}, {
 			description: "GTPUPathInterfaceType",
-			structured:  ie.NewGTPUPathInterfaceType(1, 1),
+			structured:  ie.NewGTPUPathInterfaceType(true, true),
 			decoded:     3,
 			decoderFunc: func(i *ie.IE) (uint8, error) { return i.GTPUPathInterfaceType() },
 		}, {
 			description: "GTPUPathInterfaceType/GTPUPathQoSControlInformation",
 			structured: ie.NewGTPUPathQoSControlInformation(
 				ie.NewRemoteGTPUPeer(0x0e, "127.0.0.1", "", ie.DstInterfaceAccess, "some.instance.example", time.Time{}),
-				ie.NewGTPUPathInterfaceType(1, 1),
+				ie.NewGTPUPathInterfaceType(true, true),
 			),
 			decoded: 3,
 			decoderFunc: func(i *ie.IE) (uint8, error) {
@@ -518,7 +518,7 @@ func TestUint8IEs(t *testing.T) {
 			description: "GTPUPathInterfaceType/GTPUPathQoSReport",
 			structured: ie.NewGTPUPathQoSReport(
 				ie.NewRemoteGTPUPeer(0x0e, "127.0.0.1", "", ie.DstInterfaceAccess, "some.instance.example", time.Time{}),
-				ie.NewGTPUPathInterfaceType(1, 1),
+				ie.NewGTPUPathInterfaceType(true, true),
 			),
 			decoded: 3,
 			decoderFunc: func(i *ie.IE) (uint8, error) {
@@ -617,7 +617,7 @@ func TestUint8IEs(t *testing.T) {
 			},
 		}, {
 			description: "MPTCPControlInformation",
-			structured:  ie.NewMPTCPControlInformation(1),
+			structured:  ie.NewMPTCPControlInformation(true),
 			decoded:     1,
 			decoderFunc: func(i *ie.IE) (uint8, error) { return i.MPTCPControlInformation() },
 		}, {
@@ -642,8 +642,8 @@ func TestUint8IEs(t *testing.T) {
 		}, {
 			description: "MPTCPControlInformation/ProvideATSSSControlInformation",
 			structured: ie.NewProvideATSSSControlInformation(
-				ie.NewMPTCPControlInformation(0x01),
-				ie.NewATSSSLLControlInformation(1),
+				ie.NewMPTCPControlInformation(true),
+				ie.NewATSSSLLControlInformation(true),
 			),
 			decoded: 0x01,
 			decoderFunc: func(i *ie.IE) (uint8, error) {
@@ -655,7 +655,7 @@ func TestUint8IEs(t *testing.T) {
 			},
 		}, {
 			description: "MTEDTControlInformation",
-			structured:  ie.NewMTEDTControlInformation(1),
+			structured:  ie.NewMTEDTControlInformation(true),
 			decoded:     1,
 			decoderFunc: func(i *ie.IE) (uint8, error) { return i.MTEDTControlInformation() },
 		}, {
@@ -664,7 +664,7 @@ func TestUint8IEs(t *testing.T) {
 				ie.NewBARID(0xff),
 				ie.NewDownlinkDataNotificationDelay(100*time.Millisecond),
 				ie.NewSuggestedBufferingPacketsCount(0x01),
-				ie.NewMTEDTControlInformation(1),
+				ie.NewMTEDTControlInformation(true),
 			),
 			decoded: 0x01,
 			decoderFunc: func(i *ie.IE) (uint8, error) {
@@ -700,14 +700,14 @@ func TestUint8IEs(t *testing.T) {
 			},
 		}, {
 			description: "OuterHeaderRemoval/OuterHeaderRemovalDescription",
-			structured:  ie.NewOuterHeaderRemoval(0x01, 0x02),
+			structured:  ie.NewOuterHeaderRemovalWithExtHeaderDeletion(1, 1),
 			decoded:     0x01,
 			decoderFunc: func(i *ie.IE) (uint8, error) { return i.OuterHeaderRemovalDescription() },
 		}, {
-			description: "OuterHeaderRemoval/GTPUExtensionHeaderDeletion",
-			structured:  ie.NewOuterHeaderRemoval(0x01, 0x02),
-			decoded:     0x02,
-			decoderFunc: func(i *ie.IE) (uint8, error) { return i.GTPUExtensionHeaderDeletion() },
+			description: "OuterHeaderRemoval/GTPExtensionHeaderDeletion",
+			structured:  ie.NewOuterHeaderRemovalWithExtHeaderDeletion(1, 1),
+			decoded:     0x01,
+			decoderFunc: func(i *ie.IE) (uint8, error) { return i.GTPExtensionHeaderDeletion() },
 		}, {
 			description: "PacketReplicationAndDetectionCarryOnInformation",
 			structured:  ie.NewPacketReplicationAndDetectionCarryOnInformation(0x0f),
@@ -767,7 +767,7 @@ func TestUint8IEs(t *testing.T) {
 			decoderFunc: func(i *ie.IE) (uint8, error) { return i.PDNType() },
 		}, {
 			description: "PFCPAssociationReleaseRequest",
-			structured:  ie.NewPFCPAssociationReleaseRequest(1, 1),
+			structured:  ie.NewPFCPAssociationReleaseRequest(true, true),
 			decoded:     3,
 			decoderFunc: func(i *ie.IE) (uint8, error) { return i.PFCPAssociationReleaseRequest() },
 		}, {
@@ -809,7 +809,7 @@ func TestUint8IEs(t *testing.T) {
 		}, {
 			description: "PMFControlInformation/ProvideATSSSControlInformation",
 			structured: ie.NewProvideATSSSControlInformation(
-				ie.NewMPTCPControlInformation(1),
+				ie.NewMPTCPControlInformation(true),
 				ie.NewPMFControlInformation(0x01),
 			),
 			decoded: 0x01,
@@ -933,14 +933,14 @@ func TestUint8IEs(t *testing.T) {
 			},
 		}, {
 			description: "Proxying",
-			structured:  ie.NewProxying(1, 1),
+			structured:  ie.NewProxying(true, true),
 			decoded:     0x03,
 			decoderFunc: func(i *ie.IE) (uint8, error) { return i.Proxying() },
 		}, {
 			description: "Proxying/ForwardingParameters",
 			structured: ie.NewForwardingParameters(
 				ie.NewDestinationInterface(ie.DstInterfaceAccess),
-				ie.NewProxying(1, 1),
+				ie.NewProxying(true, true),
 			),
 			decoded: 3,
 			decoderFunc: func(i *ie.IE) (uint8, error) {
@@ -954,7 +954,7 @@ func TestUint8IEs(t *testing.T) {
 			description: "Proxying/UpdateForwardingParameters",
 			structured: ie.NewUpdateForwardingParameters(
 				ie.NewDestinationInterface(ie.DstInterfaceAccess),
-				ie.NewProxying(1, 1),
+				ie.NewProxying(true, true),
 			),
 			decoded: 3,
 			decoderFunc: func(i *ie.IE) (uint8, error) {
@@ -1088,18 +1088,18 @@ func TestUint8IEs(t *testing.T) {
 			},
 		}, {
 			description: "QoSReportTrigger",
-			structured:  ie.NewQoSReportTrigger(1, 1, 1),
+			structured:  ie.NewQoSReportTrigger(true, true, true),
 			decoded:     0x07,
 			decoderFunc: func(i *ie.IE) (uint8, error) { return i.QoSReportTrigger() },
 		}, {
 			description: "RDSConfigurationInformation",
-			structured:  ie.NewRDSConfigurationInformation(0x01),
+			structured:  ie.NewRDSConfigurationInformation(true),
 			decoded:     0x01,
 			decoderFunc: func(i *ie.IE) (uint8, error) { return i.RDSConfigurationInformation() },
 		}, {
 			description: "RDSConfigurationInformation/ProvideRDSConfigurationInformation",
 			structured: ie.NewProvideRDSConfigurationInformation(
-				ie.NewRDSConfigurationInformation(0x01),
+				ie.NewRDSConfigurationInformation(true),
 			),
 			decoded: 0x01,
 			decoderFunc: func(i *ie.IE) (uint8, error) {
@@ -1111,7 +1111,7 @@ func TestUint8IEs(t *testing.T) {
 			},
 		}, {
 			description: "ReportType",
-			structured:  ie.NewReportType(1, 1, 1, 1),
+			structured:  ie.NewReportType(0x0f),
 			decoded:     0x0f,
 			decoderFunc: func(i *ie.IE) (uint8, error) { return i.ReportType() },
 		}, {
@@ -1135,13 +1135,13 @@ func TestUint8IEs(t *testing.T) {
 			},
 		}, {
 			description: "RequestedAccessAvailabilityInformation",
-			structured:  ie.NewRequestedAccessAvailabilityInformation(1),
+			structured:  ie.NewRequestedAccessAvailabilityInformation(true),
 			decoded:     1,
 			decoderFunc: func(i *ie.IE) (uint8, error) { return i.RequestedAccessAvailabilityInformation() },
 		}, {
 			description: "RequestedAccessAvailabilityInformation/AccessAvailabilityControlInformation",
 			structured: ie.NewAccessAvailabilityControlInformation(
-				ie.NewRequestedAccessAvailabilityInformation(1),
+				ie.NewRequestedAccessAvailabilityInformation(true),
 			),
 			decoded: 1,
 			decoderFunc: func(i *ie.IE) (uint8, error) {
@@ -1153,13 +1153,13 @@ func TestUint8IEs(t *testing.T) {
 			},
 		}, {
 			description: "RequestedClockDriftInformation",
-			structured:  ie.NewRequestedClockDriftInformation(1, 1),
+			structured:  ie.NewRequestedClockDriftInformation(true, true),
 			decoded:     0x03,
 			decoderFunc: func(i *ie.IE) (uint8, error) { return i.RequestedClockDriftInformation() },
 		}, {
 			description: "RequestedClockDriftInformation/ClockDriftControlInformation",
 			structured: ie.NewClockDriftControlInformation(
-				ie.NewRequestedClockDriftInformation(1, 1),
+				ie.NewRequestedClockDriftInformation(true, true),
 				ie.NewTimeDomainNumber(255),
 			),
 			decoded: 0x03,
@@ -1326,7 +1326,7 @@ func TestUint8IEs(t *testing.T) {
 			structured: ie.NewCreateSRR(
 				ie.NewSRRID(255),
 				ie.NewAccessAvailabilityControlInformation(
-					ie.NewRequestedAccessAvailabilityInformation(1),
+					ie.NewRequestedAccessAvailabilityInformation(true),
 				),
 			),
 			decoded: 255,
@@ -1342,7 +1342,7 @@ func TestUint8IEs(t *testing.T) {
 			structured: ie.NewUpdateSRR(
 				ie.NewSRRID(255),
 				ie.NewAccessAvailabilityControlInformation(
-					ie.NewRequestedAccessAvailabilityInformation(1),
+					ie.NewRequestedAccessAvailabilityInformation(true),
 				),
 			),
 			decoded: 255,
@@ -1358,7 +1358,7 @@ func TestUint8IEs(t *testing.T) {
 			structured: ie.NewSessionReport(
 				ie.NewSRRID(255),
 				ie.NewAccessAvailabilityControlInformation(
-					ie.NewRequestedAccessAvailabilityInformation(1),
+					ie.NewRequestedAccessAvailabilityInformation(true),
 				),
 			),
 			decoded: 255,
@@ -1649,7 +1649,7 @@ func TestUint8IEs(t *testing.T) {
 		}, {
 			description: "TimeDomainNumber/ClockDriftControlInformation",
 			structured: ie.NewClockDriftControlInformation(
-				ie.NewRequestedClockDriftInformation(1, 1),
+				ie.NewRequestedClockDriftInformation(true, true),
 				ie.NewTimeDomainNumber(255),
 			),
 			decoded: 255,
@@ -1676,14 +1676,14 @@ func TestUint8IEs(t *testing.T) {
 			},
 		}, {
 			description: "UsageInformation",
-			structured:  ie.NewUsageInformation(1, 1, 1, 1),
+			structured:  ie.NewUsageInformation(true, true, true, true),
 			decoded:     0x0f,
 			decoderFunc: func(i *ie.IE) (uint8, error) { return i.UsageInformation() },
 		}, {
 			description: "UsageInformation/UsageReportWithinSessionModificationResponse",
 			structured: ie.NewUsageReportWithinSessionModificationResponse(
 				ie.NewURRID(0xffffffff),
-				ie.NewUsageInformation(1, 1, 1, 1),
+				ie.NewUsageInformation(true, true, true, true),
 			),
 			decoded: 0x0f,
 			decoderFunc: func(i *ie.IE) (uint8, error) {
@@ -1697,7 +1697,7 @@ func TestUint8IEs(t *testing.T) {
 			description: "UsageInformation/UsageReportWithinSessionDeletionResponse",
 			structured: ie.NewUsageReportWithinSessionDeletionResponse(
 				ie.NewURRID(0xffffffff),
-				ie.NewUsageInformation(1, 1, 1, 1),
+				ie.NewUsageInformation(true, true, true, true),
 			),
 			decoded: 0x0f,
 			decoderFunc: func(i *ie.IE) (uint8, error) {
@@ -1711,7 +1711,7 @@ func TestUint8IEs(t *testing.T) {
 			description: "UsageInformation/UsageReportWithinSessionReportRequest",
 			structured: ie.NewUsageReportWithinSessionReportRequest(
 				ie.NewURRID(0xffffffff),
-				ie.NewUsageInformation(1, 1, 1, 1),
+				ie.NewUsageInformation(true, true, true, true),
 			),
 			decoded: 0x0f,
 			decoderFunc: func(i *ie.IE) (uint8, error) {

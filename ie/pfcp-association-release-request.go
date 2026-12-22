@@ -5,8 +5,9 @@
 package ie
 
 // NewPFCPAssociationReleaseRequest creates a new PFCPAssociationReleaseRequest IE.
-func NewPFCPAssociationReleaseRequest(sarr, urss int) *IE {
-	return newUint8ValIE(PFCPAssociationReleaseRequest, uint8((urss<<1)|(sarr)))
+// TS 29.244 V20.2.0 clause 8.2.77.
+func NewPFCPAssociationReleaseRequest(sarr, urss bool) *IE {
+	return newUint8ValIE(PFCPAssociationReleaseRequest, flagBit(sarr, 1)|flagBit(urss, 2))
 }
 
 // PFCPAssociationReleaseRequest returns PFCPAssociationReleaseRequest in uint8 if the type of IE matches.
@@ -19,7 +20,7 @@ func (i *IE) PFCPAssociationReleaseRequest() (uint8, error) {
 		return 0, &InvalidTypeError{Type: i.Type}
 	}
 
-	return i.ValueAsUint8()
+	return i.valueAsUint8Masked(0x03)
 }
 
 // HasURSS reports whether an IE has URSS bit.

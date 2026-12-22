@@ -51,7 +51,7 @@ func (i *IE) HasTTC() bool {
 		return false
 	}
 
-	// TS 29.244 V20.1.0 clause 8.2.66: TTC is bit 1.
+	// TS 29.244 V20.2.0 clause 8.2.66: TTC is bit 1.
 	return has1stBit(i.Payload[0])
 }
 
@@ -68,7 +68,7 @@ func (i *IE) HasSCI() bool {
 		return false
 	}
 
-	// TS 29.244 V20.1.0 clause 8.2.66: SCI is bit 2.
+	// TS 29.244 V20.2.0 clause 8.2.66: SCI is bit 2.
 	return has2ndBit(i.Payload[0])
 }
 
@@ -103,38 +103,39 @@ func ParseDLFlowLevelMarkingFields(b []byte) (*DLFlowLevelMarkingFields, error) 
 	return f, nil
 }
 
-// UnmarshalBinary parses b into IE.
+// UnmarshalBinary replaces the fields only after successful decoding.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func (f *DLFlowLevelMarkingFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = DLFlowLevelMarkingFields{}
+	var tmp DLFlowLevelMarkingFields
 
 	l := len(b)
 	if l < 1 {
 		return io.ErrUnexpectedEOF
 	}
 
-	// TS 29.244 V20.1.0 clauses 8.1.2 and 8.2.66: ignore spare bits.
-	f.Flags = b[0] & 3
+	// TS 29.244 V20.2.0 clauses 8.1.2 and 8.2.66: ignore spare bits.
+	tmp.Flags = b[0] & 3
 	offset := 1
 
-	if has1stBit(f.Flags) {
+	if has1stBit(tmp.Flags) {
 		if l < offset+2 {
 			return io.ErrUnexpectedEOF
 		}
-		f.ToSTrafficClass = b[offset : offset+2]
+		tmp.ToSTrafficClass = b[offset : offset+2]
 		offset += 2
 	}
 
-	if has2ndBit(f.Flags) {
+	if has2ndBit(tmp.Flags) {
 		if l < offset+2 {
 			return io.ErrUnexpectedEOF
 		}
-		f.ServiceClassIdentifier = b[offset : offset+2]
+		tmp.ServiceClassIdentifier = b[offset : offset+2]
 	}
 
+	*f = tmp
 	return nil
 }
 
@@ -151,12 +152,12 @@ func (f *DLFlowLevelMarkingFields) Marshal() ([]byte, error) {
 	return b, nil
 }
 
-// MarshalTo puts the byte sequence in the byte array given as b.
+// MarshalTo writes the encoded fields to b.
 func (f *DLFlowLevelMarkingFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	// TS 29.244 V20.1.0 clause 8.2.66: each binary marking is exactly two octets.
+	// TS 29.244 V20.2.0 clause 8.2.66: each binary marking is exactly two octets.
 	if f.Flags&^uint8(3) != 0 || f.Flags&1 != 0 && len(f.ToSTrafficClass) != 2 || f.Flags&2 != 0 && len(f.ServiceClassIdentifier) != 2 || f.Flags&1 == 0 && len(f.ToSTrafficClass) != 0 || f.Flags&2 == 0 && len(f.ServiceClassIdentifier) != 0 {
 		return ErrInvalidValue
 	}
@@ -164,13 +165,13 @@ func (f *DLFlowLevelMarkingFields) MarshalTo(b []byte) error {
 		return ErrInvalidLength
 	}
 	if len(b) < f.MarshalLen() {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 
 	l := len(b)
-	// TS 29.244 V20.1.0 clause 8.2.66: the presence flags are one octet.
+	// TS 29.244 V20.2.0 clause 8.2.66: the presence flags are one octet.
 	if l < 1 {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 
 	b[0] = f.Flags

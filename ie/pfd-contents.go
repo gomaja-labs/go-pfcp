@@ -9,10 +9,19 @@ import (
 	"io"
 )
 
+// DomainNameAndProtocol is one complete additional pair in
+// TS 29.244 V20.2.0 Figure 8.2.39-4.
+type DomainNameAndProtocol struct {
+	// DomainName identifies the domain.
+	DomainName string
+	// DomainNameProtocol names the protocol for this domain.
+	DomainNameProtocol string
+}
+
 // NewPFDContents creates a new PFDContents IE.
-// TS 29.244 V20.1.0 clause 8.2.39 defines the length-delimited content;
+// TS 29.244 V20.2.0 clause 8.2.39 defines the length-delimited content;
 // clause 5.2.1A.4 note 2 leaves Custom PFD Content interpretation implementation specific.
-func NewPFDContents(fd, url, dn string, cp []byte, dnp string, afd, aurl, adnp []string) *IE {
+func NewPFDContents(fd, url, dn string, cp []byte, dnp string, afd, aurl []string, adnp []DomainNameAndProtocol) *IE {
 	f := NewPFDContentsFields(fd, url, dn, cp, dnp, afd, aurl, adnp)
 	b, err := f.Marshal()
 	if err != nil {
@@ -77,27 +86,27 @@ type PFDContentsFields struct {
 	// ADNPLength is the encoded additional domain names and protocols length in octets.
 	ADNPLength uint16
 	// AdditionalDomainNameAndProtocol is the additional domain name and protocol.
-	AdditionalDomainNameAndProtocol []string
+	AdditionalDomainNameAndProtocol []DomainNameAndProtocol
 }
 
 // NewPFDContentsFields creates a new NewPFDContentsFields.
-func NewPFDContentsFields(fd, url, dn string, cp []byte, dnp string, afd, aurl, adnp []string) *PFDContentsFields {
+func NewPFDContentsFields(fd, url, dn string, cp []byte, dnp string, afd, aurl []string, adnp []DomainNameAndProtocol) *PFDContentsFields {
 	f := &PFDContentsFields{}
 	if fd != "" {
 		f.FlowDescription = fd
-		f.FDLength = uint16(len([]byte(fd)))
+		f.FDLength = uint16(len(fd))
 		f.SetFDFlag()
 	}
 
 	if url != "" {
 		f.URL = url
-		f.URLLength = uint16(len([]byte(url)))
+		f.URLLength = uint16(len(url))
 		f.SetURLFlag()
 	}
 
 	if dn != "" {
 		f.DomainName = dn
-		f.DNLength = uint16(len([]byte(dn)))
+		f.DNLength = uint16(len(dn))
 		f.SetDNFlag()
 	}
 
@@ -109,14 +118,14 @@ func NewPFDContentsFields(fd, url, dn string, cp []byte, dnp string, afd, aurl, 
 
 	if dnp != "" {
 		f.DomainNameProtocol = dnp
-		f.DNPLength = uint16(len([]byte(dnp)))
+		f.DNPLength = uint16(len(dnp))
 		f.SetDNPFlag()
 	}
 
 	if len(afd) > 0 {
 		l := 0
 		for _, a := range afd {
-			l += 2 + len([]byte(a))
+			l += 2 + len(a)
 		}
 
 		f.AdditionalFlowDescription = afd
@@ -127,7 +136,7 @@ func NewPFDContentsFields(fd, url, dn string, cp []byte, dnp string, afd, aurl, 
 	if len(aurl) > 0 {
 		l := 0
 		for _, a := range aurl {
-			l += 2 + len([]byte(a))
+			l += 2 + len(a)
 		}
 
 		f.AdditionalURL = aurl
@@ -138,7 +147,7 @@ func NewPFDContentsFields(fd, url, dn string, cp []byte, dnp string, afd, aurl, 
 	if len(adnp) > 0 {
 		l := 0
 		for _, a := range adnp {
-			l += 2 + len([]byte(a))
+			l += 4 + len(a.DomainName) + len(a.DomainNameProtocol)
 		}
 
 		f.AdditionalDomainNameAndProtocol = adnp
@@ -303,20 +312,19 @@ func ParsePFDContentsFields(b []byte) (*PFDContentsFields, error) {
 	return f, nil
 }
 
-// UnmarshalBinary parses b into IE.
-// TS 29.244 V20.1.0 clause 8.2.39: each present value, including each
+// UnmarshalBinary replaces the fields only after successful decoding.
+// TS 29.244 V20.2.0 clause 8.2.39: each present value, including each
 // instance in an additional-values field, is preceded by a two-octet length.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func (f *PFDContentsFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = PFDContentsFields{}
 
 	if len(b) < 2 {
 		return io.ErrUnexpectedEOF
 	}
-	*f = PFDContentsFields{Flags: b[0]}
+	tmp := PFDContentsFields{Flags: b[0]}
 	offset := 2
 	fields := []struct {
 		bit    uint8
@@ -325,17 +333,16 @@ func (f *PFDContentsFields) UnmarshalBinary(b []byte) error {
 		list   *[]string
 		octets *[]byte
 	}{
-		{1, &f.FDLength, &f.FlowDescription, nil, nil},
-		{2, &f.URLLength, &f.URL, nil, nil},
-		{4, &f.DNLength, &f.DomainName, nil, nil},
-		{8, &f.CPLength, nil, nil, &f.CustomPFDContent},
-		{16, &f.DNPLength, &f.DomainNameProtocol, nil, nil},
-		{32, &f.AFDLength, nil, &f.AdditionalFlowDescription, nil},
-		{64, &f.AURLLength, nil, &f.AdditionalURL, nil},
-		{128, &f.ADNPLength, nil, &f.AdditionalDomainNameAndProtocol, nil},
+		{1, &tmp.FDLength, &tmp.FlowDescription, nil, nil},
+		{2, &tmp.URLLength, &tmp.URL, nil, nil},
+		{4, &tmp.DNLength, &tmp.DomainName, nil, nil},
+		{8, &tmp.CPLength, nil, nil, &tmp.CustomPFDContent},
+		{16, &tmp.DNPLength, &tmp.DomainNameProtocol, nil, nil},
+		{32, &tmp.AFDLength, nil, &tmp.AdditionalFlowDescription, nil},
+		{64, &tmp.AURLLength, nil, &tmp.AdditionalURL, nil},
 	}
 	for _, field := range fields {
-		if f.Flags&field.bit == 0 {
+		if tmp.Flags&field.bit == 0 {
 			continue
 		}
 		value, err := takeLength16(b, &offset)
@@ -359,6 +366,28 @@ func (f *PFDContentsFields) UnmarshalBinary(b []byte) error {
 			*field.list = append(*field.list, string(instance))
 		}
 	}
+	if tmp.HasADNP() {
+		pairs, err := takeLength16(b, &offset)
+		if err != nil {
+			return err
+		}
+		tmp.ADNPLength = uint16(len(pairs))
+		for at := 0; at < len(pairs); {
+			name, err := takeLength16(pairs, &at)
+			if err != nil {
+				return err
+			}
+			proto, err := takeLength16(pairs, &at)
+			if err != nil {
+				return err
+			}
+			tmp.AdditionalDomainNameAndProtocol = append(tmp.AdditionalDomainNameAndProtocol, DomainNameAndProtocol{DomainName: string(name), DomainNameProtocol: string(proto)})
+		}
+	}
+	if err := tmp.validateDomains(); err != nil {
+		return err
+	}
+	*f = tmp
 	return nil
 }
 
@@ -375,7 +404,7 @@ func (f *PFDContentsFields) Marshal() ([]byte, error) {
 	return b, nil
 }
 
-// MarshalTo puts the byte sequence in the byte array given as b.
+// MarshalTo writes the encoded fields to b.
 func (f *PFDContentsFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
@@ -383,21 +412,24 @@ func (f *PFDContentsFields) MarshalTo(b []byte) error {
 	if f.MarshalLen() > 65535 {
 		return ErrInvalidLength
 	}
+	if err := f.validateDomains(); err != nil {
+		return err
+	}
 	if !f.validLengths() {
 		return ErrInvalidLength
 	}
 
 	if len(b) < f.MarshalLen() {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 
 	l := len(b)
 	if l < 1 {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 
 	b[0] = f.Flags
-	// TS 29.244 V20.1.0 clauses 8.1.2 and 8.2.39.
+	// TS 29.244 V20.2.0 clauses 8.1.2 and 8.2.39.
 	b[1] = 0
 	offset := 2 // 2nd octet is spare
 
@@ -435,7 +467,7 @@ func (f *PFDContentsFields) MarshalTo(b []byte) error {
 		binary.BigEndian.PutUint16(b[offset:offset+2], f.AFDLength)
 		offset += 2
 		for _, a := range f.AdditionalFlowDescription {
-			l := len([]byte(a))
+			l := len(a)
 			binary.BigEndian.PutUint16(b[offset:offset+2], uint16(l))
 			copy(b[offset+2:offset+2+l], a)
 			offset += 2 + l
@@ -446,7 +478,7 @@ func (f *PFDContentsFields) MarshalTo(b []byte) error {
 		binary.BigEndian.PutUint16(b[offset:offset+2], f.AURLLength)
 		offset += 2
 		for _, a := range f.AdditionalURL {
-			l := len([]byte(a))
+			l := len(a)
 			binary.BigEndian.PutUint16(b[offset:offset+2], uint16(l))
 			copy(b[offset+2:offset+2+l], a)
 			offset += 2 + l
@@ -456,11 +488,12 @@ func (f *PFDContentsFields) MarshalTo(b []byte) error {
 	if f.HasADNP() {
 		binary.BigEndian.PutUint16(b[offset:offset+2], f.ADNPLength)
 		offset += 2
-		for _, a := range f.AdditionalDomainNameAndProtocol {
-			l := len([]byte(a))
-			binary.BigEndian.PutUint16(b[offset:offset+2], uint16(l))
-			copy(b[offset+2:offset+2+l], a)
-			offset += 2 + l
+		for _, pair := range f.AdditionalDomainNameAndProtocol {
+			for _, part := range [...]string{pair.DomainName, pair.DomainNameProtocol} {
+				binary.BigEndian.PutUint16(b[offset:], uint16(len(part)))
+				offset += 2
+				offset += copy(b[offset:], part)
+			}
 		}
 	}
 
@@ -535,7 +568,6 @@ func (f *PFDContentsFields) validLengths() bool {
 	}{
 		{f.HasAFD(), f.AFDLength, f.AdditionalFlowDescription},
 		{f.HasAURL(), f.AURLLength, f.AdditionalURL},
-		{f.HasADNP(), f.ADNPLength, f.AdditionalDomainNameAndProtocol},
 	} {
 		if !field.present {
 			continue
@@ -552,4 +584,31 @@ func (f *PFDContentsFields) validLengths() bool {
 		}
 	}
 	return true
+}
+
+// TS 29.244 V20.2.0 clause 8.2.39, octet 5 bit 5 and Figure 8.2.39-4.
+func (f *PFDContentsFields) validateDomains() error {
+	if f.HasDNP() && (!f.HasDN() || f.DomainName == "") || !f.HasDNP() && (f.DNPLength != 0 || f.DomainNameProtocol != "") {
+		return ErrInvalidValue
+	}
+	if f.HasADNP() != (len(f.AdditionalDomainNameAndProtocol) > 0) {
+		return ErrInvalidValue
+	}
+	remaining := int(f.ADNPLength)
+	for _, p := range f.AdditionalDomainNameAndProtocol {
+		if p.DomainName == "" || p.DomainNameProtocol == "" {
+			return ErrInvalidValue
+		}
+		if len(p.DomainName) > 65535 || len(p.DomainNameProtocol) > 65535 {
+			return ErrInvalidLength
+		}
+		remaining -= 4 + len(p.DomainName) + len(p.DomainNameProtocol)
+		if remaining < 0 {
+			return ErrInvalidLength
+		}
+	}
+	if remaining != 0 {
+		return ErrInvalidLength
+	}
+	return nil
 }

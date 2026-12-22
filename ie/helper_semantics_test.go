@@ -53,7 +53,7 @@ func equalSemanticValue(got, want any) bool {
 	if g.IsValid() && w.IsValid() && w.Type().ConvertibleTo(g.Type()) {
 		want = w.Convert(g.Type()).Interface()
 	}
-	return cmp.Equal(got, want, cmpopts.IgnoreUnexported(ie.PacketRateStatusFields{}), cmpopts.EquateComparable(netip.Addr{}, ie.AdditionalUsageReportsValue{}))
+	return cmp.Equal(got, want, cmpopts.IgnoreUnexported(ie.PacketRateStatusFields{}, ie.MACAddressesDetectedFields{}, ie.MACAddressesRemovedFields{}), cmpopts.EquateComparable(netip.Addr{}, ie.AdditionalUsageReportsValue{}))
 }
 
 func TestHelperSemanticValues(t *testing.T) {
@@ -67,7 +67,7 @@ func TestHelperSemanticValues(t *testing.T) {
 	}
 }
 
-// TS 29.244 V20.1.0 clause 8.1.2 permits null IEs for removal. A
+// TS 29.244 V20.2.0 clause 8.1.2 permits null IEs for removal. A
 // value helper must distinguish that absence from a provisioned zero value.
 func TestHelperSemanticContracts(t *testing.T) {
 	for _, tc := range helperSemanticValues() {

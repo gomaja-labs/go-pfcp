@@ -30,13 +30,13 @@ func TestNodeReportRequest(t *testing.T) {
 				ie.NewClockDriftReport(
 					ie.NewTimeDomainNumber(255),
 					ie.NewTimeOffsetThreshold(10*time.Second),
-					ie.NewCumulativeRateRatioThreshold(0xffffffff),
+					ie.NewCumulativeRateRatioThreshold(-1),
 					ie.NewEventTimeStamp(time.Date(2019, time.January, 1, 0, 0, 0, 0, time.UTC)),
 				),
 				ie.NewGTPUPathQoSReport(
 					ie.NewRemoteGTPUPeer(0x0e, "127.0.0.1", "", ie.DstInterfaceAccess, "some.instance.example", time.Time{}),
-					ie.NewGTPUPathInterfaceType(1, 1),
-					ie.NewQoSReportTrigger(1, 1, 1),
+					ie.NewGTPUPathInterfaceType(true, true),
+					ie.NewQoSReportTrigger(true, true, true),
 					ie.NewEventTimeStamp(time.Date(2019, time.January, 1, 0, 0, 0, 0, time.UTC)),
 					ie.NewStartTime(time.Date(2019, time.January, 1, 0, 0, 0, 0, time.UTC)),
 					ie.NewQoSInformationInGTPUPathQoSReport(
@@ -98,19 +98,19 @@ func TestNodeReportRequest(t *testing.T) {
 				ie.NewClockDriftReport(
 					ie.NewTimeDomainNumber(255),
 					ie.NewTimeOffsetThreshold(10*time.Second),
-					ie.NewCumulativeRateRatioThreshold(0xffffffff),
+					ie.NewCumulativeRateRatioThreshold(-1),
 					ie.NewEventTimeStamp(time.Date(2019, time.January, 1, 0, 0, 0, 0, time.UTC)),
 				),
 				ie.NewClockDriftReport(
 					ie.NewTimeDomainNumber(1),
 					ie.NewTimeOffsetThreshold(10*time.Second),
-					ie.NewCumulativeRateRatioThreshold(0xffffffff),
+					ie.NewCumulativeRateRatioThreshold(-1),
 					ie.NewEventTimeStamp(time.Date(2019, time.January, 1, 0, 0, 0, 0, time.UTC)),
 				),
 				ie.NewGTPUPathQoSReport(
 					ie.NewRemoteGTPUPeer(0x0e, "127.0.0.1", "", ie.DstInterfaceAccess, "some.instance.example", time.Time{}),
-					ie.NewGTPUPathInterfaceType(1, 1),
-					ie.NewQoSReportTrigger(1, 1, 1),
+					ie.NewGTPUPathInterfaceType(true, true),
+					ie.NewQoSReportTrigger(true, true, true),
 					ie.NewEventTimeStamp(time.Date(2019, time.January, 1, 0, 0, 0, 0, time.UTC)),
 					ie.NewStartTime(time.Date(2019, time.January, 1, 0, 0, 0, 0, time.UTC)),
 					ie.NewQoSInformationInGTPUPathQoSReport(
@@ -122,8 +122,8 @@ func TestNodeReportRequest(t *testing.T) {
 				),
 				ie.NewGTPUPathQoSReport(
 					ie.NewRemoteGTPUPeer(0x0e, "127.0.0.2", "", ie.DstInterfaceAccess, "some.instance.example", time.Time{}),
-					ie.NewGTPUPathInterfaceType(1, 1),
-					ie.NewQoSReportTrigger(1, 1, 1),
+					ie.NewGTPUPathInterfaceType(true, true),
+					ie.NewQoSReportTrigger(true, true, true),
 					ie.NewEventTimeStamp(time.Date(2019, time.January, 1, 0, 0, 0, 0, time.UTC)),
 					ie.NewStartTime(time.Date(2019, time.January, 1, 0, 0, 0, 0, time.UTC)),
 					ie.NewQoSInformationInGTPUPathQoSReport(

@@ -16,7 +16,7 @@ import (
 // Unix window [1970-01-01, 2106-02-07T06:28:15.999999999Z], with nanosecond
 // precision rounded to the nearest NTP fraction. Invalid arguments return an
 // IE whose Marshal reports ErrInvalidValue. A no-limit record requires zero
-// counters and time.Time{}. TS 29.244 V20.1.0 clause 8.2.139; RFC 5905 section 6.
+// counters and time.Time{}. TS 29.244 V20.2.0 clause 8.2.139; RFC 5905 section 6.
 func NewPacketRateStatus(flags uint8, ul, aul, dl, adl uint16, vtime time.Time) *IE {
 	f := NewPacketRateStatusFields(flags, ul, aul, dl, adl, vtime)
 
@@ -70,7 +70,7 @@ type PacketRateStatusFields struct {
 
 // NewPacketRateStatusFields stores the supplied arguments without dropping absent fields.
 // Marshal validates their flags and uses the era and fraction policy documented
-// by NewPacketRateStatus (TS 29.244 V20.1.0 clause 8.2.139; RFC 5905 section 6).
+// by NewPacketRateStatus (TS 29.244 V20.2.0 clause 8.2.139; RFC 5905 section 6).
 func NewPacketRateStatusFields(flags uint8, ul, aul, dl, adl uint16, vtime time.Time) *PacketRateStatusFields {
 	f := &PacketRateStatusFields{
 		Flags:                                 flags,
@@ -148,56 +148,56 @@ func ParsePacketRateStatusFields(b []byte) (*PacketRateStatusFields, error) {
 	return f, nil
 }
 
-// UnmarshalBinary parses b into IE.
+// UnmarshalBinary replaces the fields only after successful decoding.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func (f *PacketRateStatusFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = PacketRateStatusFields{}
+	var tmp PacketRateStatusFields
 
 	l := len(b)
 	if l < 1 {
 		return io.ErrUnexpectedEOF
 	}
 
-	f.Flags = b[0] & 0x07
+	tmp.Flags = b[0] & 0x07
 	offset := 1
 
-	if f.HasUL() {
+	if tmp.HasUL() {
 		if l < offset+2 {
 			return io.ErrUnexpectedEOF
 		}
-		f.NumberOfRemainingUplinkPacketsAllowed = binary.BigEndian.Uint16(b[offset : offset+2])
+		tmp.NumberOfRemainingUplinkPacketsAllowed = binary.BigEndian.Uint16(b[offset : offset+2])
 		offset += 2
 
-		if f.HasAPR() {
+		if tmp.HasAPR() {
 			if l < offset+2 {
 				return io.ErrUnexpectedEOF
 			}
-			f.NumberOfRemainingAdditionalUplinkPacketsAllowed = binary.BigEndian.Uint16(b[offset : offset+2])
+			tmp.NumberOfRemainingAdditionalUplinkPacketsAllowed = binary.BigEndian.Uint16(b[offset : offset+2])
 			offset += 2
 		}
 	}
 
-	if f.HasDL() {
+	if tmp.HasDL() {
 		if l < offset+2 {
 			return io.ErrUnexpectedEOF
 		}
-		f.NumberOfRemainingDownlinkPacketsAllowed = binary.BigEndian.Uint16(b[offset : offset+2])
+		tmp.NumberOfRemainingDownlinkPacketsAllowed = binary.BigEndian.Uint16(b[offset : offset+2])
 		offset += 2
 
-		if f.HasAPR() {
+		if tmp.HasAPR() {
 			if l < offset+2 {
 				return io.ErrUnexpectedEOF
 			}
-			f.NumberOfRemainingAdditionalDownlinkPacketsAllowed = binary.BigEndian.Uint16(b[offset : offset+2])
+			tmp.NumberOfRemainingAdditionalDownlinkPacketsAllowed = binary.BigEndian.Uint16(b[offset : offset+2])
 			offset += 2
 		}
 	}
 
-	// TS 29.244 V20.1.0 clause 8.2.139: validity time exists only with UL or DL.
-	if f.HasUL() || f.HasDL() {
+	// TS 29.244 V20.2.0 clause 8.2.139: validity time exists only with UL or DL.
+	if tmp.HasUL() || tmp.HasDL() {
 		if l < offset+8 {
 			return io.ErrUnexpectedEOF
 		}
@@ -205,12 +205,13 @@ func (f *PacketRateStatusFields) UnmarshalBinary(b []byte) error {
 		// RFC 5905 section 6: high 32 bits are seconds, low 32 bits are fractions.
 		seconds := int64(uint32(value>>32) - 2208988800)
 		nanos := (uint64(uint32(value))*1000000000 + (1 << 31)) >> 32
-		f.RateControlStatusValidityTime = time.Unix(seconds, int64(nanos)).UTC()
-		f.wireTimestamp = value
-		f.wireTime = f.RateControlStatusValidityTime
-		f.hasWireTimestamp = true
+		tmp.RateControlStatusValidityTime = time.Unix(seconds, int64(nanos)).UTC()
+		tmp.wireTimestamp = value
+		tmp.wireTime = tmp.RateControlStatusValidityTime
+		tmp.hasWireTimestamp = true
 	}
 
+	*f = tmp
 	return nil
 }
 
@@ -227,12 +228,12 @@ func (f *PacketRateStatusFields) Marshal() ([]byte, error) {
 	return b, nil
 }
 
-// MarshalTo puts the byte sequence in the byte array given as b.
+// MarshalTo writes the encoded fields to b.
 func (f *PacketRateStatusFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	// TS 29.244 V20.1.0 clause 8.2.139: do not discard unflagged arguments.
+	// TS 29.244 V20.2.0 clause 8.2.139: do not discard unflagged arguments.
 	if f.Flags&^uint8(7) != 0 {
 		return fmt.Errorf("%w: packet-rate flags include spare bits", ErrInvalidValue)
 	}
@@ -267,12 +268,12 @@ func (f *PacketRateStatusFields) MarshalTo(b []byte) error {
 		return ErrInvalidLength
 	}
 	if len(b) < f.MarshalLen() {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 
 	l := len(b)
 	if l < 1 {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 
 	b[0] = f.Flags
@@ -280,14 +281,14 @@ func (f *PacketRateStatusFields) MarshalTo(b []byte) error {
 
 	if f.HasUL() {
 		if l < offset+2 {
-			return io.ErrUnexpectedEOF
+			return io.ErrShortBuffer
 		}
 		binary.BigEndian.PutUint16(b[offset:offset+2], f.NumberOfRemainingUplinkPacketsAllowed)
 		offset += 2
 
 		if f.HasAPR() {
 			if l < offset+2 {
-				return io.ErrUnexpectedEOF
+				return io.ErrShortBuffer
 			}
 			binary.BigEndian.PutUint16(b[offset:offset+2], f.NumberOfRemainingAdditionalUplinkPacketsAllowed)
 			offset += 2
@@ -296,14 +297,14 @@ func (f *PacketRateStatusFields) MarshalTo(b []byte) error {
 
 	if f.HasDL() {
 		if l < offset+2 {
-			return io.ErrUnexpectedEOF
+			return io.ErrShortBuffer
 		}
 		binary.BigEndian.PutUint16(b[offset:offset+2], f.NumberOfRemainingDownlinkPacketsAllowed)
 		offset += 2
 
 		if f.HasAPR() {
 			if l < offset+2 {
-				return io.ErrUnexpectedEOF
+				return io.ErrShortBuffer
 			}
 			binary.BigEndian.PutUint16(b[offset:offset+2], f.NumberOfRemainingAdditionalDownlinkPacketsAllowed)
 			offset += 2
@@ -312,7 +313,7 @@ func (f *PacketRateStatusFields) MarshalTo(b []byte) error {
 
 	if f.HasUL() || f.HasDL() {
 		if l < offset+8 {
-			return io.ErrUnexpectedEOF
+			return io.ErrShortBuffer
 		}
 		binary.BigEndian.PutUint64(b[offset:offset+8], timestamp)
 	}

@@ -5,7 +5,11 @@
 package ie
 
 // NewNumberOfReports creates a new NumberOfReports IE.
+// TS 29.244 V20.2.0 clause 8.2.133.
 func NewNumberOfReports(num uint16) *IE {
+	if num == 0 {
+		return newInvalidIE(NumberOfReports, ErrInvalidValue)
+	}
 	return newUint16ValIE(NumberOfReports, num)
 }
 
@@ -17,7 +21,11 @@ func (i *IE) NumberOfReports() (uint16, error) {
 
 	switch i.Type {
 	case NumberOfReports:
-		return i.ValueAsUint16()
+		v, err := i.ValueAsUint16()
+		if err == nil && v == 0 {
+			return 0, &DecodeError{Type: NumberOfReports, Err: ErrInvalidValue}
+		}
+		return v, err
 	default:
 		return 0, &InvalidTypeError{Type: i.Type}
 	}

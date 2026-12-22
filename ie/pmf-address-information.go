@@ -148,58 +148,59 @@ func ParsePMFAddressInformationFields(b []byte) (*PMFAddressInformationFields, e
 	return f, nil
 }
 
-// UnmarshalBinary parses b into IE.
+// UnmarshalBinary replaces the fields only after successful decoding.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func (f *PMFAddressInformationFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = PMFAddressInformationFields{}
+	var tmp PMFAddressInformationFields
 
 	l := len(b)
 	if l < 1 {
 		return io.ErrUnexpectedEOF
 	}
 
-	// TS 29.244 V20.1.0 clauses 8.1.2 and 8.2.159: ignore spare bits.
-	f.Flags = b[0] & 7
+	// TS 29.244 V20.2.0 clauses 8.1.2 and 8.2.159: ignore spare bits.
+	tmp.Flags = b[0] & 7
 	offset := 1
 
-	if f.HasIPv4() {
+	if tmp.HasIPv4() {
 		if l < offset+4 {
 			return io.ErrUnexpectedEOF
 		}
-		f.PMFIPv4Address = net.IP(b[offset : offset+4])
+		tmp.PMFIPv4Address = net.IP(b[offset : offset+4])
 		offset += 4
 	}
 
-	if f.HasIPv6() {
+	if tmp.HasIPv6() {
 		if l < offset+16 {
 			return io.ErrUnexpectedEOF
 		}
-		f.PMFIPv6Address = net.IP(b[offset : offset+16])
+		tmp.PMFIPv6Address = net.IP(b[offset : offset+16])
 		offset += 16
 	}
 
-	// TS 29.244 V20.1.0 clause 8.2.159: ports accompany IP addresses;
+	// TS 29.244 V20.2.0 clause 8.2.159: ports accompany IP addresses;
 	// the two MAC addresses are present only when the MAC flag is set.
-	if f.HasIPv4() || f.HasIPv6() {
+	if tmp.HasIPv4() || tmp.HasIPv6() {
 		ports, err := takePayload(b, &offset, 4)
 		if err != nil {
 			return err
 		}
-		f.PMFPortFor3GPPAccess = binary.BigEndian.Uint16(ports[:2])
-		f.PMFPortForNon3GPPAccess = binary.BigEndian.Uint16(ports[2:])
+		tmp.PMFPortFor3GPPAccess = binary.BigEndian.Uint16(ports[:2])
+		tmp.PMFPortForNon3GPPAccess = binary.BigEndian.Uint16(ports[2:])
 	}
-	if f.HasMAC() {
+	if tmp.HasMAC() {
 		macs, err := takePayload(b, &offset, 12)
 		if err != nil {
 			return err
 		}
-		f.PMFMACAddressFor3GPPAccess = net.HardwareAddr(macs[:6:6])
-		f.PMFMACAddressForNon3GPPAccess = net.HardwareAddr(macs[6:12:12])
+		tmp.PMFMACAddressFor3GPPAccess = net.HardwareAddr(macs[:6:6])
+		tmp.PMFMACAddressForNon3GPPAccess = net.HardwareAddr(macs[6:12:12])
 	}
 
+	*f = tmp
 	return nil
 }
 
@@ -216,12 +217,12 @@ func (f *PMFAddressInformationFields) Marshal() ([]byte, error) {
 	return b, nil
 }
 
-// MarshalTo puts the byte sequence in the byte array given as b.
+// MarshalTo writes the encoded fields to b.
 func (f *PMFAddressInformationFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	// TS 29.244 V20.1.0 clause 8.2.159: validate address presence and family.
+	// TS 29.244 V20.2.0 clause 8.2.159: validate address presence and family.
 	if !f.HasMAC() && (f.PMFMACAddressFor3GPPAccess != nil || f.PMFMACAddressForNon3GPPAccess != nil) || f.Flags&^uint8(7) != 0 || f.Flags&3 == 0 && (f.PMFPortFor3GPPAccess != 0 || f.PMFPortForNon3GPPAccess != 0) || !ipv4FieldValid(f.PMFIPv4Address, f.HasIPv4()) || !ipv6FieldValid(f.PMFIPv6Address, f.HasIPv6()) {
 		return ErrInvalidValue
 	}
@@ -229,12 +230,12 @@ func (f *PMFAddressInformationFields) MarshalTo(b []byte) error {
 		return ErrInvalidLength
 	}
 	if len(b) < f.MarshalLen() {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 
 	l := len(b)
 	if l < 1 {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 
 	b[0] = f.Flags
@@ -242,7 +243,7 @@ func (f *PMFAddressInformationFields) MarshalTo(b []byte) error {
 
 	if f.HasIPv4() {
 		if l < offset+4 {
-			return io.ErrUnexpectedEOF
+			return io.ErrShortBuffer
 		}
 		copy(b[offset:offset+4], f.PMFIPv4Address.To4())
 		offset += 4
@@ -250,7 +251,7 @@ func (f *PMFAddressInformationFields) MarshalTo(b []byte) error {
 
 	if f.HasIPv6() {
 		if l < offset+16 {
-			return io.ErrUnexpectedEOF
+			return io.ErrShortBuffer
 		}
 		copy(b[offset:offset+16], f.PMFIPv6Address.To16())
 		offset += 16

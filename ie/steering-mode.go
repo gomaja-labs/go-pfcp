@@ -18,7 +18,10 @@ const (
 
 // NewSteeringMode creates a new SteeringMode IE.
 func NewSteeringMode(mode uint8) *IE {
-	return newUint8ValIE(SteeringMode, mode&0x0f)
+	if mode > 4 {
+		return newInvalidIE(SteeringMode, ErrInvalidValue)
+	}
+	return newUint8ValIE(SteeringMode, mode)
 }
 
 // SteeringMode returns SteeringMode in uint8 if the type of IE matches.
@@ -29,13 +32,13 @@ func (i *IE) SteeringMode() (uint8, error) {
 
 	switch i.Type {
 	case SteeringMode:
-		return i.ValueAsUint8()
+		return i.valueAsUint8Masked(0x0f)
 	default:
 		return 0, &InvalidTypeError{Type: i.Type}
 	}
 }
 
-// TS 29.244 V20.1.0 Table 8.2.125-1.
+// TS 29.244 V20.2.0 Table 8.2.125-1.
 const (
 	// SteeringModeRedundant selects Redundant.
 	SteeringModeRedundant uint8 = 4

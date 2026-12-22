@@ -5,8 +5,9 @@
 package ie
 
 // NewProxying creates a new Proxying IE.
-func NewProxying(ins, arp uint8) *IE {
-	return newUint8ValIE(Proxying, (ins<<1)|arp)
+// TS 29.244 V20.2.0 clause 8.2.97.
+func NewProxying(arp, ins bool) *IE {
+	return newUint8ValIE(Proxying, flagBit(arp, 1)|flagBit(ins, 2))
 }
 
 // Proxying returns Proxying in uint8 if the type of IE matches.
@@ -17,7 +18,7 @@ func (i *IE) Proxying() (uint8, error) {
 
 	switch i.Type {
 	case Proxying:
-		return i.ValueAsUint8()
+		return i.valueAsUint8Masked(0x03)
 	default:
 		return 0, &InvalidTypeError{Type: i.Type}
 	}

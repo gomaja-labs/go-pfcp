@@ -152,51 +152,51 @@ func ParseQoSMonitoringMeasurementFields(b []byte) (*QoSMonitoringMeasurementFie
 	return f, nil
 }
 
-// UnmarshalBinary parses b into IE.
+// UnmarshalBinary replaces the fields only after successful decoding.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func (f *QoSMonitoringMeasurementFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = QoSMonitoringMeasurementFields{}
+	var tmp QoSMonitoringMeasurementFields
 
 	l := len(b)
 	if l < 1 {
 		return io.ErrUnexpectedEOF
 	}
 
-	f.Flags = b[0]
+	tmp.Flags = b[0]
 	offset := 1
 
-	if f.HasDL() {
+	if tmp.HasDL() {
 		if l < offset+4 {
 			return io.ErrUnexpectedEOF
 		}
-		f.DownlinkPacketDelay = binary.BigEndian.Uint32(b[offset : offset+4])
+		tmp.DownlinkPacketDelay = binary.BigEndian.Uint32(b[offset : offset+4])
 		offset += 4
 	}
 
-	if f.HasUL() {
+	if tmp.HasUL() {
 		if l < offset+4 {
 			return io.ErrUnexpectedEOF
 		}
-		f.UplinkPacketDelay = binary.BigEndian.Uint32(b[offset : offset+4])
+		tmp.UplinkPacketDelay = binary.BigEndian.Uint32(b[offset : offset+4])
 		offset += 4
 	}
 
-	if f.HasRP() {
+	if tmp.HasRP() {
 		if l < offset+4 {
 			return io.ErrUnexpectedEOF
 		}
-		f.RoundTripPacketDelay = binary.BigEndian.Uint32(b[offset : offset+4])
+		tmp.RoundTripPacketDelay = binary.BigEndian.Uint32(b[offset : offset+4])
 		offset += 4
 	}
 
 	for _, item := range []struct {
 		bit uint8
 		dst *uint16
-	}{{0x10, &f.DownlinkCongestionInformation}, {0x20, &f.UplinkCongestionInformation}} {
-		if f.Flags&item.bit != 0 {
+	}{{0x10, &tmp.DownlinkCongestionInformation}, {0x20, &tmp.UplinkCongestionInformation}} {
+		if tmp.Flags&item.bit != 0 {
 			if l < offset+2 {
 				return io.ErrUnexpectedEOF
 			}
@@ -207,8 +207,8 @@ func (f *QoSMonitoringMeasurementFields) UnmarshalBinary(b []byte) error {
 	for _, item := range []struct {
 		bit uint8
 		dst *uint64
-	}{{0x40, &f.AverageDownlinkDataRate}, {0x80, &f.AverageUplinkDataRate}} {
-		if f.Flags&item.bit != 0 {
+	}{{0x40, &tmp.AverageDownlinkDataRate}, {0x80, &tmp.AverageUplinkDataRate}} {
+		if tmp.Flags&item.bit != 0 {
 			if l < offset+5 {
 				return io.ErrUnexpectedEOF
 			}
@@ -218,7 +218,11 @@ func (f *QoSMonitoringMeasurementFields) UnmarshalBinary(b []byte) error {
 			offset += 5
 		}
 	}
-	return f.validate()
+	if err := tmp.validate(); err != nil {
+		return err
+	}
+	*f = tmp
+	return nil
 }
 
 // Marshal returns the serialized bytes of QoSMonitoringMeasurementFields.
@@ -234,7 +238,7 @@ func (f *QoSMonitoringMeasurementFields) Marshal() ([]byte, error) {
 	return b, nil
 }
 
-// MarshalTo puts the byte sequence in the byte array given as b.
+// MarshalTo writes the encoded fields to b.
 func (f *QoSMonitoringMeasurementFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
@@ -246,12 +250,12 @@ func (f *QoSMonitoringMeasurementFields) MarshalTo(b []byte) error {
 		return ErrInvalidLength
 	}
 	if len(b) < f.MarshalLen() {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 
 	l := len(b)
 	if l < 1 {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 
 	b[0] = f.Flags
@@ -259,7 +263,7 @@ func (f *QoSMonitoringMeasurementFields) MarshalTo(b []byte) error {
 
 	if f.HasDL() {
 		if l < offset+4 {
-			return io.ErrUnexpectedEOF
+			return io.ErrShortBuffer
 		}
 		binary.BigEndian.PutUint32(b[offset:offset+4], f.DownlinkPacketDelay)
 		offset += 4
@@ -267,7 +271,7 @@ func (f *QoSMonitoringMeasurementFields) MarshalTo(b []byte) error {
 
 	if f.HasUL() {
 		if l < offset+4 {
-			return io.ErrUnexpectedEOF
+			return io.ErrShortBuffer
 		}
 		binary.BigEndian.PutUint32(b[offset:offset+4], f.UplinkPacketDelay)
 		offset += 4
@@ -275,7 +279,7 @@ func (f *QoSMonitoringMeasurementFields) MarshalTo(b []byte) error {
 
 	if f.HasRP() {
 		if l < offset+4 {
-			return io.ErrUnexpectedEOF
+			return io.ErrShortBuffer
 		}
 		binary.BigEndian.PutUint32(b[offset:offset+4], f.RoundTripPacketDelay)
 		offset += 4
@@ -345,7 +349,7 @@ func NewQoSMonitoringMeasurementFromFields(fields *QoSMonitoringMeasurementField
 	return New(QoSMonitoringMeasurement, b)
 }
 
-// TS 29.244 V20.1.0 clause 8.2.171: congestion is 0..10000 and
+// TS 29.244 V20.2.0 clause 8.2.171: congestion is 0..10000 and
 // data rates occupy 40 bits. Failure excludes all packet delay fields.
 func (f *QoSMonitoringMeasurementFields) validate() error {
 	if f.Flags&1 == 0 && f.DownlinkPacketDelay != 0 || f.Flags&2 == 0 && f.UplinkPacketDelay != 0 || f.Flags&4 == 0 && f.RoundTripPacketDelay != 0 || f.Flags&16 == 0 && f.DownlinkCongestionInformation != 0 || f.Flags&32 == 0 && f.UplinkCongestionInformation != 0 || f.Flags&64 == 0 && f.AverageDownlinkDataRate != 0 || f.Flags&128 == 0 && f.AverageUplinkDataRate != 0 {

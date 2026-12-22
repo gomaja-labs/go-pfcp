@@ -17,7 +17,7 @@ func NewRedirectInformation(addrType uint8, addrs ...string) *IE {
 
 	b, err := fields.Marshal()
 	if err != nil {
-		return newInvalidIE(RedirectInformation, ErrInvalidValue)
+		return newInvalidFieldsIE(RedirectInformation, err)
 	}
 
 	return New(RedirectInformation, b)
@@ -64,8 +64,8 @@ const (
 )
 
 // RedirectInformationFields represents addresses and a conditional redirect port.
-// TS 29.244 V20.1.0 clause 8.2.20. Address text follows RFC 8506
-// section 8.38, which replaces the RFC 4006 reference in the 3GPP text.
+// TS 29.244 V20.2.0 clause 8.2.20. RFC 8506 §§8.38–8.39 define the
+// redirect address type and redirect server address, respectively.
 type RedirectInformationFields struct {
 	// RedirectAddressType is the redirect address type.
 	RedirectAddressType uint8
@@ -115,38 +115,42 @@ func (f *RedirectInformationFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = RedirectInformationFields{}
+	var tmp RedirectInformationFields
 	if len(b) < 1 {
 		return io.ErrUnexpectedEOF
 	}
-	f.RedirectAddressType = b[0] & 15
-	if f.RedirectAddressType > 8 {
+	tmp.RedirectAddressType = b[0] & 15
+	if tmp.RedirectAddressType > 8 {
 		return ErrInvalidValue
 	}
 	o := 1
-	if f.RedirectAddressType != RedirectAddrPort {
+	if tmp.RedirectAddressType != RedirectAddrPort {
 		v, e := takeLength16(b, &o)
 		if e != nil {
 			return e
 		}
-		f.ServerAddrLength = uint16(len(v))
-		f.RedirectServerAddress = string(v)
+		tmp.ServerAddrLength = uint16(len(v))
+		tmp.RedirectServerAddress = string(v)
 	}
-	if f.hasOtherAddress() {
+	if tmp.hasOtherAddress() {
 		v, e := takeLength16(b, &o)
 		if e != nil {
 			return e
 		}
-		f.OtherServerAddrLength = uint16(len(v))
-		f.OtherRedirectServerAddress = string(v)
+		tmp.OtherServerAddrLength = uint16(len(v))
+		tmp.OtherRedirectServerAddress = string(v)
 	}
-	if f.RedirectAddressType >= RedirectAddrPort {
+	if tmp.RedirectAddressType >= RedirectAddrPort {
 		if len(b) < o+2 {
 			return io.ErrUnexpectedEOF
 		}
-		f.RedirectPort = binary.BigEndian.Uint16(b[o : o+2])
+		tmp.RedirectPort = binary.BigEndian.Uint16(b[o : o+2])
 	}
-	return f.validateAddresses(false)
+	if err := tmp.validateAddresses(false); err != nil {
+		return err
+	}
+	*f = tmp
+	return nil
 }
 func (f *RedirectInformationFields) hasOtherAddress() bool {
 	return f.RedirectAddressType == RedirectAddrIPv4AndIPv6 || f.RedirectAddressType == RedirectAddrIPv4AndIPv6AndPort
@@ -200,7 +204,7 @@ func (f *RedirectInformationFields) MarshalTo(b []byte) error {
 		return ErrInvalidValue
 	}
 	if len(b) < f.MarshalLen() {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 	b[0] = f.RedirectAddressType
 	o := 1
@@ -226,12 +230,12 @@ func (f *RedirectInformationFields) MarshalTo(b []byte) error {
 func NewRedirectInformationFromFields(fields *RedirectInformationFields) *IE {
 	b, e := fields.Marshal()
 	if e != nil {
-		return newInvalidIE(RedirectInformation, ErrInvalidValue)
+		return newInvalidFieldsIE(RedirectInformation, e)
 	}
 	return New(RedirectInformation, b)
 }
 
-// TS 29.244 V20.1.0 clause 8.2.20 and RFC 8506 section 8.38:
+// TS 29.244 V20.2.0 clause 8.2.20 and RFC 8506 §§8.38–8.39:
 // addresses are nonempty UTF-8 and use the specified IP family. Send IPv6
 // in RFC 5952 sections 4 and 5 canonical form (including mixed notation);
 // receive other valid spellings without changing them.

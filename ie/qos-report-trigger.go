@@ -5,8 +5,9 @@
 package ie
 
 // NewQoSReportTrigger creates a new QoSReportTrigger IE.
-func NewQoSReportTrigger(ire, thr, per int) *IE {
-	return newUint8ValIE(QoSReportTrigger, uint8((ire<<2)|(thr<<1)|(per)))
+// TS 29.244 V20.2.0 clause 8.2.165.
+func NewQoSReportTrigger(per, thr, ire bool) *IE {
+	return newUint8ValIE(QoSReportTrigger, flagBit(per, 1)|flagBit(thr, 2)|flagBit(ire, 4))
 }
 
 // QoSReportTrigger returns QoSReportTrigger in uint8 if the type of IE matches.
@@ -17,7 +18,7 @@ func (i *IE) QoSReportTrigger() (uint8, error) {
 
 	switch i.Type {
 	case QoSReportTrigger:
-		return i.ValueAsUint8()
+		return i.valueAsUint8Masked(0x07)
 	default:
 		return 0, &InvalidTypeError{Type: i.Type}
 	}

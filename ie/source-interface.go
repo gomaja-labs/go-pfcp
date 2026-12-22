@@ -20,6 +20,9 @@ const (
 
 // NewSourceInterface creates a new SourceInterface IE.
 func NewSourceInterface(intf uint8) *IE {
+	if intf > 4 {
+		return newInvalidIE(SourceInterface, ErrInvalidValue)
+	}
 	return newUint8ValIE(SourceInterface, intf)
 }
 
@@ -31,7 +34,7 @@ func (i *IE) SourceInterface() (uint8, error) {
 
 	switch i.Type {
 	case SourceInterface:
-		// TS 29.244 V20.1.0 clauses 8.1.2 and 8.2.2: ignore spare bits.
+		// TS 29.244 V20.2.0 clauses 8.1.2 and 8.2.2: ignore spare bits.
 		return i.valueAsUint8Masked(0x0f)
 	default:
 		return 0, &InvalidTypeError{Type: i.Type}

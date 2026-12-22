@@ -5,8 +5,9 @@
 package ie
 
 // NewMTEDTControlInformation creates a new MTEDTControlInformation IE.
-func NewMTEDTControlInformation(rdsi uint8) *IE {
-	return newUint8ValIE(MTEDTControlInformation, rdsi&0x01)
+// TS 29.244 V20.2.0 clause 8.2.172.
+func NewMTEDTControlInformation(rdsi bool) *IE {
+	return newUint8ValIE(MTEDTControlInformation, flagBit(rdsi, 1))
 }
 
 // MTEDTControlInformation returns MTEDTControlInformation in uint8 if the type of IE matches.
@@ -17,7 +18,7 @@ func (i *IE) MTEDTControlInformation() (uint8, error) {
 
 	switch i.Type {
 	case MTEDTControlInformation:
-		return i.ValueAsUint8()
+		return i.valueAsUint8Masked(0x01)
 	default:
 		return 0, &InvalidTypeError{Type: i.Type}
 	}

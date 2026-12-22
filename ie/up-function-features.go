@@ -42,7 +42,7 @@ func (i *IE) HasBUCP() bool {
 	if i.Type != UPFunctionFeatures {
 		return false
 	}
-	if len(i.Payload) < 1 {
+	if len(i.Payload) < 2 {
 		return false
 	}
 
@@ -58,7 +58,7 @@ func (i *IE) HasDDND() bool {
 	if i.Type != UPFunctionFeatures {
 		return false
 	}
-	if len(i.Payload) < 1 {
+	if len(i.Payload) < 2 {
 		return false
 	}
 
@@ -74,7 +74,7 @@ func (i *IE) HasDLBD() bool {
 	if i.Type != UPFunctionFeatures {
 		return false
 	}
-	if len(i.Payload) < 1 {
+	if len(i.Payload) < 2 {
 		return false
 	}
 
@@ -90,7 +90,7 @@ func (i *IE) HasTRST() bool {
 	if i.Type != UPFunctionFeatures {
 		return false
 	}
-	if len(i.Payload) < 1 {
+	if len(i.Payload) < 2 {
 		return false
 	}
 
@@ -106,7 +106,7 @@ func (i *IE) HasFTUP() bool {
 	if i.Type != UPFunctionFeatures {
 		return false
 	}
-	if len(i.Payload) < 1 {
+	if len(i.Payload) < 2 {
 		return false
 	}
 
@@ -122,7 +122,7 @@ func (i *IE) HasPFDM() bool {
 	if i.Type != UPFunctionFeatures {
 		return false
 	}
-	if len(i.Payload) < 1 {
+	if len(i.Payload) < 2 {
 		return false
 	}
 
@@ -138,7 +138,7 @@ func (i *IE) HasHEEU() bool {
 	if i.Type != UPFunctionFeatures {
 		return false
 	}
-	if len(i.Payload) < 1 {
+	if len(i.Payload) < 2 {
 		return false
 	}
 
@@ -154,7 +154,7 @@ func (i *IE) HasTREU() bool {
 	if i.Type != UPFunctionFeatures {
 		return false
 	}
-	if len(i.Payload) < 1 {
+	if len(i.Payload) < 2 {
 		return false
 	}
 

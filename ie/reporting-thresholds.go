@@ -4,7 +4,7 @@ import (
 	"io"
 )
 
-// ReportingThresholds flags and values, TS 29.244 V20.1.0 clause 8.2.240.
+// ReportingThresholds flags and values, TS 29.244 V20.2.0 clause 8.2.240.
 const (
 	// ReportingThresholdsDLCI selects DLCI.
 	ReportingThresholdsDLCI uint8 = 1
@@ -17,13 +17,13 @@ const (
 )
 
 // NewReportingThresholds creates a Reporting Thresholds IE.
-// TS 29.244 V20.1.0 clause 8.2.240.
+// TS 29.244 V20.2.0 clause 8.2.240.
 func NewReportingThresholds(flags uint8, downlinkCongestion uint16, uplinkCongestion uint16, downlinkDataRate uint64, uplinkDataRate uint64) *IE {
 	return recentFieldsIE(ReportingThresholds, NewReportingThresholdsFields(flags, downlinkCongestion, uplinkCongestion, downlinkDataRate, uplinkDataRate))
 }
 
 // ReportingThresholds returns the Reporting Thresholds fields.
-// TS 29.244 V20.1.0 clause 8.2.240.
+// TS 29.244 V20.2.0 clause 8.2.240.
 func (i *IE) ReportingThresholds() (*ReportingThresholdsFields, error) {
 	b, err := recentIEPayload(i, ReportingThresholds, 1, false)
 	if err != nil {
@@ -36,7 +36,7 @@ func (i *IE) ReportingThresholds() (*ReportingThresholdsFields, error) {
 	return f, nil
 }
 
-// ReportingThresholdsFields models TS 29.244 V20.1.0 clause 8.2.240.
+// ReportingThresholdsFields models TS 29.244 V20.2.0 clause 8.2.240.
 // Flags select optional fields; nonzero values for absent fields are rejected.
 // Rates are integer kilobits per second (1000 bits/s).
 // Congestion values are hundredths of a percent, from 0 through 10000.
@@ -140,7 +140,7 @@ func (f *ReportingThresholdsFields) MarshalTo(b []byte) error {
 		return err
 	}
 	if len(b) < f.MarshalLen() {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 	b[0] = f.Flags
 	offset := 1
@@ -168,38 +168,42 @@ func (f *ReportingThresholdsFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = ReportingThresholdsFields{}
+	var tmp ReportingThresholdsFields
 	if len(b) < 1 {
 		return io.ErrUnexpectedEOF
 	}
-	f.Flags = b[0] & 15
+	tmp.Flags = b[0] & 15
 	offset := 1
-	if f.Flags&1 != 0 {
+	if tmp.Flags&1 != 0 {
 		if len(b)-offset < 2 {
 			return io.ErrUnexpectedEOF
 		}
-		f.DownlinkCongestion = uint16(recentUint(b[offset : offset+2]))
+		tmp.DownlinkCongestion = uint16(recentUint(b[offset : offset+2]))
 		offset += 2
 	}
-	if f.Flags&2 != 0 {
+	if tmp.Flags&2 != 0 {
 		if len(b)-offset < 2 {
 			return io.ErrUnexpectedEOF
 		}
-		f.UplinkCongestion = uint16(recentUint(b[offset : offset+2]))
+		tmp.UplinkCongestion = uint16(recentUint(b[offset : offset+2]))
 		offset += 2
 	}
-	if f.Flags&4 != 0 {
+	if tmp.Flags&4 != 0 {
 		if len(b)-offset < 5 {
 			return io.ErrUnexpectedEOF
 		}
-		f.DownlinkDataRate = recentUint(b[offset : offset+5])
+		tmp.DownlinkDataRate = recentUint(b[offset : offset+5])
 		offset += 5
 	}
-	if f.Flags&8 != 0 {
+	if tmp.Flags&8 != 0 {
 		if len(b)-offset < 5 {
 			return io.ErrUnexpectedEOF
 		}
-		f.UplinkDataRate = recentUint(b[offset : offset+5])
+		tmp.UplinkDataRate = recentUint(b[offset : offset+5])
 	}
-	return f.validate()
+	if err := tmp.validate(); err != nil {
+		return err
+	}
+	*f = tmp
+	return nil
 }

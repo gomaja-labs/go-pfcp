@@ -21,8 +21,12 @@ const (
 )
 
 // NewAccessAvailabilityInformation creates a new AccessAvailabilityInformation IE.
-func NewAccessAvailabilityInformation(status, atype uint8) *IE {
-	return newUint8ValIE(AccessAvailabilityInformation, ((status&0x03)<<2)|atype&0x03)
+// TS 29.244 V20.2.0 clause 8.2.153.
+func NewAccessAvailabilityInformation(status, accessType uint8) *IE {
+	if status > 1 || accessType > 1 {
+		return newInvalidIE(AccessAvailabilityInformation, ErrInvalidValue)
+	}
+	return newUint8ValIE(AccessAvailabilityInformation, status<<2|accessType)
 }
 
 // AccessAvailabilityInformation returns AccessAvailabilityInformation in uint8 if the type of IE matches.
@@ -33,7 +37,7 @@ func (i *IE) AccessAvailabilityInformation() (uint8, error) {
 
 	switch i.Type {
 	case AccessAvailabilityInformation:
-		return i.ValueAsUint8()
+		return i.valueAsUint8Masked(0x0f)
 	default:
 		return 0, &InvalidTypeError{Type: i.Type}
 	}

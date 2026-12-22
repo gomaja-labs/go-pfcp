@@ -4,11 +4,6 @@
 
 package ie
 
-import (
-	"encoding/binary"
-	"io"
-)
-
 // NewVolumeMeasurement creates a new VolumeMeasurement IE.
 func NewVolumeMeasurement(flags uint8, tvol, uvol, dvol, tpkt, upkt, dpkt uint64) *IE {
 	fields := NewVolumeMeasurementFields(flags, tvol, uvol, dvol, tpkt, upkt, dpkt)
@@ -60,33 +55,15 @@ type VolumeMeasurementFields struct {
 
 // NewVolumeMeasurementFields creates a new NewVolumeMeasurementFields.
 func NewVolumeMeasurementFields(flags uint8, tvol, uvol, dvol, tpkt, upkt, dpkt uint64) *VolumeMeasurementFields {
-	f := &VolumeMeasurementFields{Flags: flags}
-
-	if f.HasTOVOL() {
-		f.TotalVolume = tvol
+	return &VolumeMeasurementFields{
+		Flags:                   flags,
+		TotalVolume:             tvol,
+		UplinkVolume:            uvol,
+		DownlinkVolume:          dvol,
+		TotalNumberOfPackets:    tpkt,
+		UplinkNumberOfPackets:   upkt,
+		DownlinkNumberOfPackets: dpkt,
 	}
-
-	if f.HasULVOL() {
-		f.UplinkVolume = uvol
-	}
-
-	if f.HasDLVOL() {
-		f.DownlinkVolume = dvol
-	}
-
-	if f.HasTONOP() {
-		f.TotalNumberOfPackets = tpkt
-	}
-
-	if f.HasULNOP() {
-		f.UplinkNumberOfPackets = upkt
-	}
-
-	if f.HasDLNOP() {
-		f.DownlinkNumberOfPackets = dpkt
-	}
-
-	return f
 }
 
 // HasDLNOP reports whether DLNOP flag is set.
@@ -207,69 +184,19 @@ func ParseVolumeMeasurementFields(b []byte) (*VolumeMeasurementFields, error) {
 	return f, nil
 }
 
-// UnmarshalBinary parses b into IE.
+// UnmarshalBinary decodes the selected fields in TS 29.244 V20.2.0 clause 8.2.44.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func (f *VolumeMeasurementFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = VolumeMeasurementFields{}
-
-	l := len(b)
-	if l < 2 {
-		return io.ErrUnexpectedEOF
+	var tmp VolumeMeasurementFields
+	flags, err := decodeSelected(b, &tmp.TotalVolume, &tmp.UplinkVolume, &tmp.DownlinkVolume, &tmp.TotalNumberOfPackets, &tmp.UplinkNumberOfPackets, &tmp.DownlinkNumberOfPackets)
+	if err != nil {
+		return err
 	}
-
-	f.Flags = b[0]
-	offset := 1
-
-	if f.HasTOVOL() {
-		if l < offset+8 {
-			return io.ErrUnexpectedEOF
-		}
-		f.TotalVolume = binary.BigEndian.Uint64(b[offset : offset+8])
-		offset += 8
-	}
-
-	if f.HasULVOL() {
-		if l < offset+8 {
-			return io.ErrUnexpectedEOF
-		}
-		f.UplinkVolume = binary.BigEndian.Uint64(b[offset : offset+8])
-		offset += 8
-	}
-
-	if f.HasDLVOL() {
-		if l < offset+8 {
-			return io.ErrUnexpectedEOF
-		}
-		f.DownlinkVolume = binary.BigEndian.Uint64(b[offset : offset+8])
-		offset += 8
-	}
-
-	if f.HasTONOP() {
-		if l < offset+8 {
-			return io.ErrUnexpectedEOF
-		}
-		f.TotalNumberOfPackets = binary.BigEndian.Uint64(b[offset : offset+8])
-		offset += 8
-	}
-
-	if f.HasULNOP() {
-		if l < offset+8 {
-			return io.ErrUnexpectedEOF
-		}
-		f.UplinkNumberOfPackets = binary.BigEndian.Uint64(b[offset : offset+8])
-		offset += 8
-	}
-
-	if f.HasDLNOP() {
-		if l < offset+8 {
-			return io.ErrUnexpectedEOF
-		}
-		f.DownlinkNumberOfPackets = binary.BigEndian.Uint64(b[offset : offset+8])
-	}
-
+	tmp.Flags = flags
+	*f = tmp
 	return nil
 }
 
@@ -286,74 +213,12 @@ func (f *VolumeMeasurementFields) Marshal() ([]byte, error) {
 	return b, nil
 }
 
-// MarshalTo puts the byte sequence in the byte array given as b.
+// MarshalTo writes the encoded fields to b.
 func (f *VolumeMeasurementFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	if f.MarshalLen() > 65535 {
-		return ErrInvalidLength
-	}
-	if len(b) < f.MarshalLen() {
-		return io.ErrUnexpectedEOF
-	}
-
-	l := len(b)
-	if l < 1 {
-		return io.ErrUnexpectedEOF
-	}
-
-	b[0] = f.Flags
-	offset := 1
-
-	if f.HasTOVOL() {
-		if l < offset+8 {
-			return io.ErrUnexpectedEOF
-		}
-		binary.BigEndian.PutUint64(b[offset:offset+8], f.TotalVolume)
-		offset += 8
-	}
-
-	if f.HasULVOL() {
-		if l < offset+8 {
-			return io.ErrUnexpectedEOF
-		}
-		binary.BigEndian.PutUint64(b[offset:offset+8], f.UplinkVolume)
-		offset += 8
-	}
-
-	if f.HasDLVOL() {
-		if l < offset+8 {
-			return io.ErrUnexpectedEOF
-		}
-		binary.BigEndian.PutUint64(b[offset:offset+8], f.DownlinkVolume)
-		offset += 8
-	}
-
-	if f.HasTONOP() {
-		if l < offset+8 {
-			return io.ErrUnexpectedEOF
-		}
-		binary.BigEndian.PutUint64(b[offset:offset+8], f.TotalNumberOfPackets)
-		offset += 8
-	}
-
-	if f.HasULNOP() {
-		if l < offset+8 {
-			return io.ErrUnexpectedEOF
-		}
-		binary.BigEndian.PutUint64(b[offset:offset+8], f.UplinkNumberOfPackets)
-		offset += 8
-	}
-
-	if f.HasDLNOP() {
-		if l < offset+8 {
-			return io.ErrUnexpectedEOF
-		}
-		binary.BigEndian.PutUint64(b[offset:offset+8], f.DownlinkNumberOfPackets)
-	}
-
-	return nil
+	return encodeSelected(b, f.Flags, f.TotalVolume, f.UplinkVolume, f.DownlinkVolume, f.TotalNumberOfPackets, f.UplinkNumberOfPackets, f.DownlinkNumberOfPackets)
 }
 
 // MarshalLen returns field length in integer.
@@ -361,26 +226,5 @@ func (f *VolumeMeasurementFields) MarshalLen() int {
 	if f == nil {
 		return 0
 	}
-
-	l := 1
-	if f.HasTOVOL() {
-		l += 8
-	}
-	if f.HasULVOL() {
-		l += 8
-	}
-	if f.HasDLVOL() {
-		l += 8
-	}
-	if f.HasTONOP() {
-		l += 8
-	}
-	if f.HasULNOP() {
-		l += 8
-	}
-	if f.HasDLNOP() {
-		l += 8
-	}
-
-	return l
+	return selectedLen(f.Flags, f.TotalVolume, f.UplinkVolume, f.DownlinkVolume, f.TotalNumberOfPackets, f.UplinkNumberOfPackets, f.DownlinkNumberOfPackets)
 }

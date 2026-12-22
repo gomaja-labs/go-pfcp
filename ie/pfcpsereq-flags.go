@@ -19,7 +19,7 @@ func (i *IE) PFCPSEReqFlags() (uint8, error) {
 		return 0, &InvalidTypeError{Type: i.Type}
 	}
 
-	return i.ValueAsUint8()
+	return i.valueAsUint8Masked(0x0f)
 }
 
 // HasRESTI reports whether an IE has RESTI bit.
@@ -37,5 +37,5 @@ func (i *IE) HasRESTI() bool {
 }
 
 // HasEPRI reports whether the EPRI flag is set.
-// TS 29.244 V20.1.0 clause 8.2.136, octet 5 bit 4.
+// TS 29.244 V20.2.0 clause 8.2.136, octet 5 bit 4.
 func (i *IE) HasEPRI() bool { return payloadFlag(i, PFCPSEReqFlags, 0, 0x08) }

@@ -117,41 +117,45 @@ func ParseFSEIDFields(b []byte) (*FSEIDFields, error) {
 	return f, nil
 }
 
-// UnmarshalBinary parses b into IE.
+// UnmarshalBinary replaces the fields only after successful decoding.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func (f *FSEIDFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = FSEIDFields{}
+	var tmp FSEIDFields
 
 	l := len(b)
 	if l < 9 {
 		return io.ErrUnexpectedEOF
 	}
 
-	// TS 29.244 V20.1.0 clauses 8.1.2 and 8.2.37: ignore spare bits.
-	f.Flags = b[0] & 3
+	// TS 29.244 V20.2.0 clauses 8.1.2 and 8.2.37: ignore spare bits.
+	tmp.Flags = b[0] & 3
+	if tmp.Flags&3 == 0 {
+		return ErrInvalidValue
+	}
 	offset := 1
 
-	f.SEID = binary.BigEndian.Uint64(b[offset : offset+8])
+	tmp.SEID = binary.BigEndian.Uint64(b[offset : offset+8])
 	offset += 8
 
-	if f.HasIPv4() {
+	if tmp.HasIPv4() {
 		if l < offset+4 {
 			return io.ErrUnexpectedEOF
 		}
-		f.IPv4Address = net.IP(b[offset : offset+4])
+		tmp.IPv4Address = net.IP(b[offset : offset+4])
 		offset += 4
 	}
 
-	if f.HasIPv6() {
+	if tmp.HasIPv6() {
 		if l < offset+16 {
 			return io.ErrUnexpectedEOF
 		}
-		f.IPv6Address = net.IP(b[offset : offset+16])
+		tmp.IPv6Address = net.IP(b[offset : offset+16])
 	}
 
+	*f = tmp
 	return nil
 }
 
@@ -168,12 +172,12 @@ func (f *FSEIDFields) Marshal() ([]byte, error) {
 	return b, nil
 }
 
-// MarshalTo puts the byte sequence in the byte array given as b.
+// MarshalTo writes the encoded fields to b.
 func (f *FSEIDFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	// TS 29.244 V20.1.0 clause 8.2.37: at least one address is required,
+	// TS 29.244 V20.2.0 clause 8.2.37: at least one address is required,
 	// and each presence flag selects an address of exactly that family.
 	if f.Flags&^uint8(3) != 0 || f.Flags&3 == 0 ||
 		f.HasIPv4() && f.IPv4Address.To4() == nil ||
@@ -185,12 +189,12 @@ func (f *FSEIDFields) MarshalTo(b []byte) error {
 		return ErrInvalidLength
 	}
 	if len(b) < f.MarshalLen() {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 
 	l := len(b)
 	if l < 9 {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 
 	b[0] = f.Flags
@@ -201,7 +205,7 @@ func (f *FSEIDFields) MarshalTo(b []byte) error {
 
 	if f.HasIPv4() && f.IPv4Address != nil {
 		if l < offset+4 {
-			return io.ErrUnexpectedEOF
+			return io.ErrShortBuffer
 		}
 		copy(b[offset:offset+4], f.IPv4Address.To4())
 		offset += 4
@@ -209,7 +213,7 @@ func (f *FSEIDFields) MarshalTo(b []byte) error {
 
 	if f.HasIPv6() && f.IPv6Address != nil {
 		if l < offset+16 {
-			return io.ErrUnexpectedEOF
+			return io.ErrShortBuffer
 		}
 		copy(b[offset:offset+16], f.IPv6Address.To16())
 	}

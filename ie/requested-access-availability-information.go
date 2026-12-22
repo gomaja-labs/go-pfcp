@@ -5,8 +5,12 @@
 package ie
 
 // NewRequestedAccessAvailabilityInformation creates a new RequestedAccessAvailabilityInformation IE.
-func NewRequestedAccessAvailabilityInformation(rrca uint8) *IE {
-	return newUint8ValIE(RequestedAccessAvailabilityInformation, rrca&0x01)
+// TS 29.244 V20.2.0 clause 8.2.152.
+func NewRequestedAccessAvailabilityInformation(rrca bool) *IE {
+	if !rrca {
+		return newInvalidIE(RequestedAccessAvailabilityInformation, ErrInvalidValue)
+	}
+	return newUint8ValIE(RequestedAccessAvailabilityInformation, flagBit(rrca, 1))
 }
 
 // RequestedAccessAvailabilityInformation returns RequestedAccessAvailabilityInformation in uint8 if the type of IE matches.
@@ -17,7 +21,7 @@ func (i *IE) RequestedAccessAvailabilityInformation() (uint8, error) {
 
 	switch i.Type {
 	case RequestedAccessAvailabilityInformation:
-		return i.ValueAsUint8()
+		return i.valueAsUint8Masked(0x01)
 	default:
 		return 0, &InvalidTypeError{Type: i.Type}
 	}

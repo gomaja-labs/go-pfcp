@@ -36,7 +36,7 @@ func TestUint32IEs(t *testing.T) {
 			description: "AggregatedURRID/AggregatedURRs",
 			structured: ie.NewAggregatedURRs(
 				ie.NewAggregatedURRID(0xffffffff),
-				ie.NewMultiplier(0xffffffffffffffff, 0x11223344),
+				ie.NewMultiplier(-1, 0x11223344),
 			),
 			decoded: 0xffffffff,
 			decoderFunc: func(i *ie.IE) (uint32, error) {
@@ -83,16 +83,16 @@ func TestUint32IEs(t *testing.T) {
 			decoderFunc: func(i *ie.IE) (uint32, error) { v, e := i.CumulativeRateRatioMeasurement(); return uint32(v), e },
 		}, {
 			description: "CumulativeRateRatioThreshold",
-			structured:  ie.NewCumulativeRateRatioThreshold(0xffffffff),
+			structured:  ie.NewCumulativeRateRatioThreshold(-1),
 			decoded:     0xffffffff,
-			decoderFunc: func(i *ie.IE) (uint32, error) { return i.CumulativeRateRatioThreshold() },
+			decoderFunc: func(i *ie.IE) (uint32, error) { v, e := i.CumulativeRateRatioThreshold(); return uint32(v), e },
 		}, {
 			description: "CumulativeRateRatioThreshold/ClockDriftControlInformation",
 			structured: ie.NewClockDriftControlInformation(
-				ie.NewRequestedClockDriftInformation(1, 1),
+				ie.NewRequestedClockDriftInformation(true, true),
 				ie.NewTimeDomainNumber(255),
 				ie.NewTimeOffsetThreshold(10*time.Second),
-				ie.NewCumulativeRateRatioThreshold(0xffffffff),
+				ie.NewCumulativeRateRatioThreshold(-1),
 			),
 			decoded: 0xffffffff,
 			decoderFunc: func(i *ie.IE) (uint32, error) {
@@ -100,14 +100,15 @@ func TestUint32IEs(t *testing.T) {
 				if err != nil {
 					return 0, err
 				}
-				return f0.CumulativeRateRatioThreshold.CumulativeRateRatioThreshold()
+				v, e := f0.CumulativeRateRatioThreshold.CumulativeRateRatioThreshold()
+				return uint32(v), e
 			},
 		}, {
 			description: "CumulativeRateRatioThreshold/ClockDriftReport",
 			structured: ie.NewClockDriftReport(
 				ie.NewTimeDomainNumber(255),
 				ie.NewTimeOffsetThreshold(10*time.Second),
-				ie.NewCumulativeRateRatioThreshold(0xffffffff),
+				ie.NewCumulativeRateRatioThreshold(-1),
 				ie.NewEventTimeStamp(time.Date(2019, time.January, 1, 0, 0, 0, 0, time.UTC)),
 			),
 			decoded: 0xffffffff,
@@ -116,7 +117,8 @@ func TestUint32IEs(t *testing.T) {
 				if err != nil {
 					return 0, err
 				}
-				return f0.OtherIEs[1].CumulativeRateRatioThreshold()
+				v, e := f0.OtherIEs[1].CumulativeRateRatioThreshold()
+				return uint32(v), e
 			},
 		}, {
 			description: "PortNumber",
@@ -208,7 +210,7 @@ func TestUint32IEs(t *testing.T) {
 			description: "EventQuota/CreateURR",
 			structured: ie.NewCreateURR(
 				ie.NewURRID(0xffffffff),
-				ie.NewMeasurementMethod(1, 1, 1),
+				ie.NewMeasurementMethod(true, true, true),
 				ie.NewReportingTriggers(0x11, 0x22),
 				ie.NewMeasurementPeriod(10*time.Second),
 				ie.NewVolumeThreshold(0x07, 0x3333333333333333, 0x1111111111111111, 0x2222222222222222),
@@ -233,7 +235,7 @@ func TestUint32IEs(t *testing.T) {
 				ie.NewTimeQuotaMechanism(ie.BTITCTP, 10*time.Second),
 				ie.NewAggregatedURRs(
 					ie.NewAggregatedURRID(0xffffffff),
-					ie.NewMultiplier(0xffffffffffffffff, 0x11223344),
+					ie.NewMultiplier(-1, 0x11223344),
 				),
 				ie.NewFARID(0xffffffff),
 				ie.NewEthernetInactivityTimer(10*time.Second),
@@ -260,7 +262,7 @@ func TestUint32IEs(t *testing.T) {
 			description: "EventQuota/UpdateURR",
 			structured: ie.NewUpdateURR(
 				ie.NewURRID(0xffffffff),
-				ie.NewMeasurementMethod(1, 1, 1),
+				ie.NewMeasurementMethod(true, true, true),
 				ie.NewReportingTriggers(0x11, 0x22),
 				ie.NewMeasurementPeriod(10*time.Second),
 				ie.NewVolumeThreshold(0x07, 0x3333333333333333, 0x1111111111111111, 0x2222222222222222),
@@ -285,7 +287,7 @@ func TestUint32IEs(t *testing.T) {
 				ie.NewTimeQuotaMechanism(ie.BTITCTP, 10*time.Second),
 				ie.NewAggregatedURRs(
 					ie.NewAggregatedURRID(0xffffffff),
-					ie.NewMultiplier(0xffffffffffffffff, 0x11223344),
+					ie.NewMultiplier(-1, 0x11223344),
 				),
 				ie.NewFARID(0xffffffff),
 				ie.NewEthernetInactivityTimer(10*time.Second),
@@ -336,7 +338,7 @@ func TestUint32IEs(t *testing.T) {
 			description: "EventThreshold/CreateURR",
 			structured: ie.NewCreateURR(
 				ie.NewURRID(0xffffffff),
-				ie.NewMeasurementMethod(1, 1, 1),
+				ie.NewMeasurementMethod(true, true, true),
 				ie.NewReportingTriggers(0x11, 0x22),
 				ie.NewMeasurementPeriod(10*time.Second),
 				ie.NewVolumeThreshold(0x07, 0x3333333333333333, 0x1111111111111111, 0x2222222222222222),
@@ -361,7 +363,7 @@ func TestUint32IEs(t *testing.T) {
 				ie.NewTimeQuotaMechanism(ie.BTITCTP, 10*time.Second),
 				ie.NewAggregatedURRs(
 					ie.NewAggregatedURRID(0xffffffff),
-					ie.NewMultiplier(0xffffffffffffffff, 0x11223344),
+					ie.NewMultiplier(-1, 0x11223344),
 				),
 				ie.NewFARID(0xffffffff),
 				ie.NewEthernetInactivityTimer(10*time.Second),
@@ -388,7 +390,7 @@ func TestUint32IEs(t *testing.T) {
 			description: "EventThreshold/UpdateURR",
 			structured: ie.NewUpdateURR(
 				ie.NewURRID(0xffffffff),
-				ie.NewMeasurementMethod(1, 1, 1),
+				ie.NewMeasurementMethod(true, true, true),
 				ie.NewReportingTriggers(0x11, 0x22),
 				ie.NewMeasurementPeriod(10*time.Second),
 				ie.NewVolumeThreshold(0x07, 0x3333333333333333, 0x1111111111111111, 0x2222222222222222),
@@ -413,7 +415,7 @@ func TestUint32IEs(t *testing.T) {
 				ie.NewTimeQuotaMechanism(ie.BTITCTP, 10*time.Second),
 				ie.NewAggregatedURRs(
 					ie.NewAggregatedURRID(0xffffffff),
-					ie.NewMultiplier(0xffffffffffffffff, 0x11223344),
+					ie.NewMultiplier(-1, 0x11223344),
 				),
 				ie.NewFARID(0xffffffff),
 				ie.NewEthernetInactivityTimer(10*time.Second),
@@ -457,9 +459,9 @@ func TestUint32IEs(t *testing.T) {
 			},
 		}, {
 			description: "Multiplier/Exponent",
-			structured:  ie.NewMultiplier(0xffffffffffffffff, 0x11223344),
+			structured:  ie.NewMultiplier(-1, 0x11223344),
 			decoded:     0x11223344,
-			decoderFunc: func(i *ie.IE) (uint32, error) { return i.Exponent() },
+			decoderFunc: func(i *ie.IE) (uint32, error) { v, e := i.Exponent(); return uint32(v), e },
 		}, {
 			description: "SNSSAI/SD",
 			structured:  ie.NewSNSSAI(0x11, 0x223344),

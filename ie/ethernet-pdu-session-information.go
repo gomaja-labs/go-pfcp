@@ -5,6 +5,7 @@
 package ie
 
 // NewEthernetPDUSessionInformation creates a new EthernetPDUSessionInformation IE.
+// TS 29.244 V20.2.0 clause 8.2.102.
 func NewEthernetPDUSessionInformation(info uint8) *IE {
 	return newUint8ValIE(EthernetPDUSessionInformation, info)
 }
@@ -17,7 +18,7 @@ func (i *IE) EthernetPDUSessionInformation() (uint8, error) {
 
 	switch i.Type {
 	case EthernetPDUSessionInformation:
-		return i.ValueAsUint8()
+		return i.valueAsUint8Masked(0x01)
 	default:
 		return 0, &InvalidTypeError{Type: i.Type}
 	}

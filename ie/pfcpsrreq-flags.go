@@ -19,7 +19,7 @@ func (i *IE) PFCPSRReqFlags() (uint8, error) {
 		return 0, &InvalidTypeError{Type: i.Type}
 	}
 
-	return i.ValueAsUint8()
+	return i.valueAsUint8Masked(0x03)
 }
 
 // HasPSDBU reports whether an IE has PSDBU bit.
@@ -37,5 +37,5 @@ func (i *IE) HasPSDBU() bool {
 }
 
 // HasPPPCP reports whether the PPPCP flag is set.
-// TS 29.244 V20.1.0 clause 8.2.119, octet 5 bit 2.
+// TS 29.244 V20.2.0 clause 8.2.119, octet 5 bit 2.
 func (i *IE) HasPPPCP() bool { return payloadFlag(i, PFCPSRReqFlags, 0, 0x02) }

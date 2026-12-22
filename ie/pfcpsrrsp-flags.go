@@ -5,6 +5,7 @@
 package ie
 
 // NewPFCPSRRspFlags creates a new PFCPSRRspFlags IE.
+// TS 29.244 V20.2.0 clause 8.2.32.
 func NewPFCPSRRspFlags(flag uint8) *IE {
 	return newUint8ValIE(PFCPSRRspFlags, flag)
 }
@@ -19,5 +20,5 @@ func (i *IE) PFCPSRRspFlags() (uint8, error) {
 		return 0, &InvalidTypeError{Type: i.Type}
 	}
 
-	return i.ValueAsUint8()
+	return i.valueAsUint8Masked(0x01)
 }

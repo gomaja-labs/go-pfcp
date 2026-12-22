@@ -2,11 +2,12 @@ package ie
 
 import (
 	"fmt"
+	"io"
 	"net/netip"
 )
 
 // MPQUICProxyType identifies the proxy service.
-// TS 24.193 V19.6.0 Table 6.1.4.2-1; TS 29.244 V20.1.0 clause 8.2.226.
+// TS 24.193 V19.6.0 Table 6.1.4.2-1; TS 29.244 V20.2.0 clause 8.2.226.
 type MPQUICProxyType uint8
 
 const (
@@ -31,7 +32,7 @@ const (
 )
 
 // MPQUICAddressInformationFields is the structured value of MPQUIC Address Information.
-// TS 29.244 V20.1.0 clause 8.2.226.
+// TS 29.244 V20.2.0 clause 8.2.226.
 // Proxy type and port are mandatory; address fields follow V4 and V6 flags.
 type MPQUICAddressInformationFields struct {
 	// Flags contains the presence and option bits.
@@ -47,14 +48,14 @@ type MPQUICAddressInformationFields struct {
 }
 
 // NewMPQUICAddressInformation creates a MPQUIC Address Information IE from its fields.
-// TS 29.244 V20.1.0 clause 8.2.226.
+// TS 29.244 V20.2.0 clause 8.2.226.
 func NewMPQUICAddressInformation(fields MPQUICAddressInformationFields) *IE {
 	b, err := fields.Marshal()
 	return addedFieldsIE(MPQUICAddressInformation, b, err)
 }
 
 // MPQUICAddressInformation returns the structured MPQUIC Address Information value.
-// TS 29.244 V20.1.0 clauses 8.2.226 and 8.1.2.
+// TS 29.244 V20.2.0 clauses 8.2.226 and 8.1.2.
 func (i *IE) MPQUICAddressInformation() (*MPQUICAddressInformationFields, error) {
 	b, err := addedValuePayload(i, MPQUICAddressInformation, 1, false)
 	if err != nil {
@@ -68,7 +69,7 @@ func (i *IE) MPQUICAddressInformation() (*MPQUICAddressInformationFields, error)
 }
 
 // ParseMPQUICAddressInformationFields decodes the known fields; unknown extension octets are ignored.
-// TS 29.244 V20.1.0 clauses 8.2.226 and 8.1.2.
+// TS 29.244 V20.2.0 clauses 8.2.226 and 8.1.2.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseMPQUICAddressInformationFields(b []byte) (*MPQUICAddressInformationFields, error) {
 	f := &MPQUICAddressInformationFields{}
@@ -78,34 +79,38 @@ func ParseMPQUICAddressInformationFields(b []byte) (*MPQUICAddressInformationFie
 	return f, nil
 }
 
-// UnmarshalBinary decodes MPQUIC Address Information and resets previously decoded fields.
+// UnmarshalBinary replaces the fields only after successful decoding.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func (f *MPQUICAddressInformationFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = MPQUICAddressInformationFields{}
+	var tmp MPQUICAddressInformationFields
 	r := &addedReader{b: b}
-	f.Flags = MPQUICAddressFlags(r.u8() & 3)
-	f.ProxyType = MPQUICProxyType(r.u8())
-	f.Port = r.u16()
-	if f.Flags&MPQUICAddressV4 != 0 {
-		f.IPv4Address = r.ip(4)
+	tmp.Flags = MPQUICAddressFlags(r.u8() & 3)
+	tmp.ProxyType = MPQUICProxyType(r.u8())
+	tmp.Port = r.u16()
+	if tmp.Flags&MPQUICAddressV4 != 0 {
+		tmp.IPv4Address = r.ip(4)
 	}
-	if f.Flags&MPQUICAddressV6 != 0 {
-		f.IPv6Address = r.ip(16)
+	if tmp.Flags&MPQUICAddressV6 != 0 {
+		tmp.IPv6Address = r.ip(16)
 	}
 	if r.err != nil {
 		return fmt.Errorf("%w: %w", ErrMalformed, r.err)
 	}
 
-	if !f.valid(false) {
+	if !tmp.valid(false) {
 		return fmt.Errorf("%w: %w", ErrMalformed, ErrInvalidValue)
 	}
+	*f = tmp
 	return nil
 }
+
 func (f *MPQUICAddressInformationFields) valid(send bool) bool {
-	return f.Flags&^3 == 0 && f.ProxyType >= 2 && f.ProxyType <= 5 && ((f.Flags&MPQUICAddressV4 != 0 && addedAddressValid(f.IPv4Address, 32, send)) || (f.Flags&MPQUICAddressV4 == 0 && !f.IPv4Address.IsValid())) && ((f.Flags&MPQUICAddressV6 != 0 && addedAddressValid(f.IPv6Address, 128, send)) || (f.Flags&MPQUICAddressV6 == 0 && !f.IPv6Address.IsValid()))
+	return f.Flags&^3 == 0 && f.ProxyType >= 2 && f.ProxyType <= 5 &&
+		((f.Flags&MPQUICAddressV4 != 0 && addedAddressValid(f.IPv4Address, 32, send)) || (f.Flags&MPQUICAddressV4 == 0 && !f.IPv4Address.IsValid())) &&
+		((f.Flags&MPQUICAddressV6 != 0 && addedAddressValid(f.IPv6Address, 128, send)) || (f.Flags&MPQUICAddressV6 == 0 && !f.IPv6Address.IsValid()))
 }
 
 // Marshal encodes the known fields with spare bits set to zero.
@@ -116,24 +121,40 @@ func (f *MPQUICAddressInformationFields) Marshal() ([]byte, error) {
 	if !f.valid(true) {
 		return nil, ErrInvalidValue
 	}
-	b := addedPut16([]byte{byte(f.Flags), byte(f.ProxyType)}, f.Port)
+	return f.appendTo(make([]byte, 0, f.MarshalLen())), nil
+}
+
+// MarshalLen returns the encoded size without encoding the fields.
+func (f *MPQUICAddressInformationFields) MarshalLen() int {
+	if f == nil {
+		return 0
+	}
+	return 4 + (f.IPv4Address.BitLen()+f.IPv6Address.BitLen())/8
+}
+
+// MarshalTo writes the fields to b.
+func (f *MPQUICAddressInformationFields) MarshalTo(b []byte) error {
+	if f == nil {
+		return ErrIENotFound
+	}
+	if !f.valid(true) {
+		return ErrInvalidValue
+	}
+	n := f.MarshalLen()
+	if len(b) < n {
+		return io.ErrShortBuffer
+	}
+	f.appendTo(b[:0:n])
+	return nil
+}
+
+func (f *MPQUICAddressInformationFields) appendTo(b []byte) []byte {
+	b = addedPut16(append(b, byte(f.Flags), byte(f.ProxyType)), f.Port)
 	if f.Flags&MPQUICAddressV4 != 0 {
 		b = append(b, f.IPv4Address.AsSlice()...)
 	}
 	if f.Flags&MPQUICAddressV6 != 0 {
 		b = append(b, f.IPv6Address.AsSlice()...)
 	}
-	if len(b) > 65535 {
-		return nil, ErrInvalidValue
-	}
-	return b, nil
-}
-
-// MarshalLen returns the encoded value length, or zero for nil or invalid fields.
-func (f *MPQUICAddressInformationFields) MarshalLen() int { b, _ := f.Marshal(); return len(b) }
-
-// MarshalTo writes the encoded fields to b, rejecting an undersized buffer.
-func (f *MPQUICAddressInformationFields) MarshalTo(b []byte) error {
-	wire, err := f.Marshal()
-	return addedCopyTo(b, wire, err)
+	return b
 }

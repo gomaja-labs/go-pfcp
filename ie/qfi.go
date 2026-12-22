@@ -8,6 +8,9 @@ import "io"
 
 // NewQFI creates a new QFI IE.
 func NewQFI(qfi uint8) *IE {
+	if qfi > 63 {
+		return newInvalidIE(QFI, ErrInvalidValue)
+	}
 	return newUint8ValIE(QFI, qfi)
 }
 
@@ -19,10 +22,10 @@ func (i *IE) QFI() (uint8, error) {
 
 	switch i.Type {
 	case QFI:
-		// TS 29.244 V20.1.0 clauses 8.1.2 and 8.2.89: ignore spare bits.
+		// TS 29.244 V20.2.0 clauses 8.1.2 and 8.2.89: ignore spare bits.
 		return i.valueAsUint8Masked(0x3f)
 	case DownlinkDataServiceInformation:
-		// TS 29.244 V20.1.0 clause 8.2.27: PPI and QFI are independently optional.
+		// TS 29.244 V20.2.0 clause 8.2.27: PPI and QFI are independently optional.
 		if len(i.Payload) < 1 {
 			return 0, io.ErrUnexpectedEOF
 		}

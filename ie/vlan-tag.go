@@ -40,3 +40,57 @@ func marshalVLANTag(b []byte, v CTAGFields) error {
 	b[2] = byte(v.CVID)
 	return nil
 }
+
+// TS 29.244 V20.2.0 clauses 8.2.103 and 8.2.104 embed tag values
+// without IE headers. Check the type and retained error before discarding them.
+func macTagValues(ctag, stag *IE) ([]byte, []byte, error) {
+	var tags [2][]byte
+	for k, tag := range [...]*IE{ctag, stag} {
+		if tag == nil {
+			continue
+		}
+		if tag.err != nil {
+			return nil, nil, tag.err
+		}
+		if tag.Type != [...]IEType{CTAG, STAG}[k] {
+			return nil, nil, &InvalidTypeError{Type: tag.Type}
+		}
+		if len(tag.Payload) == 0 {
+			return nil, nil, ErrInvalidLength
+		}
+		tags[k] = tag.Payload
+	}
+	return tags[0], tags[1], nil
+}
+
+func validateEmbeddedTags(ctag, stag []byte, send bool) error {
+	for k, b := range [...][]byte{ctag, stag} {
+		if len(b) == 0 {
+			continue
+		}
+		var v CTAGFields
+		if k == 0 {
+			c, err := ParseCTAGFields(b)
+			if err != nil {
+				return err
+			}
+			v = *c
+		} else {
+			s, err := ParseSTAGFields(b)
+			if err != nil {
+				return err
+			}
+			v = CTAGFields(*s)
+		}
+		if send {
+			var wire [3]byte
+			if err := marshalVLANTag(wire[:], v); err != nil {
+				return err
+			}
+			if len(b) != 3 || wire != [3]byte(b) {
+				return ErrInvalidValue
+			}
+		}
+	}
+	return nil
+}

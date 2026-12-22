@@ -9,8 +9,15 @@ import (
 )
 
 // NewReportingTriggers creates a new ReportingTriggers IE.
-func NewReportingTriggers(triggersOctets ...uint8) *IE {
-	return New(ReportingTriggers, triggersOctets)
+// TS 29.244 V20.2.0 clause 8.2.19.
+func NewReportingTriggers(flags ...uint8) *IE {
+	if len(flags) > 3 || !addedAnyBit(flags) || len(flags) == 3 && flags[2]&^0x03 != 0 {
+		return newInvalidIE(ReportingTriggers, ErrInvalidValue)
+	}
+	if len(flags) == 1 {
+		return New(ReportingTriggers, []byte{flags[0], 0})
+	}
+	return New(ReportingTriggers, flags)
 }
 
 // ReportingTriggers returns ReportingTriggers in []byte if the type of IE matches.

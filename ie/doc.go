@@ -91,6 +91,10 @@
 // decoding uses ParseMessageIEs to retain malformed grouped
 // values as raw Payload; their typed helpers report errors on access.
 //
+// UnmarshalBinary on a fields value leaves the receiver unchanged on failure.
+// MarshalLen computes the size of the known fields. MarshalTo reports
+// io.ErrShortBuffer if the destination cannot hold a valid value.
+//
 // Constructors can retain an unencodable argument in an IE. Encoding it, or a
 // group or message containing it, returns EncodeError wrapping ErrInvalidValue.
 // InvalidTypeError means a helper received an inappropriate type. ErrIENotFound

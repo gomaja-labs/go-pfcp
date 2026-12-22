@@ -38,7 +38,7 @@ var (
 // octets wrap both ErrInvalidLength and io.ErrUnexpectedEOF (clause 7.6.7).
 // A value helper requiring more value octets returns io.ErrUnexpectedEOF without
 // ErrInvalidLength (clause 7.6.8).
-// TS 29.244 V20.1.0 clauses 7.6.3 and 7.6.7 require the offending IE type
+// TS 29.244 V20.2.0 clauses 7.6.3 and 7.6.7 require the offending IE type
 // when an invalid IE length is reported.
 type DecodeError struct {
 	// Type is the innermost IE whose header or value could not be decoded.
@@ -56,6 +56,10 @@ type DecodeError struct {
 
 // Error describes the IE and the underlying decoding failure.
 func (e *DecodeError) Error() string {
+	if e == nil {
+		return "<nil>"
+	}
+
 	if e.TypeUnknown {
 		if len(e.Path) != 0 {
 			return fmt.Sprintf("decode IE (type unknown) in groups %v: %v", e.Path, e.Err)
@@ -69,10 +73,20 @@ func (e *DecodeError) Error() string {
 }
 
 // Unwrap returns the underlying decoding failure.
-func (e *DecodeError) Unwrap() error { return e.Err }
+func (e *DecodeError) Unwrap() error {
+	if e == nil {
+		return nil
+	}
+	return e.Err
+}
 
-// IEType returns the offending IE type, or zero when TypeUnknown is true.
-func (e *DecodeError) IEType() IEType { return e.Type }
+// IEType returns the offending IE type, or zero for a nil receiver or unknown type.
+func (e *DecodeError) IEType() IEType {
+	if e == nil || e.TypeUnknown {
+		return 0
+	}
+	return e.Type
+}
 
 // EncodeError identifies the IE that could not be encoded. It unwraps to the
 // underlying error, such as ErrInvalidValue for an argument a constructor could
@@ -86,14 +100,28 @@ type EncodeError struct {
 
 // Error describes the IE and the underlying encoding failure.
 func (e *EncodeError) Error() string {
+	if e == nil {
+		return "<nil>"
+	}
+
 	return fmt.Sprintf("encode IE %d: %v", e.Type, e.Err)
 }
 
 // Unwrap returns the underlying encoding failure.
-func (e *EncodeError) Unwrap() error { return e.Err }
+func (e *EncodeError) Unwrap() error {
+	if e == nil {
+		return nil
+	}
+	return e.Err
+}
 
-// IEType returns the offending IE type.
-func (e *EncodeError) IEType() IEType { return e.Type }
+// IEType returns the offending IE type, or zero for a nil receiver.
+func (e *EncodeError) IEType() IEType {
+	if e == nil {
+		return 0
+	}
+	return e.Type
+}
 
 // InvalidTypeError indicates the type of IE is invalid.
 type InvalidTypeError struct {
@@ -103,6 +131,10 @@ type InvalidTypeError struct {
 
 // Error returns message with the invalid type given.
 func (e *InvalidTypeError) Error() string {
+	if e == nil {
+		return "<nil>"
+	}
+
 	return fmt.Sprintf("got invalid type: %d", e.Type)
 }
 
@@ -114,11 +146,15 @@ type InvalidNodeIDError struct {
 
 // Error returns message with the invalid NodeID given.
 func (e *InvalidNodeIDError) Error() string {
+	if e == nil {
+		return "<nil>"
+	}
+
 	return fmt.Sprintf("got invalid NodeID: %d", e.ID)
 }
 
 // withDecodePath preserves one offending IE, adding its enclosing group.
-// TS 29.244 V20.1.0 clause 7.6.7 requires the offending type, not a parent.
+// TS 29.244 V20.2.0 clause 7.6.7 requires the offending type, not a parent.
 func withDecodePath(parent IEType, err error) error {
 	var leaf *DecodeError
 	if errors.As(err, &leaf) {

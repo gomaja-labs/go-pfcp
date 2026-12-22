@@ -76,7 +76,7 @@ func (i *IE) PPI() (uint8, error) {
 	if len(i.Payload) == 0 {
 		return 0, io.ErrUnexpectedEOF
 	}
-	// TS 29.244 V20.1.0 clause 8.2.27: QFI is not a missing PPI.
+	// TS 29.244 V20.2.0 clause 8.2.27: QFI is not a missing PPI.
 	if !i.HasPPI() {
 		return 0, ErrIENotFound
 	}
@@ -84,13 +84,13 @@ func (i *IE) PPI() (uint8, error) {
 		return 0, io.ErrUnexpectedEOF
 	}
 
-	// TS 29.244 V20.1.0 clause 8.2.27 and RFC 2474 section 3:
+	// TS 29.244 V20.2.0 clause 8.2.27 and RFC 2474 section 3:
 	// PPI is the six-bit DSCP; ignore the two received spare bits.
 	return i.Payload[1] & 0x3f, nil
 }
 
 // DownlinkDataServiceInformationFields carries independently optional PPI, QFI and
-// packet size. TS 29.244 V20.1.0 clause 8.2.27.
+// packet size. TS 29.244 V20.2.0 clause 8.2.27.
 type DownlinkDataServiceInformationFields struct {
 	// Flags contains the presence and option bits.
 	Flags uint8
@@ -127,27 +127,28 @@ func (f *DownlinkDataServiceInformationFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = DownlinkDataServiceInformationFields{}
+	var tmp DownlinkDataServiceInformationFields
 	if len(b) < 1 {
 		return io.ErrUnexpectedEOF
 	}
-	f.Flags = b[0] & 7
-	if len(b) < f.MarshalLen() {
+	tmp.Flags = b[0] & 7
+	if len(b) < tmp.MarshalLen() {
 		return io.ErrUnexpectedEOF
 	}
 	o := 1
-	if f.Flags&1 != 0 {
-		// TS 29.244 V20.1.0 clause 8.2.27 and RFC 2474 section 3: six-bit DSCP.
-		f.PagingPolicyIndication = b[o] & 0x3f
+	if tmp.Flags&1 != 0 {
+		// TS 29.244 V20.2.0 clause 8.2.27 and RFC 2474 section 3: six-bit DSCP.
+		tmp.PagingPolicyIndication = b[o] & 0x3f
 		o++
 	}
-	if f.Flags&2 != 0 {
-		f.QFI = b[o] & 0x3f
+	if tmp.Flags&2 != 0 {
+		tmp.QFI = b[o] & 0x3f
 		o++
 	}
-	if f.Flags&4 != 0 {
-		f.DLDataPacketsSize = binary.BigEndian.Uint16(b[o : o+2])
+	if tmp.Flags&4 != 0 {
+		tmp.DLDataPacketsSize = binary.BigEndian.Uint16(b[o : o+2])
 	}
+	*f = tmp
 	return nil
 }
 
@@ -189,12 +190,12 @@ func (f *DownlinkDataServiceInformationFields) MarshalTo(b []byte) error {
 	if f.Flags&1 == 0 && f.PagingPolicyIndication != 0 || f.Flags&2 == 0 && f.QFI != 0 || f.Flags&4 == 0 && f.DLDataPacketsSize != 0 {
 		return ErrInvalidValue
 	}
-	// TS 29.244 V20.1.0 clause 8.2.27 and RFC 2474 section 3: six-bit DSCP.
+	// TS 29.244 V20.2.0 clause 8.2.27 and RFC 2474 section 3: six-bit DSCP.
 	if f.Flags&^uint8(7) != 0 || f.PagingPolicyIndication > 63 || f.QFI > 63 {
 		return ErrInvalidValue
 	}
 	if len(b) < f.MarshalLen() {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 	b[0] = f.Flags
 	o := 1

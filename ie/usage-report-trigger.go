@@ -9,8 +9,15 @@ import (
 )
 
 // NewUsageReportTrigger creates a new UsageReportTrigger IE.
-func NewUsageReportTrigger(triggerOctets ...uint8) *IE {
-	return New(UsageReportTrigger, triggerOctets)
+// TS 29.244 V20.2.0 clause 8.2.41.
+func NewUsageReportTrigger(flags ...uint8) *IE {
+	if len(flags) > 3 || !addedAnyBit(flags) || len(flags) == 3 && flags[2]&^0x3f != 0 {
+		return newInvalidIE(UsageReportTrigger, ErrInvalidValue)
+	}
+	if len(flags) == 1 {
+		return New(UsageReportTrigger, []byte{flags[0], 0})
+	}
+	return New(UsageReportTrigger, flags)
 }
 
 // UsageReportTrigger returns UsageReportTrigger in []byte if the type of IE matches.

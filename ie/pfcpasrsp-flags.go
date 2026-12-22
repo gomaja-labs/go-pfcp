@@ -5,6 +5,7 @@
 package ie
 
 // NewPFCPASRspFlags creates a new PFCPASRspFlags IE.
+// TS 29.244 V20.2.0 clause 8.2.134.
 func NewPFCPASRspFlags(flag uint8) *IE {
 	return newUint8ValIE(PFCPASRspFlags, flag)
 }
@@ -19,7 +20,7 @@ func (i *IE) PFCPASRspFlags() (uint8, error) {
 		return 0, &InvalidTypeError{Type: i.Type}
 	}
 
-	return i.ValueAsUint8()
+	return i.valueAsUint8Masked(0x03)
 }
 
 // HasPSREI reports whether an IE has PSREI bit.

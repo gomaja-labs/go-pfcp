@@ -5,19 +5,21 @@
 package ie
 
 // NewCumulativeRateRatioThreshold creates a new CumulativeRateRatioThreshold IE.
-func NewCumulativeRateRatioThreshold(threshold uint32) *IE {
-	return newUint32ValIE(CumulativeRateRatioThreshold, threshold)
+// TS 29.244 V20.2.0 clause 8.2.148.
+func NewCumulativeRateRatioThreshold(threshold int32) *IE {
+	return newUint32ValIE(CumulativeRateRatioThreshold, uint32(threshold))
 }
 
-// CumulativeRateRatioThreshold returns CumulativeRateRatioThreshold in uint32 if the type of IE matches.
-func (i *IE) CumulativeRateRatioThreshold() (uint32, error) {
+// CumulativeRateRatioThreshold returns CumulativeRateRatioThreshold in int32 if the type of IE matches.
+func (i *IE) CumulativeRateRatioThreshold() (int32, error) {
 	if i == nil {
 		return 0, ErrIENotFound
 	}
 
 	switch i.Type {
 	case CumulativeRateRatioThreshold:
-		return i.ValueAsUint32()
+		v, err := i.ValueAsUint32()
+		return int32(v), err
 	default:
 		return 0, &InvalidTypeError{Type: i.Type}
 	}

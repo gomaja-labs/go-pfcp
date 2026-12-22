@@ -5,7 +5,11 @@
 package ie
 
 // NewRQI creates a new RQI IE.
+// TS 29.244 V20.2.0 clause 8.2.88.
 func NewRQI(rqi uint8) *IE {
+	if rqi > 1 {
+		return newInvalidIE(RQI, ErrInvalidValue)
+	}
 	return newUint8ValIE(RQI, rqi)
 }
 
@@ -17,7 +21,7 @@ func (i *IE) RQI() (uint8, error) {
 
 	switch i.Type {
 	case RQI:
-		return i.ValueAsUint8()
+		return i.valueAsUint8Masked(0x01)
 	default:
 		return 0, &InvalidTypeError{Type: i.Type}
 	}

@@ -5,7 +5,7 @@ import (
 	"net/netip"
 )
 
-// MappedN6IPAddress flags and values, TS 29.244 V20.1.0 clause 8.2.242.
+// MappedN6IPAddress flags and values, TS 29.244 V20.2.0 clause 8.2.242.
 const (
 	// MappedN6IPAddressCHV4 selects CHV4.
 	MappedN6IPAddressCHV4 uint8 = 1
@@ -14,13 +14,13 @@ const (
 )
 
 // NewMappedN6IPAddress creates a Mapped N6 IP Address IE.
-// TS 29.244 V20.1.0 clause 8.2.242.
+// TS 29.244 V20.2.0 clause 8.2.242.
 func NewMappedN6IPAddress(flags uint8, ipv4Address netip.Addr) *IE {
 	return recentFieldsIE(MappedN6IPAddress, NewMappedN6IPAddressFields(flags, ipv4Address))
 }
 
 // MappedN6IPAddress returns the Mapped N6 IP Address fields.
-// TS 29.244 V20.1.0 clause 8.2.242.
+// TS 29.244 V20.2.0 clause 8.2.242.
 func (i *IE) MappedN6IPAddress() (*MappedN6IPAddressFields, error) {
 	b, err := recentIEPayload(i, MappedN6IPAddress, 1, false)
 	if err != nil {
@@ -33,7 +33,7 @@ func (i *IE) MappedN6IPAddress() (*MappedN6IPAddressFields, error) {
 	return f, nil
 }
 
-// MappedN6IPAddressFields models TS 29.244 V20.1.0 clause 8.2.242.
+// MappedN6IPAddressFields models TS 29.244 V20.2.0 clause 8.2.242.
 // Flags select optional fields; nonzero values for absent fields are rejected.
 type MappedN6IPAddressFields struct {
 	// Flags contains the presence and option bits.
@@ -102,7 +102,7 @@ func (f *MappedN6IPAddressFields) MarshalTo(b []byte) error {
 		return err
 	}
 	if len(b) < f.MarshalLen() {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 	b[0] = f.Flags
 	offset := 1
@@ -118,17 +118,21 @@ func (f *MappedN6IPAddressFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = MappedN6IPAddressFields{}
+	var tmp MappedN6IPAddressFields
 	if len(b) < 1 {
 		return io.ErrUnexpectedEOF
 	}
-	f.Flags = b[0] & 3
+	tmp.Flags = b[0] & 3
 	offset := 1
-	if f.Flags&2 != 0 {
+	if tmp.Flags&2 != 0 {
 		if len(b)-offset < 4 {
 			return io.ErrUnexpectedEOF
 		}
-		f.IPv4Address, _ = netip.AddrFromSlice(b[offset : offset+4])
+		tmp.IPv4Address, _ = netip.AddrFromSlice(b[offset : offset+4])
 	}
-	return f.validate()
+	if err := tmp.validate(); err != nil {
+		return err
+	}
+	*f = tmp
+	return nil
 }

@@ -61,6 +61,8 @@ func TestAPIRegistry(t *testing.T) {
 
 func constructorArgument(typ reflect.Type, name string) reflect.Value {
 	switch typ {
+	case reflect.TypeFor[ie.DomainNameAndProtocol]():
+		return reflect.ValueOf(ie.DomainNameAndProtocol{DomainName: "a", DomainNameProtocol: "b"})
 	case reflect.TypeFor[identity.PLMN]():
 		return reflect.ValueOf(identity.PLMN{MCC: "001", MNC: "01"})
 	case reflect.TypeFor[[3]byte]():
@@ -113,6 +115,8 @@ func constructorArgument(typ reflect.Type, name string) reflect.Value {
 			value = "192.0.2.1"
 		case "v6", "ipv6":
 			value = "2001:db8::1"
+		case "apn":
+			value = "abc.example"
 		case "mcc":
 			value = "001"
 		case "mnc":
@@ -135,6 +139,9 @@ func constructorArgument(typ reflect.Type, name string) reflect.Value {
 		value := uint64(1)
 		if name == "flags" {
 			value = 255
+		}
+		if name == "ctag" || name == "stag" {
+			value = 0x070001
 		}
 		if name == "desc" {
 			value = 0xff00
@@ -183,6 +190,7 @@ func registerConstructorFlagFixture(fn any, args func(uint8) []any) bool {
 }
 
 var constructorComparers = cmp.Options{
+	cmp.AllowUnexported(ie.MACAddressesDetectedFields{}, ie.MACAddressesRemovedFields{}),
 	cmp.Comparer(func(a, b net.IP) bool { return a.Equal(b) }),
 	cmp.Comparer(func(a, b netip.Addr) bool { return a == b }),
 }
@@ -212,6 +220,9 @@ func constructorArguments(entry constructorEntry) []reflect.Value {
 		if name == "recoveryTimestamp" {
 			args[k] = reflect.Zero(args[k].Type())
 		}
+		if name == "typ" && (fn.Pointer() == reflect.ValueOf(ie.NewHeaderEnrichment).Pointer() || fn.Pointer() == reflect.ValueOf(ie.NewHeaderEnrichmentFields).Pointer()) {
+			args[k].SetUint(0)
+		}
 		if name == "chid" {
 			args[k].SetUint(0)
 		}
@@ -225,6 +236,25 @@ func constructorArguments(entry constructorEntry) []reflect.Value {
 		}
 		if name == "flags" {
 			switch fn.Pointer() {
+			case reflect.ValueOf(ie.NewReportType).Pointer(), reflect.ValueOf(ie.NewPFCPSMReqFlags).Pointer(), reflect.ValueOf(ie.NewNodeReportType).Pointer():
+				args[k].SetUint(1)
+			case reflect.ValueOf(ie.NewUsageReportTrigger).Pointer(), reflect.ValueOf(ie.NewReportingTriggers).Pointer():
+				args[k] = reflect.ValueOf([]uint8{1, 2})
+			case reflect.ValueOf(ie.NewVolumeQuota).Pointer(),
+				reflect.ValueOf(ie.NewVolumeQuotaFields).Pointer(),
+				reflect.ValueOf(ie.NewVolumeThreshold).Pointer(),
+				reflect.ValueOf(ie.NewVolumeThresholdFields).Pointer(),
+				reflect.ValueOf(ie.NewSubsequentVolumeThreshold).Pointer(),
+				reflect.ValueOf(ie.NewSubsequentVolumeThresholdFields).Pointer(),
+				reflect.ValueOf(ie.NewSubsequentVolumeQuota).Pointer(),
+				reflect.ValueOf(ie.NewSubsequentVolumeQuotaFields).Pointer(),
+				reflect.ValueOf(ie.NewPacketDelayThresholds).Pointer(),
+				reflect.ValueOf(ie.NewPacketDelayThresholdsFields).Pointer():
+				args[k].SetUint(7)
+			case reflect.ValueOf(ie.NewVolumeMeasurement).Pointer(), reflect.ValueOf(ie.NewVolumeMeasurementFields).Pointer():
+				args[k].SetUint(63)
+			case reflect.ValueOf(ie.NewNumberOfUEIPAddresses).Pointer(), reflect.ValueOf(ie.NewNumberOfUEIPAddressesFields).Pointer():
+				args[k].SetUint(3)
 			case reflect.ValueOf(ie.NewRemoteGTPUPeer).Pointer(), reflect.ValueOf(ie.NewRemoteGTPUPeerFields).Pointer():
 				args[k].SetUint(15)
 			case reflect.ValueOf(ie.NewCTAG).Pointer(), reflect.ValueOf(ie.NewCTAGFields).Pointer(), reflect.ValueOf(ie.NewSTAG).Pointer(), reflect.ValueOf(ie.NewSTAGFields).Pointer():
@@ -375,16 +405,16 @@ func TestFlagDrivenConstructorRoundTrips(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			fn := reflect.ValueOf(entry.fn)
 			for flags := 0; flags < 256; flags++ {
-				// TS 29.244 V20.1.0 clauses 8.2.13, 8.2.16, 8.2.44,
+				// TS 29.244 V20.2.0 clauses 8.2.13, 8.2.16, 8.2.44,
 				// 8.2.50, 8.2.63 and 8.2.86 require a nonzero presence mask.
 				switch name {
-				case "NewVolumeThresholdFields", "NewSubsequentVolumeThresholdFields", "NewVolumeQuotaFields", "NewSubsequentVolumeQuotaFields":
-					if flags&7 == 0 {
+				case "NewVolumeThresholdFields", "NewSubsequentVolumeThresholdFields", "NewVolumeQuotaFields", "NewSubsequentVolumeQuotaFields", "NewPacketDelayThresholdsFields":
+					if flags == 0 || flags > 7 {
 						excluded++
 						continue
 					}
 				case "NewVolumeMeasurementFields":
-					if flags&63 == 0 {
+					if flags == 0 || flags > 63 {
 						excluded++
 						continue
 					}
@@ -393,7 +423,7 @@ func TestFlagDrivenConstructorRoundTrips(t *testing.T) {
 						excluded++
 						continue
 					}
-				case "NewDLFlowLevelMarkingFields":
+				case "NewDLFlowLevelMarkingFields", "NewNumberOfUEIPAddressesFields":
 					if flags&^3 != 0 {
 						excluded++
 						continue
@@ -420,7 +450,7 @@ func TestFlagDrivenConstructorRoundTrips(t *testing.T) {
 						continue
 					}
 				case "NewUEIPAddressFields":
-					// TS 29.244 V20.1.0 clause 8.2.62: prefix flags need V6/CHV6 and exclude each other.
+					// TS 29.244 V20.2.0 clause 8.2.62: prefix flags need V6/CHV6 and exclude each other.
 					if flags&128 != 0 || flags&0x12 == 0x12 || flags&0x21 == 0x21 || flags&0x48 != 0 && flags&0x21 == 0 || flags&0x48 == 0x48 {
 						excluded++
 						continue
@@ -476,6 +506,8 @@ func TestFlagDrivenConstructorRoundTrips(t *testing.T) {
 				// to the wire encoding. Keep them zero when comparing fields.
 				var masks map[string]int
 				switch name {
+				case "NewVolumeThresholdFields", "NewSubsequentVolumeThresholdFields", "NewVolumeQuotaFields", "NewSubsequentVolumeQuotaFields", "NewVolumeMeasurementFields":
+					masks = map[string]int{"tvol": 1, "uvol": 2, "dvol": 4, "tpkt": 8, "upkt": 16, "dpkt": 32}
 				case "NewDLFlowLevelMarkingFields":
 					masks = map[string]int{"ttc": 1, "sci": 2}
 				case "NewCTAGFields", "NewSTAGFields":

@@ -1,6 +1,7 @@
 package ie
 
 import (
+	"io"
 	"time"
 )
 
@@ -15,7 +16,7 @@ const (
 )
 
 // ThresholdsFields is the structured value of Thresholds.
-// TS 29.244 V20.1.0 clause 8.2.196.
+// TS 29.244 V20.2.0 clause 8.2.196.
 type ThresholdsFields struct {
 	// Flags contains the presence and option bits.
 	Flags ThresholdFlags
@@ -26,14 +27,14 @@ type ThresholdsFields struct {
 }
 
 // NewThresholds creates a Thresholds IE from its fields.
-// TS 29.244 V20.1.0 clause 8.2.196.
+// TS 29.244 V20.2.0 clause 8.2.196.
 func NewThresholds(fields ThresholdsFields) *IE {
 	b, err := fields.Marshal()
 	return addedFieldsIE(Thresholds, b, err)
 }
 
 // Thresholds returns the structured Thresholds value.
-// TS 29.244 V20.1.0 clauses 8.2.196 and 8.1.2.
+// TS 29.244 V20.2.0 clauses 8.2.196 and 8.1.2.
 func (i *IE) Thresholds() (*ThresholdsFields, error) {
 	b, err := addedValuePayload(i, Thresholds, 1, false)
 	if err != nil {
@@ -47,7 +48,7 @@ func (i *IE) Thresholds() (*ThresholdsFields, error) {
 }
 
 // ParseThresholdsFields decodes the known fields; unknown extension octets are ignored.
-// TS 29.244 V20.1.0 clauses 8.2.196 and 8.1.2.
+// TS 29.244 V20.2.0 clauses 8.2.196 and 8.1.2.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseThresholdsFields(b []byte) (*ThresholdsFields, error) {
 	f := &ThresholdsFields{}
@@ -57,33 +58,35 @@ func ParseThresholdsFields(b []byte) (*ThresholdsFields, error) {
 	return f, nil
 }
 
-// UnmarshalBinary decodes Thresholds and resets previously decoded fields.
+// UnmarshalBinary replaces the fields only after successful decoding.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func (f *ThresholdsFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = ThresholdsFields{}
+	var tmp ThresholdsFields
 	r := &addedReader{b: b}
-	f.Flags = ThresholdFlags(r.u8() & 3)
-	if f.Flags&ThresholdRTT != 0 {
-		f.RTT = time.Duration(r.u16()) * time.Millisecond
+	tmp.Flags = ThresholdFlags(r.u8() & 3)
+	if tmp.Flags&ThresholdRTT != 0 {
+		tmp.RTT = time.Duration(r.u16()) * time.Millisecond
 	}
-	if f.Flags&ThresholdPLR != 0 {
-		f.PacketLossRate = r.u8()
-		if f.PacketLossRate > 100 {
-			f.PacketLossRate = 0
+	if tmp.Flags&ThresholdPLR != 0 {
+		tmp.PacketLossRate = r.u8()
+		if tmp.PacketLossRate > 100 {
+			tmp.PacketLossRate = 0
 		}
 	}
 	if r.err != nil {
 		return r.err
 	}
 
-	if !f.valid() {
+	if !tmp.valid() {
 		return ErrInvalidValue
 	}
+	*f = tmp
 	return nil
 }
+
 func (f *ThresholdsFields) valid() bool {
 	return f.Flags >= 1 && f.Flags <= 3 && durationFits(f.RTT, time.Millisecond, 65535) && f.PacketLossRate <= 100 && (f.Flags&ThresholdRTT != 0 || f.RTT == 0) && (f.Flags&ThresholdPLR != 0 || f.PacketLossRate == 0)
 }
@@ -96,24 +99,47 @@ func (f *ThresholdsFields) Marshal() ([]byte, error) {
 	if !f.valid() {
 		return nil, ErrInvalidValue
 	}
-	b := []byte{byte(f.Flags)}
+	return f.appendTo(make([]byte, 0, f.MarshalLen())), nil
+}
+
+// MarshalLen returns the encoded size without encoding the fields.
+func (f *ThresholdsFields) MarshalLen() int {
+	if f == nil {
+		return 0
+	}
+	n := 1
+	if f.Flags&ThresholdRTT != 0 {
+		n += 2
+	}
+	if f.Flags&ThresholdPLR != 0 {
+		n++
+	}
+	return n
+}
+
+// MarshalTo writes the fields to b.
+func (f *ThresholdsFields) MarshalTo(b []byte) error {
+	if f == nil {
+		return ErrIENotFound
+	}
+	if !f.valid() {
+		return ErrInvalidValue
+	}
+	n := f.MarshalLen()
+	if len(b) < n {
+		return io.ErrShortBuffer
+	}
+	f.appendTo(b[:0:n])
+	return nil
+}
+
+func (f *ThresholdsFields) appendTo(b []byte) []byte {
+	b = append(b, byte(f.Flags))
 	if f.Flags&ThresholdRTT != 0 {
 		b = addedPut16(b, uint16(f.RTT/time.Millisecond))
 	}
 	if f.Flags&ThresholdPLR != 0 {
 		b = append(b, f.PacketLossRate)
 	}
-	if len(b) > 65535 {
-		return nil, ErrInvalidValue
-	}
-	return b, nil
-}
-
-// MarshalLen returns the encoded value length, or zero for nil or invalid fields.
-func (f *ThresholdsFields) MarshalLen() int { b, _ := f.Marshal(); return len(b) }
-
-// MarshalTo writes the encoded fields to b, rejecting an undersized buffer.
-func (f *ThresholdsFields) MarshalTo(b []byte) error {
-	wire, err := f.Marshal()
-	return addedCopyTo(b, wire, err)
+	return b
 }

@@ -4,7 +4,7 @@
 
 package ie
 
-// TS 29.244 V20.1.0 clause 8.2.158.
+// TS 29.244 V20.2.0 clause 8.2.158.
 
 import (
 	"io"
@@ -163,54 +163,55 @@ func ParseLinkSpecificMultipathIPAddressFields(b []byte) (*LinkSpecificMultipath
 	return f, nil
 }
 
-// UnmarshalBinary parses b into IE.
+// UnmarshalBinary replaces the fields only after successful decoding.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func (f *LinkSpecificMultipathIPAddressFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = LinkSpecificMultipathIPAddressFields{}
+	var tmp LinkSpecificMultipathIPAddressFields
 
 	l := len(b)
 	if l < 1 {
 		return io.ErrUnexpectedEOF
 	}
 
-	// TS 29.244 V20.1.0 clause 8.1.2: ignore spare bits.
-	f.Flags = b[0] & 15
+	// TS 29.244 V20.2.0 clause 8.1.2: ignore spare bits.
+	tmp.Flags = b[0] & 15
 	offset := 1
 
-	if f.HasIPv4() {
+	if tmp.HasIPv4() {
 		if l < offset+4 {
 			return io.ErrUnexpectedEOF
 		}
-		f.UELinkSpecificIPv4AddressFor3GPPAccess = net.IP(b[offset : offset+4])
+		tmp.UELinkSpecificIPv4AddressFor3GPPAccess = net.IP(b[offset : offset+4])
 		offset += 4
 	}
 
-	if f.HasIPv6() {
+	if tmp.HasIPv6() {
 		if l < offset+16 {
 			return io.ErrUnexpectedEOF
 		}
-		f.UELinkSpecificIPv6AddressFor3GPPAccess = net.IP(b[offset : offset+16])
+		tmp.UELinkSpecificIPv6AddressFor3GPPAccess = net.IP(b[offset : offset+16])
 		offset += 16
 	}
 
-	if f.HasNV4() {
+	if tmp.HasNV4() {
 		if l < offset+4 {
 			return io.ErrUnexpectedEOF
 		}
-		f.UELinkSpecificIPv4AddressForNon3GPPAccess = net.IP(b[offset : offset+4])
+		tmp.UELinkSpecificIPv4AddressForNon3GPPAccess = net.IP(b[offset : offset+4])
 		offset += 4
 	}
 
-	if f.HasNV6() {
+	if tmp.HasNV6() {
 		if l < offset+16 {
 			return io.ErrUnexpectedEOF
 		}
-		f.UELinkSpecificIPv6AddressForNon3GPPAccess = net.IP(b[offset : offset+16])
+		tmp.UELinkSpecificIPv6AddressForNon3GPPAccess = net.IP(b[offset : offset+16])
 	}
 
+	*f = tmp
 	return nil
 }
 
@@ -227,12 +228,12 @@ func (f *LinkSpecificMultipathIPAddressFields) Marshal() ([]byte, error) {
 	return b, nil
 }
 
-// MarshalTo puts the byte sequence in the byte array given as b.
+// MarshalTo writes the encoded fields to b.
 func (f *LinkSpecificMultipathIPAddressFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	// TS 29.244 V20.1.0 clause 8.2.158: validate address presence and family.
+	// TS 29.244 V20.2.0 clause 8.2.158: validate address presence and family.
 	if f.Flags&^uint8(15) != 0 || !ipv4FieldValid(f.UELinkSpecificIPv4AddressFor3GPPAccess, f.HasIPv4()) || !ipv6FieldValid(f.UELinkSpecificIPv6AddressFor3GPPAccess, f.HasIPv6()) || !ipv4FieldValid(f.UELinkSpecificIPv4AddressForNon3GPPAccess, f.HasNV4()) || !ipv6FieldValid(f.UELinkSpecificIPv6AddressForNon3GPPAccess, f.HasNV6()) {
 		return ErrInvalidValue
 	}
@@ -240,12 +241,12 @@ func (f *LinkSpecificMultipathIPAddressFields) MarshalTo(b []byte) error {
 		return ErrInvalidLength
 	}
 	if len(b) < f.MarshalLen() {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 
 	l := len(b)
 	if l < 1 {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 
 	b[0] = f.Flags
@@ -253,7 +254,7 @@ func (f *LinkSpecificMultipathIPAddressFields) MarshalTo(b []byte) error {
 
 	if f.HasIPv4() {
 		if l < offset+4 {
-			return io.ErrUnexpectedEOF
+			return io.ErrShortBuffer
 		}
 		copy(b[offset:offset+4], f.UELinkSpecificIPv4AddressFor3GPPAccess.To4())
 		offset += 4
@@ -261,7 +262,7 @@ func (f *LinkSpecificMultipathIPAddressFields) MarshalTo(b []byte) error {
 
 	if f.HasIPv6() {
 		if l < offset+16 {
-			return io.ErrUnexpectedEOF
+			return io.ErrShortBuffer
 		}
 		copy(b[offset:offset+16], f.UELinkSpecificIPv6AddressFor3GPPAccess.To16())
 		offset += 16
@@ -269,7 +270,7 @@ func (f *LinkSpecificMultipathIPAddressFields) MarshalTo(b []byte) error {
 
 	if f.HasNV4() {
 		if l < offset+4 {
-			return io.ErrUnexpectedEOF
+			return io.ErrShortBuffer
 		}
 		copy(b[offset:offset+4], f.UELinkSpecificIPv4AddressForNon3GPPAccess.To4())
 		offset += 4
@@ -277,7 +278,7 @@ func (f *LinkSpecificMultipathIPAddressFields) MarshalTo(b []byte) error {
 
 	if f.HasNV6() {
 		if l < offset+16 {
-			return io.ErrUnexpectedEOF
+			return io.ErrShortBuffer
 		}
 		copy(b[offset:offset+16], f.UELinkSpecificIPv6AddressForNon3GPPAccess.To16())
 	}

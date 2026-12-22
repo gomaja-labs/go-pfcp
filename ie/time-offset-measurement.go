@@ -11,7 +11,7 @@ import (
 )
 
 // NewTimeOffsetMeasurement creates a TimeOffsetMeasurement IE from any signed nanosecond duration.
-// TS 29.244 V20.1.0 clause 8.2.149: signed64 nanoseconds, including negative offsets.
+// TS 29.244 V20.2.0 clause 8.2.149: signed64 nanoseconds, including negative offsets.
 func NewTimeOffsetMeasurement(measurement time.Duration) *IE {
 	return newUint64ValIE(TimeOffsetMeasurement, uint64(measurement.Nanoseconds()))
 }
@@ -22,12 +22,11 @@ func (i *IE) TimeOffsetMeasurement() (time.Duration, error) {
 		return 0, ErrIENotFound
 	}
 
-	if len(i.Payload) < 8 {
-		return 0, io.ErrUnexpectedEOF
-	}
-
 	switch i.Type {
 	case TimeOffsetMeasurement:
+		if len(i.Payload) < 8 {
+			return 0, io.ErrUnexpectedEOF
+		}
 		return time.Duration(binary.BigEndian.Uint64(i.Payload[0:8])), nil
 	default:
 		return 0, &InvalidTypeError{Type: i.Type}

@@ -4,7 +4,7 @@ import (
 	"io"
 )
 
-// SCONEThroughputAdvice flags and values, TS 29.244 V20.1.0 clause 8.2.286.
+// SCONEThroughputAdvice flags and values, TS 29.244 V20.2.0 clause 8.2.286.
 const (
 	// SCONEThroughputAdviceULSI selects ULSI.
 	SCONEThroughputAdviceULSI uint8 = 1
@@ -13,13 +13,13 @@ const (
 )
 
 // NewSCONEThroughputAdvice creates a SCONE Throughput Advice IE.
-// TS 29.244 V20.1.0 clause 8.2.286.
+// TS 29.244 V20.2.0 clause 8.2.286.
 func NewSCONEThroughputAdvice(flags uint8, uplinkThroughputAdvice uint32, downlinkThroughputAdvice uint32) *IE {
 	return recentFieldsIE(SCONEThroughputAdvice, NewSCONEThroughputAdviceFields(flags, uplinkThroughputAdvice, downlinkThroughputAdvice))
 }
 
 // SCONEThroughputAdvice returns the SCONE Throughput Advice fields.
-// TS 29.244 V20.1.0 clause 8.2.286.
+// TS 29.244 V20.2.0 clause 8.2.286.
 func (i *IE) SCONEThroughputAdvice() (*SCONEThroughputAdviceFields, error) {
 	b, err := recentIEPayload(i, SCONEThroughputAdvice, 1, false)
 	if err != nil {
@@ -32,7 +32,7 @@ func (i *IE) SCONEThroughputAdvice() (*SCONEThroughputAdviceFields, error) {
 	return f, nil
 }
 
-// SCONEThroughputAdviceFields models TS 29.244 V20.1.0 clause 8.2.286.
+// SCONEThroughputAdviceFields models TS 29.244 V20.2.0 clause 8.2.286.
 // Flags select optional fields; nonzero values for absent fields are rejected.
 // Rates are integer kilobits per second (1000 bits/s).
 type SCONEThroughputAdviceFields struct {
@@ -107,7 +107,7 @@ func (f *SCONEThroughputAdviceFields) MarshalTo(b []byte) error {
 		return err
 	}
 	if len(b) < f.MarshalLen() {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 	b[0] = f.Flags
 	offset := 1
@@ -127,24 +127,28 @@ func (f *SCONEThroughputAdviceFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = SCONEThroughputAdviceFields{}
+	var tmp SCONEThroughputAdviceFields
 	if len(b) < 1 {
 		return io.ErrUnexpectedEOF
 	}
-	f.Flags = b[0] & 3
+	tmp.Flags = b[0] & 3
 	offset := 1
-	if f.Flags&1 != 0 {
+	if tmp.Flags&1 != 0 {
 		if len(b)-offset < 4 {
 			return io.ErrUnexpectedEOF
 		}
-		f.UplinkThroughputAdvice = uint32(recentUint(b[offset : offset+4]))
+		tmp.UplinkThroughputAdvice = uint32(recentUint(b[offset : offset+4]))
 		offset += 4
 	}
-	if f.Flags&2 != 0 {
+	if tmp.Flags&2 != 0 {
 		if len(b)-offset < 4 {
 			return io.ErrUnexpectedEOF
 		}
-		f.DownlinkThroughputAdvice = uint32(recentUint(b[offset : offset+4]))
+		tmp.DownlinkThroughputAdvice = uint32(recentUint(b[offset : offset+4]))
 	}
-	return f.validate()
+	if err := tmp.validate(); err != nil {
+		return err
+	}
+	*f = tmp
+	return nil
 }

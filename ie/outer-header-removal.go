@@ -7,8 +7,20 @@ package ie
 import "io"
 
 // NewOuterHeaderRemoval creates a new OuterHeaderRemoval IE.
-func NewOuterHeaderRemoval(desc, ext uint8) *IE {
-	return newUint16ValIE(OuterHeaderRemoval, uint16(desc)<<8|uint16(ext))
+// TS 29.244 V20.2.0 clause 8.2.64.
+func NewOuterHeaderRemoval(desc uint8) *IE {
+	if desc > 8 {
+		return newInvalidIE(OuterHeaderRemoval, ErrInvalidValue)
+	}
+	return newUint8ValIE(OuterHeaderRemoval, desc)
+}
+
+// NewOuterHeaderRemovalWithExtHeaderDeletion includes the optional deletion octet.
+func NewOuterHeaderRemovalWithExtHeaderDeletion(desc, ext uint8) *IE {
+	if desc > 8 || ext&^1 != 0 {
+		return newInvalidIE(OuterHeaderRemoval, ErrInvalidValue)
+	}
+	return New(OuterHeaderRemoval, []byte{desc, ext})
 }
 
 // OuterHeaderRemoval returns OuterHeaderRemoval in []byte if the type of IE matches.
@@ -17,9 +29,6 @@ func (i *IE) OuterHeaderRemoval() ([]byte, error) {
 		return nil, ErrIENotFound
 	}
 
-	// The size of the OuterHeaderRemoval IE was one octet in 3GPP TS 29.244 up to V15.3.0,
-	// but it has been changed to two octets since V15.4.0.
-	// For backward compatibility, one octet is also accepted.
 	switch i.Type {
 	case OuterHeaderRemoval:
 		if len(i.Payload) < 1 {
@@ -43,11 +52,16 @@ func (i *IE) OuterHeaderRemovalDescription() (uint8, error) {
 		return 0, err
 	}
 
+	// TS 29.244 V20.2.0 clause 8.2.64, Note 7.
+	if v[0] > 8 {
+		return 0, &DecodeError{Type: OuterHeaderRemoval, Err: ErrInvalidValue}
+	}
 	return v[0], nil
 }
 
-// GTPUExtensionHeaderDeletion returns GTPUExtensionHeaderDeletion in uint8 if the type of IE matches.
-func (i *IE) GTPUExtensionHeaderDeletion() (uint8, error) {
+// GTPExtensionHeaderDeletion returns the deletion bit, or ErrIENotFound
+// when the optional octet is absent.
+func (i *IE) GTPExtensionHeaderDeletion() (uint8, error) {
 	if i == nil {
 		return 0, ErrIENotFound
 	}
@@ -57,11 +71,8 @@ func (i *IE) GTPUExtensionHeaderDeletion() (uint8, error) {
 		return 0, err
 	}
 
-	// If the size of the payload is less than two octets because the original was formatted before
-	// 3GPP TS 29.244 V15.3.0, 0 is returned as GTPUExtensionHeaderDeletion.
 	if len(v) < 2 {
-		return 0, io.ErrUnexpectedEOF
+		return 0, ErrIENotFound
 	}
-
-	return v[1], nil
+	return v[1] & 1, nil
 }

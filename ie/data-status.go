@@ -5,6 +5,7 @@
 package ie
 
 // NewDataStatus creates a new DataStatus IE.
+// TS 29.244 V20.2.0 clause 8.2.179.
 func NewDataStatus(flag uint8) *IE {
 	return newUint8ValIE(DataStatus, flag)
 }
@@ -17,7 +18,7 @@ func (i *IE) DataStatus() (uint8, error) {
 
 	switch i.Type {
 	case DataStatus:
-		return i.ValueAsUint8()
+		return i.valueAsUint8Masked(0x03)
 	default:
 		return 0, &InvalidTypeError{Type: i.Type}
 	}

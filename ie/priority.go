@@ -20,7 +20,10 @@ const (
 
 // NewPriority creates a new Priority IE.
 func NewPriority(priority uint8) *IE {
-	return newUint8ValIE(Priority, priority&0x0f)
+	if priority > 6 {
+		return newInvalidIE(Priority, ErrInvalidValue)
+	}
+	return newUint8ValIE(Priority, priority)
 }
 
 // Priority returns Priority in uint8 if the type of IE matches.
@@ -31,13 +34,13 @@ func (i *IE) Priority() (uint8, error) {
 
 	switch i.Type {
 	case Priority:
-		return i.ValueAsUint8()
+		return i.valueAsUint8Masked(0x0f)
 	default:
 		return 0, &InvalidTypeError{Type: i.Type}
 	}
 }
 
-// TS 29.244 V20.1.0 Table 8.2.127-1.
+// TS 29.244 V20.2.0 Table 8.2.127-1.
 const (
 	// PriorityPrimary selects Primary.
 	PriorityPrimary uint8 = 5

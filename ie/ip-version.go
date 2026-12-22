@@ -5,15 +5,12 @@
 package ie
 
 // NewIPVersion creates a new IPVersion IE.
+// TS 29.244 V20.2.0 clause 8.2.177.
 func NewIPVersion(v4, v6 bool) *IE {
-	i := New(IPVersion, make([]byte, 1))
-	if v4 {
-		i.Payload[0] |= 0x01
+	if !v4 && !v6 {
+		return newInvalidIE(IPVersion, ErrInvalidValue)
 	}
-	if v6 {
-		i.Payload[0] |= 0x02
-	}
-	return i
+	return newUint8ValIE(IPVersion, flagBit(v4, 1)|flagBit(v6, 2))
 }
 
 // IPVersion returns IPVersion in uint8 if the type of IE matches.
@@ -24,7 +21,7 @@ func (i *IE) IPVersion() (uint8, error) {
 
 	switch i.Type {
 	case IPVersion:
-		return i.ValueAsUint8()
+		return i.valueAsUint8Masked(0x03)
 	default:
 		return 0, &InvalidTypeError{Type: i.Type}
 	}

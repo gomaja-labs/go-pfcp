@@ -9,11 +9,11 @@ import (
 )
 
 // PMFControlInformationFields contains the PMF flags and the complete per-flow list.
-// TS 29.244 V20.1.0 clause 8.2.156.
+// TS 29.244 V20.2.0 clause 8.2.156.
 type PMFControlInformationFields struct {
 	// Flags contains the presence and option bits.
 	Flags uint8
-	// QFIs is the qf is.
+	// QFIs lists the six-bit flow identifiers selected by PQPM.
 	QFIs []uint8
 }
 
@@ -22,7 +22,7 @@ func NewPMFControlInformation(flags uint8, qfis ...uint8) *IE {
 	f := &PMFControlInformationFields{Flags: flags, QFIs: qfis}
 	b, err := f.Marshal()
 	if err != nil {
-		return newInvalidIE(PMFControlInformation, ErrInvalidValue)
+		return newInvalidFieldsIE(PMFControlInformation, err)
 	}
 	return New(PMFControlInformation, b)
 }
@@ -54,12 +54,12 @@ func (f *PMFControlInformationFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = PMFControlInformationFields{}
+	var tmp PMFControlInformationFields
 	if len(b) < 1 {
 		return io.ErrUnexpectedEOF
 	}
-	f.Flags = b[0] & 7
-	if f.Flags&4 != 0 {
+	tmp.Flags = b[0] & 7
+	if tmp.Flags&4 != 0 {
 		if len(b) < 2 {
 			return io.ErrUnexpectedEOF
 		}
@@ -67,12 +67,16 @@ func (f *PMFControlInformationFields) UnmarshalBinary(b []byte) error {
 		if len(b) < 2+n {
 			return io.ErrUnexpectedEOF
 		}
-		// TS 29.244 V20.1.0 clause 8.2.156: accept a received zero count.
-		f.QFIs = make([]uint8, n)
-		for k := range f.QFIs {
-			f.QFIs[k] = b[2+k] & 0x3f
+		// TS 29.244 V20.2.0 clause 8.2.156 requires QFIs with PQPM.
+		if n == 0 {
+			return ErrInvalidLength
+		}
+		tmp.QFIs = make([]uint8, n)
+		for k := range tmp.QFIs {
+			tmp.QFIs[k] = b[2+k] & 0x3f
 		}
 	}
+	*f = tmp
 	return nil
 }
 
@@ -119,7 +123,7 @@ func (f *PMFControlInformationFields) MarshalTo(b []byte) error {
 		}
 	}
 	if len(b) < f.MarshalLen() {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
 	b[0] = f.Flags
 	if f.Flags&4 != 0 {

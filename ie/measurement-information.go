@@ -5,7 +5,11 @@
 package ie
 
 // NewMeasurementInformation creates a new MeasurementInformation IE.
+// TS 29.244 V20.2.0 clause 8.2.68 assigns all eight bits, including CIAM.
 func NewMeasurementInformation(flags uint8) *IE {
+	if flags == 0 {
+		return newInvalidIE(MeasurementInformation, ErrInvalidValue)
+	}
 	return newUint8ValIE(MeasurementInformation, flags)
 }
 
@@ -88,13 +92,13 @@ func (i *IE) HasMBQE() bool {
 }
 
 // HasSSPOC reports whether the SSPOC flag is set.
-// TS 29.244 V20.1.0 clause 8.2.68, octet 5 bit 6.
+// TS 29.244 V20.2.0 clause 8.2.68, octet 5 bit 6.
 func (i *IE) HasSSPOC() bool { return payloadFlag(i, MeasurementInformation, 0, 0x20) }
 
 // HasASPOC reports whether the ASPOC flag is set.
-// TS 29.244 V20.1.0 clause 8.2.68, octet 5 bit 7.
+// TS 29.244 V20.2.0 clause 8.2.68, octet 5 bit 7.
 func (i *IE) HasASPOC() bool { return payloadFlag(i, MeasurementInformation, 0, 0x40) }
 
 // HasCIAM reports whether the CIAM flag is set.
-// TS 29.244 V20.1.0 clause 8.2.68, octet 5 bit 8.
+// TS 29.244 V20.2.0 clause 8.2.68, octet 5 bit 8.
 func (i *IE) HasCIAM() bool { return payloadFlag(i, MeasurementInformation, 0, 0x80) }

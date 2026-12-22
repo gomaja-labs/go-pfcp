@@ -5,8 +5,9 @@
 package ie
 
 // NewATSSSLLControlInformation creates a new ATSSSLLControlInformation IE.
-func NewATSSSLLControlInformation(lli uint8) *IE {
-	return newUint8ValIE(ATSSSLLControlInformation, lli&0x01)
+// TS 29.244 V20.2.0 clause 8.2.155.
+func NewATSSSLLControlInformation(lli bool) *IE {
+	return newUint8ValIE(ATSSSLLControlInformation, flagBit(lli, 1))
 }
 
 // ATSSSLLControlInformation returns ATSSSLLControlInformation in uint8 if the type of IE matches.
@@ -17,7 +18,7 @@ func (i *IE) ATSSSLLControlInformation() (uint8, error) {
 
 	switch i.Type {
 	case ATSSSLLControlInformation:
-		return i.ValueAsUint8()
+		return i.valueAsUint8Masked(0x01)
 	default:
 		return 0, &InvalidTypeError{Type: i.Type}
 	}

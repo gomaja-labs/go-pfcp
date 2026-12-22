@@ -1,7 +1,9 @@
 package ie
 
+import "io"
+
 // VendorSpecificNodeReportTypeFields is the structured value of Vendor-Specific Node Report Type.
-// TS 29.244 V20.1.0 clause 8.2.217.
+// TS 29.244 V20.2.0 clause 8.2.217.
 type VendorSpecificNodeReportTypeFields struct {
 	// EnterpriseID is the vendor enterprise identifier.
 	EnterpriseID uint16
@@ -10,14 +12,14 @@ type VendorSpecificNodeReportTypeFields struct {
 }
 
 // NewVendorSpecificNodeReportType creates a Vendor-Specific Node Report Type IE from its fields.
-// TS 29.244 V20.1.0 clause 8.2.217.
+// TS 29.244 V20.2.0 clause 8.2.217.
 func NewVendorSpecificNodeReportType(fields VendorSpecificNodeReportTypeFields) *IE {
 	b, err := fields.Marshal()
 	return addedFieldsIE(VendorSpecificNodeReportType, b, err)
 }
 
 // VendorSpecificNodeReportType returns the structured Vendor-Specific Node Report Type value.
-// TS 29.244 V20.1.0 clauses 8.2.217 and 8.1.2.
+// TS 29.244 V20.2.0 clauses 8.2.217 and 8.1.2.
 func (i *IE) VendorSpecificNodeReportType() (*VendorSpecificNodeReportTypeFields, error) {
 	b, err := addedValuePayload(i, VendorSpecificNodeReportType, 1, false)
 	if err != nil {
@@ -31,7 +33,7 @@ func (i *IE) VendorSpecificNodeReportType() (*VendorSpecificNodeReportTypeFields
 }
 
 // ParseVendorSpecificNodeReportTypeFields decodes the enterprise ID and the full vendor bitmask.
-// TS 29.244 V20.1.0 clauses 8.2.217 and 8.1.2.
+// TS 29.244 V20.2.0 clauses 8.2.217 and 8.1.2.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseVendorSpecificNodeReportTypeFields(b []byte) (*VendorSpecificNodeReportTypeFields, error) {
 	f := &VendorSpecificNodeReportTypeFields{}
@@ -41,27 +43,29 @@ func ParseVendorSpecificNodeReportTypeFields(b []byte) (*VendorSpecificNodeRepor
 	return f, nil
 }
 
-// UnmarshalBinary decodes Vendor-Specific Node Report Type and resets previously decoded fields.
+// UnmarshalBinary replaces the fields only after successful decoding.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func (f *VendorSpecificNodeReportTypeFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = VendorSpecificNodeReportTypeFields{}
+	var tmp VendorSpecificNodeReportTypeFields
 	r := &addedReader{b: b}
-	f.EnterpriseID = r.u16()
+	tmp.EnterpriseID = r.u16()
 	if r.err == nil {
-		f.ReportTypes = append([]byte(nil), r.take(len(b)-r.pos)...)
+		tmp.ReportTypes = append([]byte(nil), r.take(len(b)-r.pos)...)
 	}
 	if r.err != nil {
 		return r.err
 	}
 
-	if !f.valid() {
+	if !tmp.valid() {
 		return ErrInvalidValue
 	}
+	*f = tmp
 	return nil
 }
+
 func (f *VendorSpecificNodeReportTypeFields) valid() bool {
 	return len(f.ReportTypes) >= 1 && len(f.ReportTypes) <= 65533 && addedAnyBit(f.ReportTypes)
 }
@@ -74,21 +78,37 @@ func (f *VendorSpecificNodeReportTypeFields) Marshal() ([]byte, error) {
 	if !f.valid() {
 		return nil, ErrInvalidValue
 	}
-	b := addedPut16(nil, f.EnterpriseID)
-	b = append(b, f.ReportTypes...)
-	if len(b) > 65535 {
-		return nil, ErrInvalidValue
-	}
-	return b, nil
+	return f.appendTo(make([]byte, 0, f.MarshalLen())), nil
 }
 
-// MarshalLen returns the encoded value length, or zero for nil or invalid fields.
-func (f *VendorSpecificNodeReportTypeFields) MarshalLen() int { b, _ := f.Marshal(); return len(b) }
+// MarshalLen returns the encoded size without encoding the fields.
+func (f *VendorSpecificNodeReportTypeFields) MarshalLen() int {
+	if f == nil {
+		return 0
+	}
+	return 2 + len(f.ReportTypes)
+}
 
-// MarshalTo writes the encoded fields to b, rejecting an undersized buffer.
+// MarshalTo writes the fields to b.
 func (f *VendorSpecificNodeReportTypeFields) MarshalTo(b []byte) error {
-	wire, err := f.Marshal()
-	return addedCopyTo(b, wire, err)
+	if f == nil {
+		return ErrIENotFound
+	}
+	if !f.valid() {
+		return ErrInvalidValue
+	}
+	n := f.MarshalLen()
+	if len(b) < n {
+		return io.ErrShortBuffer
+	}
+	f.appendTo(b[:0:n])
+	return nil
+}
+
+func (f *VendorSpecificNodeReportTypeFields) appendTo(b []byte) []byte {
+	b = addedPut16(b, f.EnterpriseID)
+	b = append(b, f.ReportTypes...)
+	return b
 }
 func addedAnyBit(b []byte) bool {
 	for _, v := range b {
