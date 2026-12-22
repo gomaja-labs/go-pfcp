@@ -54,7 +54,7 @@ func (f *GTPUPathQoSReportFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(GTPUPathQoSReport, err)
 	}
-	return NewGTPUPathQoSReport(f.children()...)
+	return &IE{Type: GTPUPathQoSReport, ChildIEs: f.children()}
 }
 
 func (f *GTPUPathQoSReportFields) validateFields() error {
@@ -171,20 +171,28 @@ func (f *GTPUPathQoSReportFields) encodeChildren(e *groupEncoder) error {
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *GTPUPathQoSReportFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.RemoteGTPUPeer)
-	children = append(children, f.GTPUPathInterfaceType)
-	children = append(children, f.QoSReportTrigger)
-	children = append(children, f.TimeStamp)
-	children = append(children, f.StartTime)
-	children = append(children, f.QoSInformation...)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.RemoteGTPUPeer)
+	n += countChildren(f.GTPUPathInterfaceType)
+	n += countChildren(f.QoSReportTrigger)
+	n += countChildren(f.TimeStamp)
+	n += countChildren(f.StartTime)
+	n += countChildren(f.QoSInformation...)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.RemoteGTPUPeer)
+	b.Add(f.GTPUPathInterfaceType)
+	b.Add(f.QoSReportTrigger)
+	b.Add(f.TimeStamp)
+	b.Add(f.StartTime)
+	b.Add(f.QoSInformation...)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *GTPUPathQoSReportFields) addIEs(children []*IE) {

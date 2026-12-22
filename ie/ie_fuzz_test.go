@@ -21,26 +21,31 @@ func callHelpers(i *ie.IE) {
 
 // TS 29.244 V20.2.0 clause 8.1.1 forbids sending enterprise ID 10415.
 // Raw parsing deliberately retains it for inspection.
-func forbiddenVendor(i *ie.IE) bool {
+func forbiddenVendor(i *ie.IE) *ie.IE {
 	if i.IsVendorSpecific() && i.EnterpriseID == 10415 {
-		return true
+		return i
 	}
 	for _, child := range i.ChildIEs {
-		if forbiddenVendor(child) {
-			return true
+		if bad := forbiddenVendor(child); bad != nil {
+			return bad
 		}
 	}
-	return false
+	return nil
+}
+
+func checkVendorError(t *testing.T, bad *ie.IE, err error) {
+	t.Helper()
+	var enc *ie.EncodeError
+	if !errors.As(err, &enc) || enc.Type != bad.Type || !errors.Is(enc, ie.ErrInvalidValue) {
+		t.Fatalf("want ErrInvalidValue for vendor type %d, got %v", bad.Type, err)
+	}
 }
 
 func replayIE(t *testing.T, i *ie.IE) []byte {
 	t.Helper()
 	out, err := i.Marshal()
-	if forbiddenVendor(i) {
-		var enc *ie.EncodeError
-		if !errors.As(err, &enc) || enc.Type&0x8000 == 0 || !errors.Is(err, ie.ErrInvalidValue) {
-			t.Fatal(err)
-		}
+	if bad := forbiddenVendor(i); bad != nil {
+		checkVendorError(t, bad, err)
 		return nil
 	}
 	if err != nil {

@@ -44,7 +44,7 @@ func (f *MoQInformationFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(MoQInformation, err)
 	}
-	return NewMoQInformation(f.children()...)
+	return &IE{Type: MoQInformation, ChildIEs: f.children()}
 }
 
 func (f *MoQInformationFields) validateFields() error {
@@ -121,15 +121,18 @@ func (f *MoQInformationFields) encodeChildren(e *groupEncoder) error {
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *MoQInformationFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.MoQRelayAddress)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.MoQRelayAddress)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.MoQRelayAddress)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *MoQInformationFields) addIEs(children []*IE) {

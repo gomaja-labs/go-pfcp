@@ -44,7 +44,7 @@ func (f *QueryURRFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(QueryURR, err)
 	}
-	return NewQueryURR(f.children()...)
+	return &IE{Type: QueryURR, ChildIEs: f.children()}
 }
 
 func (f *QueryURRFields) validateFields() error {
@@ -121,15 +121,18 @@ func (f *QueryURRFields) encodeChildren(e *groupEncoder) error {
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *QueryURRFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.URRID)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.URRID)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.URRID)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *QueryURRFields) addIEs(children []*IE) {

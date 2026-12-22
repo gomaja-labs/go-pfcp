@@ -46,7 +46,7 @@ func (f *ApplicationIDsPFDsFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(ApplicationIDsPFDs, err)
 	}
-	return NewApplicationIDsPFDs(f.children()...)
+	return &IE{Type: ApplicationIDsPFDs, ChildIEs: f.children()}
 }
 
 func (f *ApplicationIDsPFDsFields) validateFields() error {
@@ -135,16 +135,20 @@ func (f *ApplicationIDsPFDsFields) encodeChildren(e *groupEncoder) error {
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *ApplicationIDsPFDsFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.ApplicationID)
-	children = append(children, f.PFDContext...)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.ApplicationID)
+	n += countChildren(f.PFDContext...)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.ApplicationID)
+	b.Add(f.PFDContext...)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *ApplicationIDsPFDsFields) addIEs(children []*IE) {

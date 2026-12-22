@@ -66,7 +66,7 @@ func (f *N6DelayMeasurementControlInformationFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(N6DelayMeasurementControlInformation, err)
 	}
-	return NewN6DelayMeasurementControlInformation(f.children()...)
+	return &IE{Type: N6DelayMeasurementControlInformation, ChildIEs: f.children()}
 }
 
 func (f *N6DelayMeasurementControlInformationFields) validateFields() error {
@@ -223,25 +223,38 @@ func (f *N6DelayMeasurementControlInformationFields) encodeChildren(e *groupEnco
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *N6DelayMeasurementControlInformationFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.N6DelayMeasurementControlInformationID)
-	children = append(children, f.MeasurementEndpointAddress...)
-	children = append(children, f.NetworkInstance)
-	children = append(children, f.MeasurementProtocols...)
-	children = append(children, f.ProtocolSpecificConfigurationParameters)
-	children = append(children, f.MeasurementReportingType)
-	children = append(children, f.MeasurementPeriod)
-	children = append(children, f.AveragePacketDelayThreshold)
-	children = append(children, f.MinimumPacketDelayThreshold)
-	children = append(children, f.MaximumPacketDelayThreshold)
-	children = append(children, f.MinimumWaitingTime)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.N6DelayMeasurementControlInformationID)
+	n += countChildren(f.MeasurementEndpointAddress...)
+	n += countChildren(f.NetworkInstance)
+	n += countChildren(f.MeasurementProtocols...)
+	n += countChildren(f.ProtocolSpecificConfigurationParameters)
+	n += countChildren(f.MeasurementReportingType)
+	n += countChildren(f.MeasurementPeriod)
+	n += countChildren(f.AveragePacketDelayThreshold)
+	n += countChildren(f.MinimumPacketDelayThreshold)
+	n += countChildren(f.MaximumPacketDelayThreshold)
+	n += countChildren(f.MinimumWaitingTime)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.N6DelayMeasurementControlInformationID)
+	b.Add(f.MeasurementEndpointAddress...)
+	b.Add(f.NetworkInstance)
+	b.Add(f.MeasurementProtocols...)
+	b.Add(f.ProtocolSpecificConfigurationParameters)
+	b.Add(f.MeasurementReportingType)
+	b.Add(f.MeasurementPeriod)
+	b.Add(f.AveragePacketDelayThreshold)
+	b.Add(f.MinimumPacketDelayThreshold)
+	b.Add(f.MaximumPacketDelayThreshold)
+	b.Add(f.MinimumWaitingTime)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *N6DelayMeasurementControlInformationFields) addIEs(children []*IE) {

@@ -59,10 +59,7 @@ func TestMessagesCatalogue(t *testing.T) {
 				if err := empty.MarshalTo(make([]byte, 8)); !errors.Is(err, ErrInvalidLength) {
 					t.Fatal(err)
 				}
-				wire, err := h.Marshal()
-				if err != nil {
-					t.Fatal(err)
-				}
+				wire := []byte{0x20, typ, 0, 9, 0, 0, 1, 0, 0, 19, 0, 1, 1}
 				if _, err := Parse(wire); !errors.Is(err, ErrInvalidLength) {
 					t.Fatal(err)
 				}

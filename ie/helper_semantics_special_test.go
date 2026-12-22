@@ -45,7 +45,7 @@ func TestHelperSemanticAllocation(t *testing.T) {
 }
 
 func TestHelperSemanticMustAPNDNN(t *testing.T) {
-	if got := ie.NewAPNDNN("abc.example").MustAPNDNN(); got != "abc.example" {
+	if got := ie.NewAPNDNN("abc.mnc012.mcc345.gprs").MustAPNDNN(); got != "abc.mnc012.mcc345.gprs" {
 		t.Fatalf("value=%q", got)
 	}
 	for label, input := range map[string]*ie.IE{"nil": nil, "wrong-type": ie.NewCause(1), "null": ie.New(ie.APNDNN, nil), "truncated": ie.New(ie.APNDNN, []byte{3, 'a'})} {

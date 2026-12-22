@@ -48,7 +48,7 @@ func (f *ExtendedTransportLevelMarkingFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(ExtendedTransportLevelMarking, err)
 	}
-	return NewExtendedTransportLevelMarking(f.children()...)
+	return &IE{Type: ExtendedTransportLevelMarking, ChildIEs: f.children()}
 }
 
 func (f *ExtendedTransportLevelMarkingFields) validateFields() error {
@@ -132,16 +132,20 @@ func (f *ExtendedTransportLevelMarkingFields) encodeChildren(e *groupEncoder) er
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *ExtendedTransportLevelMarkingFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.TransportLevelMarking)
-	children = append(children, f.AssociatedPDUSetImportanceValues)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.TransportLevelMarking)
+	n += countChildren(f.AssociatedPDUSetImportanceValues)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.TransportLevelMarking)
+	b.Add(f.AssociatedPDUSetImportanceValues)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *ExtendedTransportLevelMarkingFields) addIEs(children []*IE) {

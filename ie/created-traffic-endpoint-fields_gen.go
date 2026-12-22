@@ -54,7 +54,7 @@ func (f *CreatedTrafficEndpointFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(CreatedTrafficEndpoint, err)
 	}
-	return NewCreatedTrafficEndpoint(f.children()...)
+	return &IE{Type: CreatedTrafficEndpoint, ChildIEs: f.children()}
 }
 
 func (f *CreatedTrafficEndpointFields) validateFields() error {
@@ -169,19 +169,26 @@ func (f *CreatedTrafficEndpointFields) encodeChildren(e *groupEncoder) error {
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *CreatedTrafficEndpointFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.TrafficEndpointID)
-	children = append(children, f.FTEID...)
-	children = append(children, f.UEIPAddress...)
-	children = append(children, f.MappedN6IPAddress)
-	children = append(children, f.LocalIngressTunnel)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.TrafficEndpointID)
+	n += countChildren(f.FTEID...)
+	n += countChildren(f.UEIPAddress...)
+	n += countChildren(f.MappedN6IPAddress)
+	n += countChildren(f.LocalIngressTunnel)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.TrafficEndpointID)
+	b.Add(f.FTEID...)
+	b.Add(f.UEIPAddress...)
+	b.Add(f.MappedN6IPAddress)
+	b.Add(f.LocalIngressTunnel)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *CreatedTrafficEndpointFields) addIEs(children []*IE) {

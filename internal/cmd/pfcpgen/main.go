@@ -125,7 +125,18 @@ func generate(c *spec.Catalogue) (map[string][]byte, error) {
 		return nil, err
 	}
 	b.Reset()
-	b.WriteString(banner + "\npackage ie\n\n// isGroupedType follows defining table headers in TS 29.244 V20.2.0.\nfunc isGroupedType(t IEType) bool {switch t {\n")
+	b.WriteString(banner)
+	fmt.Fprintf(&b, `
+package ie
+
+// IsGrouped reports whether the type is a grouped IE defined by
+// %s V%s Table 8.1.2-1. Vendor-specific IEs require explicit
+// interpretation with ValueAsGrouped.
+func (i *IE) IsGrouped() bool {return i != nil && isGroupedType(i.Type)}
+
+// isGroupedType follows the defining table headers in the catalogue.
+func isGroupedType(t IEType) bool {switch t {
+`, c.Spec.Document, c.Spec.Version)
 	for _, e := range c.IETypes {
 		if e.Kind == "grouped" {
 			fmt.Fprintf(&b, "// %s.\ncase %s: return true\n", strings.Join(e.DefinedIn, ", "), constant(e))
@@ -195,6 +206,13 @@ func TestTypeNamesCatalogue(t *testing.T) {
 		}
 		b.WriteString("default: return false\n}}\n")
 	}
+	// Only concrete package types can use the prevalidated writer. An external
+	// implementation can embed a generated type and override MarshalTo.
+	b.WriteString("\nfunc builtInEncoder(m Message) frameEncoder {switch v:=m.(type){\ncase *Generic: return v\n")
+	for _, m := range c.Messages {
+		fmt.Fprintf(&b, "case *%s: return v\n", m.GoName)
+	}
+	b.WriteString("default: return nil\n}}\n")
 	if err := put("message/types_gen.go", &b); err != nil {
 		return nil, err
 	}
@@ -272,19 +290,38 @@ func New{{.Name}}({{if .Session}}seid uint64, {{end}}seq uint32{{if not .HeaderO
 func (m *{{.Name}}) Marshal() ([]byte,error) {return marshalMessage(m)}
 
 // MarshalTo encodes the message into b without modifying the message.
-func (m *{{.Name}}) MarshalTo(b []byte) error {
- if m==nil || m.Header==nil {return ErrNilMessage}
- {{if .HeaderOnly}}if m.Header.HasFO() || m.Header.HasSEID() || m.Header.HasMP() {return ErrInvalidHeader}
- if len(m.Header.Payload)!=0 {return ErrInvalidLength}
- _,err:=marshalMessageTo(m.Header,MsgType{{.Name}},8,b);return err{{else}}order:=wireOrder(m.Header.Payload)
- {{range .Fields}}if err:=order.validateField(ie.{{.Constant}},m.{{.Name}}{{if .Slice}}...{{end}}); err!=nil {return err}
- {{end}}e,err:=marshalMessageTo(m.Header,MsgType{{.Name}},m.MarshalLen(),b)
- if err!=nil {return err}
- if len(m.Header.Payload)!=0 && !order.matches(m.OtherIEs) {return e.write(mergeIEs(m.Header,m.messageIEs())...)}
- {{range .Fields}}if err:=e.write(m.{{.Name}}{{if .Slice}}...{{end}}); err!=nil {return err}
- {{end}}return e.write(m.OtherIEs...){{end}}
+func (m *{{.Name}}) MarshalTo(b []byte) error {return marshalMessageTo(m,b)}
+
+func (m *{{.Name}}) checkedSize() (int,error) {
+ if m==nil || m.Header==nil {return 0,ErrNilMessage}
+ if m.Header.Type!=MsgType{{.Name}} {return 0,ErrInvalidHeader}
+ {{if .HeaderOnly}}if m.Header.HasFO() {return 0,ErrInvalidHeader}
+ return 8,m.Header.validateFrame(8,false){{else}}start:=m.Header.headerLen()
+ n:=frameSizeCounter(start)
+ {{range .Fields}}if err:=n.add(ie.{{.Constant}},m.{{.Name}}{{if .Slice}}...{{end}}); err!=nil {return 0,locateEncodeError(m,start,err)}
+ {{end}}if err:=n.add(0,m.OtherIEs...);err!=nil {return 0,locateEncodeError(m,start,err)}
+ return int(n),m.Header.validateFrame(int(n),false){{end}}
 }
 
+func (m *{{.Name}}) writeFrame(b []byte) int {
+ {{if .HeaderOnly}}m.Header.writeHeader(b,8)
+ return 8{{else}}e:=messageEncoder{dst:b,offset:m.Header.headerLen()}
+ if len(m.Header.Payload)!=0 && !m.matchesOrder() {
+ e.write(mergeIEs(m.Header,m.messageIEs())...)
+ } else {
+ {{range .Fields}}e.write(m.{{.Name}}{{if .Slice}}...{{end}})
+ {{end}}e.write(m.OtherIEs...)
+ }
+ m.Header.writeHeader(b,e.offset)
+ return e.offset{{end}}
+}
+{{if not .HeaderOnly}}
+func (m *{{.Name}}) matchesOrder() bool {
+ order:=wireOrder(m.Header.Payload)
+ {{range .Fields}}order.consume(m.{{.Name}}{{if .Slice}}...{{end}})
+ {{end}}return order.matches(m.OtherIEs)
+}
+{{end}}
 // Parse{{.Name}} decodes one complete {{.WireName}} frame.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func Parse{{.Name}}(b []byte) (*{{.Name}},error) {

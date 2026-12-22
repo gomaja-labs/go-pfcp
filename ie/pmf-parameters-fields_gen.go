@@ -46,7 +46,7 @@ func (f *PMFParametersFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(PMFParameters, err)
 	}
-	return NewPMFParameters(f.children()...)
+	return &IE{Type: PMFParameters, ChildIEs: f.children()}
 }
 
 func (f *PMFParametersFields) validateFields() error {
@@ -130,16 +130,20 @@ func (f *PMFParametersFields) encodeChildren(e *groupEncoder) error {
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *PMFParametersFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.PMFAddressInformation)
-	children = append(children, f.QoSFlowIdentifier)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.PMFAddressInformation)
+	n += countChildren(f.QoSFlowIdentifier)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.PMFAddressInformation)
+	b.Add(f.QoSFlowIdentifier)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *PMFParametersFields) addIEs(children []*IE) {

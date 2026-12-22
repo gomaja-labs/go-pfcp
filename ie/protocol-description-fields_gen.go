@@ -50,7 +50,7 @@ func (f *ProtocolDescriptionFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(ProtocolDescription, err)
 	}
-	return NewProtocolDescription(f.children()...)
+	return &IE{Type: ProtocolDescription, ChildIEs: f.children()}
 }
 
 func (f *ProtocolDescriptionFields) validateFields() error {
@@ -158,18 +158,24 @@ func (f *ProtocolDescriptionFields) encodeChildren(e *groupEncoder) error {
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *ProtocolDescriptionFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.TransportProtocol)
-	children = append(children, f.RTPHeaderExtensionInformation...)
-	children = append(children, f.RTPPayloadInformation...)
-	children = append(children, f.MediaRelatedInformationTransferInfo)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.TransportProtocol)
+	n += countChildren(f.RTPHeaderExtensionInformation...)
+	n += countChildren(f.RTPPayloadInformation...)
+	n += countChildren(f.MediaRelatedInformationTransferInfo)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.TransportProtocol)
+	b.Add(f.RTPHeaderExtensionInformation...)
+	b.Add(f.RTPPayloadInformation...)
+	b.Add(f.MediaRelatedInformationTransferInfo)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *ProtocolDescriptionFields) addIEs(children []*IE) {

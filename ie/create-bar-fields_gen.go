@@ -56,7 +56,7 @@ func (f *CreateBARFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(CreateBAR, err)
 	}
-	return NewCreateBAR(f.children()...)
+	return &IE{Type: CreateBAR, ChildIEs: f.children()}
 }
 
 func (f *CreateBARFields) validateFields() error {
@@ -175,21 +175,30 @@ func (f *CreateBARFields) encodeChildren(e *groupEncoder) error {
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *CreateBARFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.BARID)
-	children = append(children, f.DownlinkDataNotificationDelay)
-	children = append(children, f.SuggestedBufferingPacketsCount)
-	children = append(children, f.MTEDTControlInformation)
-	children = append(children, f.MTSDTControlInformation)
-	children = append(children, f.DLBufferingDuration)
-	children = append(children, f.DLBufferingSuggestedPacketCount)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.BARID)
+	n += countChildren(f.DownlinkDataNotificationDelay)
+	n += countChildren(f.SuggestedBufferingPacketsCount)
+	n += countChildren(f.MTEDTControlInformation)
+	n += countChildren(f.MTSDTControlInformation)
+	n += countChildren(f.DLBufferingDuration)
+	n += countChildren(f.DLBufferingSuggestedPacketCount)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.BARID)
+	b.Add(f.DownlinkDataNotificationDelay)
+	b.Add(f.SuggestedBufferingPacketsCount)
+	b.Add(f.MTEDTControlInformation)
+	b.Add(f.MTSDTControlInformation)
+	b.Add(f.DLBufferingDuration)
+	b.Add(f.DLBufferingSuggestedPacketCount)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *CreateBARFields) addIEs(children []*IE) {

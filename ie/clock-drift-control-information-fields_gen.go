@@ -54,7 +54,7 @@ func (f *ClockDriftControlInformationFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(ClockDriftControlInformation, err)
 	}
-	return NewClockDriftControlInformation(f.children()...)
+	return &IE{Type: ClockDriftControlInformation, ChildIEs: f.children()}
 }
 
 func (f *ClockDriftControlInformationFields) validateFields() error {
@@ -164,19 +164,26 @@ func (f *ClockDriftControlInformationFields) encodeChildren(e *groupEncoder) err
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *ClockDriftControlInformationFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.RequestedClockDriftInformation)
-	children = append(children, f.TimeDomainNumber...)
-	children = append(children, f.ConfiguredTimeDomain)
-	children = append(children, f.TimeOffsetThreshold)
-	children = append(children, f.CumulativeRateRatioThreshold)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.RequestedClockDriftInformation)
+	n += countChildren(f.TimeDomainNumber...)
+	n += countChildren(f.ConfiguredTimeDomain)
+	n += countChildren(f.TimeOffsetThreshold)
+	n += countChildren(f.CumulativeRateRatioThreshold)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.RequestedClockDriftInformation)
+	b.Add(f.TimeDomainNumber...)
+	b.Add(f.ConfiguredTimeDomain)
+	b.Add(f.TimeOffsetThreshold)
+	b.Add(f.CumulativeRateRatioThreshold)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *ClockDriftControlInformationFields) addIEs(children []*IE) {

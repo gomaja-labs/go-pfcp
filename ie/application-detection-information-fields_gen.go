@@ -52,7 +52,7 @@ func (f *ApplicationDetectionInformationFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(ApplicationDetectionInformation, err)
 	}
-	return NewApplicationDetectionInformation(f.children()...)
+	return &IE{Type: ApplicationDetectionInformation, ChildIEs: f.children()}
 }
 
 func (f *ApplicationDetectionInformationFields) validateFields() error {
@@ -150,18 +150,24 @@ func (f *ApplicationDetectionInformationFields) encodeChildren(e *groupEncoder) 
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *ApplicationDetectionInformationFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.ApplicationID)
-	children = append(children, f.ApplicationInstanceID)
-	children = append(children, f.FlowInformation)
-	children = append(children, f.PDRID)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.ApplicationID)
+	n += countChildren(f.ApplicationInstanceID)
+	n += countChildren(f.FlowInformation)
+	n += countChildren(f.PDRID)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.ApplicationID)
+	b.Add(f.ApplicationInstanceID)
+	b.Add(f.FlowInformation)
+	b.Add(f.PDRID)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *ApplicationDetectionInformationFields) addIEs(children []*IE) {

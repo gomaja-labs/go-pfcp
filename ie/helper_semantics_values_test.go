@@ -17,7 +17,7 @@ func helperSemanticValues() []helperSemanticCase {
 		{name: "MediaDistributionFunctionalityIPAddress", input: ie.New(412, []byte{2, 192, 0, 2, 1}), want: &ie.MediaDistributionFunctionalityIPAddressFields{Flags: 2, IPv4Address: netip.MustParseAddr("192.0.2.1")}},
 		{name: "UserPlaneMediaDistributionIndicator", input: ie.New(413, []byte{0xff}), want: true},
 		// TS 29.244 V20.2.0 clause 8.2.117.
-		{name: "APNDNN", input: ie.NewAPNDNN("some.apn.example"), want: "some.apn.example"},
+		{name: "APNDNN", input: ie.NewAPNDNN("ims.mnc012.mcc345.gprs"), want: "ims.mnc012.mcc345.gprs"},
 		// TS 29.244 V20.2.0 clause 8.2.155.
 		{name: "ATSSSLLControlInformation", input: ie.NewATSSSLLControlInformation(true), want: 1},
 		// TS 29.244 V20.2.0 clause 8.2.160.

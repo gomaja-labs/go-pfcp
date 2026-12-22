@@ -34,31 +34,47 @@ func NewSessionSetDeletionRequest(seq uint32, ies ...*ie.IE) *SessionSetDeletion
 func (m *SessionSetDeletionRequest) Marshal() ([]byte, error) { return marshalMessage(m) }
 
 // MarshalTo encodes the message into b without modifying the message.
-func (m *SessionSetDeletionRequest) MarshalTo(b []byte) error {
+func (m *SessionSetDeletionRequest) MarshalTo(b []byte) error { return marshalMessageTo(m, b) }
+
+func (m *SessionSetDeletionRequest) checkedSize() (int, error) {
 	if m == nil || m.Header == nil {
-		return ErrNilMessage
+		return 0, ErrNilMessage
 	}
+	if m.Header.Type != MsgTypeSessionSetDeletionRequest {
+		return 0, ErrInvalidHeader
+	}
+	start := m.Header.headerLen()
+	n := frameSizeCounter(start)
+	if err := n.add(ie.NodeID, m.NodeID); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.FQCSID, m.FQCSID...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(0, m.OtherIEs...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	return int(n), m.Header.validateFrame(int(n), false)
+}
+
+func (m *SessionSetDeletionRequest) writeFrame(b []byte) int {
+	e := messageEncoder{dst: b, offset: m.Header.headerLen()}
+	if len(m.Header.Payload) != 0 && !m.matchesOrder() {
+		e.write(mergeIEs(m.Header, m.messageIEs())...)
+	} else {
+		e.write(m.NodeID)
+		e.write(m.FQCSID...)
+		e.write(m.OtherIEs...)
+	}
+	m.Header.writeHeader(b, e.offset)
+	return e.offset
+}
+
+func (m *SessionSetDeletionRequest) matchesOrder() bool {
 	order := wireOrder(m.Header.Payload)
-	if err := order.validateField(ie.NodeID, m.NodeID); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.FQCSID, m.FQCSID...); err != nil {
-		return err
-	}
-	e, err := marshalMessageTo(m.Header, MsgTypeSessionSetDeletionRequest, m.MarshalLen(), b)
-	if err != nil {
-		return err
-	}
-	if len(m.Header.Payload) != 0 && !order.matches(m.OtherIEs) {
-		return e.write(mergeIEs(m.Header, m.messageIEs())...)
-	}
-	if err := e.write(m.NodeID); err != nil {
-		return err
-	}
-	if err := e.write(m.FQCSID...); err != nil {
-		return err
-	}
-	return e.write(m.OtherIEs...)
+	order.consume(m.NodeID)
+	order.consume(m.FQCSID...)
+	return order.matches(m.OtherIEs)
 }
 
 // ParseSessionSetDeletionRequest decodes one complete PFCP Session Set Deletion Request frame.

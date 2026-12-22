@@ -64,7 +64,7 @@ func (f *QoSMonitoringPerQoSFlowControlInformationFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(QoSMonitoringPerQoSFlowControlInformation, err)
 	}
-	return NewQoSMonitoringPerQoSFlowControlInformation(f.children()...)
+	return &IE{Type: QoSMonitoringPerQoSFlowControlInformation, ChildIEs: f.children()}
 }
 
 func (f *QoSMonitoringPerQoSFlowControlInformationFields) validateFields() error {
@@ -209,24 +209,36 @@ func (f *QoSMonitoringPerQoSFlowControlInformationFields) encodeChildren(e *grou
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *QoSMonitoringPerQoSFlowControlInformationFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.QFI...)
-	children = append(children, f.RequestedQoSMonitoring)
-	children = append(children, f.ReportingFrequency)
-	children = append(children, f.PacketDelayThresholds)
-	children = append(children, f.MinimumWaitTime)
-	children = append(children, f.MeasurementPeriod)
-	children = append(children, f.ReportingSuggestionInfo)
-	children = append(children, f.MeasurementIndication)
-	children = append(children, f.ReportingThresholds)
-	children = append(children, f.RemainingDataReportingIndication)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.QFI...)
+	n += countChildren(f.RequestedQoSMonitoring)
+	n += countChildren(f.ReportingFrequency)
+	n += countChildren(f.PacketDelayThresholds)
+	n += countChildren(f.MinimumWaitTime)
+	n += countChildren(f.MeasurementPeriod)
+	n += countChildren(f.ReportingSuggestionInfo)
+	n += countChildren(f.MeasurementIndication)
+	n += countChildren(f.ReportingThresholds)
+	n += countChildren(f.RemainingDataReportingIndication)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.QFI...)
+	b.Add(f.RequestedQoSMonitoring)
+	b.Add(f.ReportingFrequency)
+	b.Add(f.PacketDelayThresholds)
+	b.Add(f.MinimumWaitTime)
+	b.Add(f.MeasurementPeriod)
+	b.Add(f.ReportingSuggestionInfo)
+	b.Add(f.MeasurementIndication)
+	b.Add(f.ReportingThresholds)
+	b.Add(f.RemainingDataReportingIndication)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *QoSMonitoringPerQoSFlowControlInformationFields) addIEs(children []*IE) {

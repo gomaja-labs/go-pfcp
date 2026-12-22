@@ -50,7 +50,7 @@ func (f *PFCPSessionChangeInfoFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(PFCPSessionChangeInfo, err)
 	}
-	return NewPFCPSessionChangeInfo(f.children()...)
+	return &IE{Type: PFCPSessionChangeInfo, ChildIEs: f.children()}
 }
 
 func (f *PFCPSessionChangeInfoFields) validateFields() error {
@@ -163,18 +163,24 @@ func (f *PFCPSessionChangeInfoFields) encodeChildren(e *groupEncoder) error {
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *PFCPSessionChangeInfoFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.PGWCSMFFQCSID...)
-	children = append(children, f.GroupId...)
-	children = append(children, f.CPIPAddress...)
-	children = append(children, f.AlternativeSMFPGWCIPAddress)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.PGWCSMFFQCSID...)
+	n += countChildren(f.GroupId...)
+	n += countChildren(f.CPIPAddress...)
+	n += countChildren(f.AlternativeSMFPGWCIPAddress)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.PGWCSMFFQCSID...)
+	b.Add(f.GroupId...)
+	b.Add(f.CPIPAddress...)
+	b.Add(f.AlternativeSMFPGWCIPAddress)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *PFCPSessionChangeInfoFields) addIEs(children []*IE) {

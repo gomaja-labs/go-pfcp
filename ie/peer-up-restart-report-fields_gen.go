@@ -44,7 +44,7 @@ func (f *PeerUPRestartReportFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(PeerUPRestartReport, err)
 	}
-	return NewPeerUPRestartReport(f.children()...)
+	return &IE{Type: PeerUPRestartReport, ChildIEs: f.children()}
 }
 
 func (f *PeerUPRestartReportFields) validateFields() error {
@@ -126,15 +126,18 @@ func (f *PeerUPRestartReportFields) encodeChildren(e *groupEncoder) error {
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *PeerUPRestartReportFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.RemoteGTPUPeer...)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.RemoteGTPUPeer...)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.RemoteGTPUPeer...)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *PeerUPRestartReportFields) addIEs(children []*IE) {

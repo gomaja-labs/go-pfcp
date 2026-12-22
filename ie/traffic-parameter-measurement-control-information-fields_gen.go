@@ -54,7 +54,7 @@ func (f *TrafficParameterMeasurementControlInformationFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(TrafficParameterMeasurementControlInformation, err)
 	}
-	return NewTrafficParameterMeasurementControlInformation(f.children()...)
+	return &IE{Type: TrafficParameterMeasurementControlInformation, ChildIEs: f.children()}
 }
 
 func (f *TrafficParameterMeasurementControlInformationFields) validateFields() error {
@@ -164,19 +164,26 @@ func (f *TrafficParameterMeasurementControlInformationFields) encodeChildren(e *
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *TrafficParameterMeasurementControlInformationFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.QFI...)
-	children = append(children, f.TrafficParameterMeasurementIndication)
-	children = append(children, f.MeasurementPeriod)
-	children = append(children, f.DLPeriodicity)
-	children = append(children, f.TrafficParameterThreshold)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.QFI...)
+	n += countChildren(f.TrafficParameterMeasurementIndication)
+	n += countChildren(f.MeasurementPeriod)
+	n += countChildren(f.DLPeriodicity)
+	n += countChildren(f.TrafficParameterThreshold)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.QFI...)
+	b.Add(f.TrafficParameterMeasurementIndication)
+	b.Add(f.MeasurementPeriod)
+	b.Add(f.DLPeriodicity)
+	b.Add(f.TrafficParameterThreshold)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *TrafficParameterMeasurementControlInformationFields) addIEs(children []*IE) {

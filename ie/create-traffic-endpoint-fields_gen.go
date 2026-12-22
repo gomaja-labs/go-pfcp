@@ -78,7 +78,7 @@ func (f *CreateTrafficEndpointFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(CreateTrafficEndpoint, err)
 	}
-	return NewCreateTrafficEndpoint(f.children()...)
+	return &IE{Type: CreateTrafficEndpoint, ChildIEs: f.children()}
 }
 
 func (f *CreateTrafficEndpointFields) validateFields() error {
@@ -294,32 +294,52 @@ func (f *CreateTrafficEndpointFields) encodeChildren(e *groupEncoder) error {
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *CreateTrafficEndpointFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.TrafficEndpointID)
-	children = append(children, f.LocalFTEID)
-	children = append(children, f.NetworkInstance)
-	children = append(children, f.RedundantTransmissionDetectionParameters)
-	children = append(children, f.UEIPAddress...)
-	children = append(children, f.MappedN6IPAddress)
-	children = append(children, f.N6RoutingInformation)
-	children = append(children, f.EthernetPDUSessionInformation)
-	children = append(children, f.FramedRoute...)
-	children = append(children, f.FramedRouting)
-	children = append(children, f.FramedIPv6Route...)
-	children = append(children, f.QFI...)
-	children = append(children, f.SourceInterfaceType)
-	children = append(children, f.LocalIngressTunnel)
-	children = append(children, f.IPMulticastAddressingInfo)
-	children = append(children, f.MBSSessionIdentifier)
-	children = append(children, f.AreaSessionID)
-	children = append(children, f.RATType)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.TrafficEndpointID)
+	n += countChildren(f.LocalFTEID)
+	n += countChildren(f.NetworkInstance)
+	n += countChildren(f.RedundantTransmissionDetectionParameters)
+	n += countChildren(f.UEIPAddress...)
+	n += countChildren(f.MappedN6IPAddress)
+	n += countChildren(f.N6RoutingInformation)
+	n += countChildren(f.EthernetPDUSessionInformation)
+	n += countChildren(f.FramedRoute...)
+	n += countChildren(f.FramedRouting)
+	n += countChildren(f.FramedIPv6Route...)
+	n += countChildren(f.QFI...)
+	n += countChildren(f.SourceInterfaceType)
+	n += countChildren(f.LocalIngressTunnel)
+	n += countChildren(f.IPMulticastAddressingInfo)
+	n += countChildren(f.MBSSessionIdentifier)
+	n += countChildren(f.AreaSessionID)
+	n += countChildren(f.RATType)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.TrafficEndpointID)
+	b.Add(f.LocalFTEID)
+	b.Add(f.NetworkInstance)
+	b.Add(f.RedundantTransmissionDetectionParameters)
+	b.Add(f.UEIPAddress...)
+	b.Add(f.MappedN6IPAddress)
+	b.Add(f.N6RoutingInformation)
+	b.Add(f.EthernetPDUSessionInformation)
+	b.Add(f.FramedRoute...)
+	b.Add(f.FramedRouting)
+	b.Add(f.FramedIPv6Route...)
+	b.Add(f.QFI...)
+	b.Add(f.SourceInterfaceType)
+	b.Add(f.LocalIngressTunnel)
+	b.Add(f.IPMulticastAddressingInfo)
+	b.Add(f.MBSSessionIdentifier)
+	b.Add(f.AreaSessionID)
+	b.Add(f.RATType)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *CreateTrafficEndpointFields) addIEs(children []*IE) {

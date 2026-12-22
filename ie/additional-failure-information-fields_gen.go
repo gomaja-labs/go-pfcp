@@ -50,7 +50,7 @@ func (f *AdditionalFailureInformationFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(AdditionalFailureInformation, err)
 	}
-	return NewAdditionalFailureInformation(f.children()...)
+	return &IE{Type: AdditionalFailureInformation, ChildIEs: f.children()}
 }
 
 func (f *AdditionalFailureInformationFields) validateFields() error {
@@ -146,17 +146,22 @@ func (f *AdditionalFailureInformationFields) encodeChildren(e *groupEncoder) err
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *AdditionalFailureInformationFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.FailedRuleID)
-	children = append(children, f.FailureCause)
-	children = append(children, f.OffendingIEInformation...)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.FailedRuleID)
+	n += countChildren(f.FailureCause)
+	n += countChildren(f.OffendingIEInformation...)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.FailedRuleID)
+	b.Add(f.FailureCause)
+	b.Add(f.OffendingIEInformation...)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *AdditionalFailureInformationFields) addIEs(children []*IE) {

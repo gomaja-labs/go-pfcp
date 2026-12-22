@@ -56,7 +56,7 @@ func (f *ClockDriftReportFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(ClockDriftReport, err)
 	}
-	return NewClockDriftReport(f.children()...)
+	return &IE{Type: ClockDriftReport, ChildIEs: f.children()}
 }
 
 func (f *ClockDriftReportFields) validateFields() error {
@@ -175,21 +175,30 @@ func (f *ClockDriftReportFields) encodeChildren(e *groupEncoder) error {
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *ClockDriftReportFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.TimeDomainNumber)
-	children = append(children, f.TimeOffsetMeasurement)
-	children = append(children, f.CumulativeRateRatioMeasurement)
-	children = append(children, f.TimeStamp)
-	children = append(children, f.NetworkInstance)
-	children = append(children, f.APNDNN)
-	children = append(children, f.SNSSAI)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.TimeDomainNumber)
+	n += countChildren(f.TimeOffsetMeasurement)
+	n += countChildren(f.CumulativeRateRatioMeasurement)
+	n += countChildren(f.TimeStamp)
+	n += countChildren(f.NetworkInstance)
+	n += countChildren(f.APNDNN)
+	n += countChildren(f.SNSSAI)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.TimeDomainNumber)
+	b.Add(f.TimeOffsetMeasurement)
+	b.Add(f.CumulativeRateRatioMeasurement)
+	b.Add(f.TimeStamp)
+	b.Add(f.NetworkInstance)
+	b.Add(f.APNDNN)
+	b.Add(f.SNSSAI)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *ClockDriftReportFields) addIEs(children []*IE) {

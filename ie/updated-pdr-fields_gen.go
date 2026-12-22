@@ -48,7 +48,7 @@ func (f *UpdatedPDRFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(UpdatedPDR, err)
 	}
-	return NewUpdatedPDR(f.children()...)
+	return &IE{Type: UpdatedPDR, ChildIEs: f.children()}
 }
 
 func (f *UpdatedPDRFields) validateFields() error {
@@ -149,17 +149,22 @@ func (f *UpdatedPDRFields) encodeChildren(e *groupEncoder) error {
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *UpdatedPDRFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.PDRID)
-	children = append(children, f.FTEID...)
-	children = append(children, f.UEIPAddress...)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.PDRID)
+	n += countChildren(f.FTEID...)
+	n += countChildren(f.UEIPAddress...)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.PDRID)
+	b.Add(f.FTEID...)
+	b.Add(f.UEIPAddress...)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *UpdatedPDRFields) addIEs(children []*IE) {

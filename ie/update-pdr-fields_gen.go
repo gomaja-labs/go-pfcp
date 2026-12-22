@@ -70,7 +70,7 @@ func (f *UpdatePDRFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(UpdatePDR, err)
 	}
-	return NewUpdatePDR(f.children()...)
+	return &IE{Type: UpdatePDR, ChildIEs: f.children()}
 }
 
 func (f *UpdatePDRFields) validateFields() error {
@@ -263,28 +263,44 @@ func (f *UpdatePDRFields) encodeChildren(e *groupEncoder) error {
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *UpdatePDRFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.PDRID)
-	children = append(children, f.OuterHeaderRemoval)
-	children = append(children, f.Precedence)
-	children = append(children, f.PDI)
-	children = append(children, f.FARID)
-	children = append(children, f.URRID...)
-	children = append(children, f.QERID...)
-	children = append(children, f.ActivatePredefinedRules...)
-	children = append(children, f.DeactivatePredefinedRules...)
-	children = append(children, f.ActivationTime)
-	children = append(children, f.DeactivationTime)
-	children = append(children, f.IPMulticastAddressingInfo...)
-	children = append(children, f.TransportDelayReporting)
-	children = append(children, f.RATType)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.PDRID)
+	n += countChildren(f.OuterHeaderRemoval)
+	n += countChildren(f.Precedence)
+	n += countChildren(f.PDI)
+	n += countChildren(f.FARID)
+	n += countChildren(f.URRID...)
+	n += countChildren(f.QERID...)
+	n += countChildren(f.ActivatePredefinedRules...)
+	n += countChildren(f.DeactivatePredefinedRules...)
+	n += countChildren(f.ActivationTime)
+	n += countChildren(f.DeactivationTime)
+	n += countChildren(f.IPMulticastAddressingInfo...)
+	n += countChildren(f.TransportDelayReporting)
+	n += countChildren(f.RATType)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.PDRID)
+	b.Add(f.OuterHeaderRemoval)
+	b.Add(f.Precedence)
+	b.Add(f.PDI)
+	b.Add(f.FARID)
+	b.Add(f.URRID...)
+	b.Add(f.QERID...)
+	b.Add(f.ActivatePredefinedRules...)
+	b.Add(f.DeactivatePredefinedRules...)
+	b.Add(f.ActivationTime)
+	b.Add(f.DeactivationTime)
+	b.Add(f.IPMulticastAddressingInfo...)
+	b.Add(f.TransportDelayReporting)
+	b.Add(f.RATType)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *UpdatePDRFields) addIEs(children []*IE) {

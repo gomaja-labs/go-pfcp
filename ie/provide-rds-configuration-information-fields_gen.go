@@ -46,7 +46,7 @@ func (f *ProvideRDSConfigurationInformationFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(ProvideRDSConfigurationInformation, err)
 	}
-	return NewProvideRDSConfigurationInformation(f.children()...)
+	return &IE{Type: ProvideRDSConfigurationInformation, ChildIEs: f.children()}
 }
 
 func (f *ProvideRDSConfigurationInformationFields) validateFields() error {
@@ -123,15 +123,18 @@ func (f *ProvideRDSConfigurationInformationFields) encodeChildren(e *groupEncode
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *ProvideRDSConfigurationInformationFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.RDSConfigurationInformation)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.RDSConfigurationInformation)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.RDSConfigurationInformation)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *ProvideRDSConfigurationInformationFields) addIEs(children []*IE) {

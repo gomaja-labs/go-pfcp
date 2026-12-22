@@ -58,7 +58,7 @@ func (f *UEIPAddressUsageInformationFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(UEIPAddressUsageInformation, err)
 	}
-	return NewUEIPAddressUsageInformation(f.children()...)
+	return &IE{Type: UEIPAddressUsageInformation, ChildIEs: f.children()}
 }
 
 func (f *UEIPAddressUsageInformationFields) validateFields() error {
@@ -177,21 +177,30 @@ func (f *UEIPAddressUsageInformationFields) encodeChildren(e *groupEncoder) erro
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *UEIPAddressUsageInformationFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.UEIPAddressUsageSequenceNumber)
-	children = append(children, f.UEIPAddressUsageMetric)
-	children = append(children, f.ValidityTimer)
-	children = append(children, f.NumberOfUEIPAddresses)
-	children = append(children, f.NetworkInstance)
-	children = append(children, f.UEIPAddressPoolId)
-	children = append(children, f.SNSSAI)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.UEIPAddressUsageSequenceNumber)
+	n += countChildren(f.UEIPAddressUsageMetric)
+	n += countChildren(f.ValidityTimer)
+	n += countChildren(f.NumberOfUEIPAddresses)
+	n += countChildren(f.NetworkInstance)
+	n += countChildren(f.UEIPAddressPoolId)
+	n += countChildren(f.SNSSAI)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.UEIPAddressUsageSequenceNumber)
+	b.Add(f.UEIPAddressUsageMetric)
+	b.Add(f.ValidityTimer)
+	b.Add(f.NumberOfUEIPAddresses)
+	b.Add(f.NetworkInstance)
+	b.Add(f.UEIPAddressPoolId)
+	b.Add(f.SNSSAI)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *UEIPAddressUsageInformationFields) addIEs(children []*IE) {

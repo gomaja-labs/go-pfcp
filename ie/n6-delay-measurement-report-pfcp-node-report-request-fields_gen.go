@@ -60,7 +60,7 @@ func (f *N6DelayMeasurementReportPFCPNodeReportRequestFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(N6DelayMeasurementReportPFCPNodeReportRequest, err)
 	}
-	return NewN6DelayMeasurementReportPFCPNodeReportRequest(f.children()...)
+	return &IE{Type: N6DelayMeasurementReportPFCPNodeReportRequest, ChildIEs: f.children()}
 }
 
 func (f *N6DelayMeasurementReportPFCPNodeReportRequestFields) validateFields() error {
@@ -186,22 +186,32 @@ func (f *N6DelayMeasurementReportPFCPNodeReportRequestFields) encodeChildren(e *
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *N6DelayMeasurementReportPFCPNodeReportRequestFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.MeasurementEndPointAddress)
-	children = append(children, f.NetworkInstance)
-	children = append(children, f.MeasurementReportingType)
-	children = append(children, f.TimeStamp)
-	children = append(children, f.StartTime)
-	children = append(children, f.N6DelayMeasurementInformation)
-	children = append(children, f.N6DelayMeasurementFailureInformation)
-	children = append(children, f.MeasurementEndPointPortNumber)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.MeasurementEndPointAddress)
+	n += countChildren(f.NetworkInstance)
+	n += countChildren(f.MeasurementReportingType)
+	n += countChildren(f.TimeStamp)
+	n += countChildren(f.StartTime)
+	n += countChildren(f.N6DelayMeasurementInformation)
+	n += countChildren(f.N6DelayMeasurementFailureInformation)
+	n += countChildren(f.MeasurementEndPointPortNumber)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.MeasurementEndPointAddress)
+	b.Add(f.NetworkInstance)
+	b.Add(f.MeasurementReportingType)
+	b.Add(f.TimeStamp)
+	b.Add(f.StartTime)
+	b.Add(f.N6DelayMeasurementInformation)
+	b.Add(f.N6DelayMeasurementFailureInformation)
+	b.Add(f.MeasurementEndPointPortNumber)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *N6DelayMeasurementReportPFCPNodeReportRequestFields) addIEs(children []*IE) {

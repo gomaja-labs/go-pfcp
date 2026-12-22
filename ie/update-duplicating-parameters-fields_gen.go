@@ -52,7 +52,7 @@ func (f *UpdateDuplicatingParametersFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(UpdateDuplicatingParameters, err)
 	}
-	return NewUpdateDuplicatingParameters(f.children()...)
+	return &IE{Type: UpdateDuplicatingParameters, ChildIEs: f.children()}
 }
 
 func (f *UpdateDuplicatingParametersFields) validateFields() error {
@@ -150,18 +150,24 @@ func (f *UpdateDuplicatingParametersFields) encodeChildren(e *groupEncoder) erro
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *UpdateDuplicatingParametersFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.DestinationInterface)
-	children = append(children, f.OuterHeaderCreation)
-	children = append(children, f.TransportLevelMarking)
-	children = append(children, f.ForwardingPolicy)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.DestinationInterface)
+	n += countChildren(f.OuterHeaderCreation)
+	n += countChildren(f.TransportLevelMarking)
+	n += countChildren(f.ForwardingPolicy)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.DestinationInterface)
+	b.Add(f.OuterHeaderCreation)
+	b.Add(f.TransportLevelMarking)
+	b.Add(f.ForwardingPolicy)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *UpdateDuplicatingParametersFields) addIEs(children []*IE) {

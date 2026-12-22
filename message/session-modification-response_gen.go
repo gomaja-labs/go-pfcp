@@ -66,127 +66,127 @@ func NewSessionModificationResponse(seid uint64, seq uint32, ies ...*ie.IE) *Ses
 func (m *SessionModificationResponse) Marshal() ([]byte, error) { return marshalMessage(m) }
 
 // MarshalTo encodes the message into b without modifying the message.
-func (m *SessionModificationResponse) MarshalTo(b []byte) error {
+func (m *SessionModificationResponse) MarshalTo(b []byte) error { return marshalMessageTo(m, b) }
+
+func (m *SessionModificationResponse) checkedSize() (int, error) {
 	if m == nil || m.Header == nil {
-		return ErrNilMessage
+		return 0, ErrNilMessage
 	}
+	if m.Header.Type != MsgTypeSessionModificationResponse {
+		return 0, ErrInvalidHeader
+	}
+	start := m.Header.headerLen()
+	n := frameSizeCounter(start)
+	if err := n.add(ie.Cause, m.Cause); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.OffendingIE, m.OffendingIE); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.CreatedPDR, m.CreatedPDR...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.LoadControlInformation, m.LoadControlInformation); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.OverloadControlInformation, m.OverloadControlInformation); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.UsageReportWithinSessionModificationResponse, m.UsageReport...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.FailedRuleID, m.FailedRuleID); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.AdditionalUsageReportsInformation, m.AdditionalUsageReportsInformation); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.CreatedTrafficEndpoint, m.CreatedUpdatedTrafficEndpoint...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.TSCManagementInformationWithinSessionModificationResponse, m.TSCManagementInformation...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.ATSSSControlParameters, m.ATSSSControlParameters); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.UpdatedPDR, m.UpdatedPDR...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.PacketRateStatusReportWithinSessionModificationResponse, m.PacketRateStatusReport...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.PartialFailureInformation, m.PartialFailureInformation...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.MBSSessionN4Information, m.MBSSessionN4Information...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.TLContainer, m.TLContainer...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.MoQInformation, m.MoQInformation); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.MediaDistributionInformation, m.MediaDistributionInformation); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(0, m.OtherIEs...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	return int(n), m.Header.validateFrame(int(n), false)
+}
+
+func (m *SessionModificationResponse) writeFrame(b []byte) int {
+	e := messageEncoder{dst: b, offset: m.Header.headerLen()}
+	if len(m.Header.Payload) != 0 && !m.matchesOrder() {
+		e.write(mergeIEs(m.Header, m.messageIEs())...)
+	} else {
+		e.write(m.Cause)
+		e.write(m.OffendingIE)
+		e.write(m.CreatedPDR...)
+		e.write(m.LoadControlInformation)
+		e.write(m.OverloadControlInformation)
+		e.write(m.UsageReport...)
+		e.write(m.FailedRuleID)
+		e.write(m.AdditionalUsageReportsInformation)
+		e.write(m.CreatedUpdatedTrafficEndpoint...)
+		e.write(m.TSCManagementInformation...)
+		e.write(m.ATSSSControlParameters)
+		e.write(m.UpdatedPDR...)
+		e.write(m.PacketRateStatusReport...)
+		e.write(m.PartialFailureInformation...)
+		e.write(m.MBSSessionN4Information...)
+		e.write(m.TLContainer...)
+		e.write(m.MoQInformation)
+		e.write(m.MediaDistributionInformation)
+		e.write(m.OtherIEs...)
+	}
+	m.Header.writeHeader(b, e.offset)
+	return e.offset
+}
+
+func (m *SessionModificationResponse) matchesOrder() bool {
 	order := wireOrder(m.Header.Payload)
-	if err := order.validateField(ie.Cause, m.Cause); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.OffendingIE, m.OffendingIE); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.CreatedPDR, m.CreatedPDR...); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.LoadControlInformation, m.LoadControlInformation); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.OverloadControlInformation, m.OverloadControlInformation); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.UsageReportWithinSessionModificationResponse, m.UsageReport...); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.FailedRuleID, m.FailedRuleID); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.AdditionalUsageReportsInformation, m.AdditionalUsageReportsInformation); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.CreatedTrafficEndpoint, m.CreatedUpdatedTrafficEndpoint...); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.TSCManagementInformationWithinSessionModificationResponse, m.TSCManagementInformation...); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.ATSSSControlParameters, m.ATSSSControlParameters); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.UpdatedPDR, m.UpdatedPDR...); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.PacketRateStatusReportWithinSessionModificationResponse, m.PacketRateStatusReport...); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.PartialFailureInformation, m.PartialFailureInformation...); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.MBSSessionN4Information, m.MBSSessionN4Information...); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.TLContainer, m.TLContainer...); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.MoQInformation, m.MoQInformation); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.MediaDistributionInformation, m.MediaDistributionInformation); err != nil {
-		return err
-	}
-	e, err := marshalMessageTo(m.Header, MsgTypeSessionModificationResponse, m.MarshalLen(), b)
-	if err != nil {
-		return err
-	}
-	if len(m.Header.Payload) != 0 && !order.matches(m.OtherIEs) {
-		return e.write(mergeIEs(m.Header, m.messageIEs())...)
-	}
-	if err := e.write(m.Cause); err != nil {
-		return err
-	}
-	if err := e.write(m.OffendingIE); err != nil {
-		return err
-	}
-	if err := e.write(m.CreatedPDR...); err != nil {
-		return err
-	}
-	if err := e.write(m.LoadControlInformation); err != nil {
-		return err
-	}
-	if err := e.write(m.OverloadControlInformation); err != nil {
-		return err
-	}
-	if err := e.write(m.UsageReport...); err != nil {
-		return err
-	}
-	if err := e.write(m.FailedRuleID); err != nil {
-		return err
-	}
-	if err := e.write(m.AdditionalUsageReportsInformation); err != nil {
-		return err
-	}
-	if err := e.write(m.CreatedUpdatedTrafficEndpoint...); err != nil {
-		return err
-	}
-	if err := e.write(m.TSCManagementInformation...); err != nil {
-		return err
-	}
-	if err := e.write(m.ATSSSControlParameters); err != nil {
-		return err
-	}
-	if err := e.write(m.UpdatedPDR...); err != nil {
-		return err
-	}
-	if err := e.write(m.PacketRateStatusReport...); err != nil {
-		return err
-	}
-	if err := e.write(m.PartialFailureInformation...); err != nil {
-		return err
-	}
-	if err := e.write(m.MBSSessionN4Information...); err != nil {
-		return err
-	}
-	if err := e.write(m.TLContainer...); err != nil {
-		return err
-	}
-	if err := e.write(m.MoQInformation); err != nil {
-		return err
-	}
-	if err := e.write(m.MediaDistributionInformation); err != nil {
-		return err
-	}
-	return e.write(m.OtherIEs...)
+	order.consume(m.Cause)
+	order.consume(m.OffendingIE)
+	order.consume(m.CreatedPDR...)
+	order.consume(m.LoadControlInformation)
+	order.consume(m.OverloadControlInformation)
+	order.consume(m.UsageReport...)
+	order.consume(m.FailedRuleID)
+	order.consume(m.AdditionalUsageReportsInformation)
+	order.consume(m.CreatedUpdatedTrafficEndpoint...)
+	order.consume(m.TSCManagementInformation...)
+	order.consume(m.ATSSSControlParameters)
+	order.consume(m.UpdatedPDR...)
+	order.consume(m.PacketRateStatusReport...)
+	order.consume(m.PartialFailureInformation...)
+	order.consume(m.MBSSessionN4Information...)
+	order.consume(m.TLContainer...)
+	order.consume(m.MoQInformation)
+	order.consume(m.MediaDistributionInformation)
+	return order.matches(m.OtherIEs)
 }
 
 // ParseSessionModificationResponse decodes one complete PFCP Session Modification Response frame.

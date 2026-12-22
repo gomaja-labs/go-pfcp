@@ -60,7 +60,7 @@ func (f *UpdateBARWithinSessionModificationRequestFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(UpdateBARWithinSessionModificationRequest, err)
 	}
-	return NewUpdateBARWithinSessionModificationRequest(f.children()...)
+	return &IE{Type: UpdateBARWithinSessionModificationRequest, ChildIEs: f.children()}
 }
 
 func (f *UpdateBARWithinSessionModificationRequestFields) validateFields() error {
@@ -186,22 +186,32 @@ func (f *UpdateBARWithinSessionModificationRequestFields) encodeChildren(e *grou
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *UpdateBARWithinSessionModificationRequestFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.BARID)
-	children = append(children, f.DownlinkDataNotificationDelay)
-	children = append(children, f.SuggestedBufferingPacketsCount)
-	children = append(children, f.DLBufferingDuration)
-	children = append(children, f.DLBufferingSuggestedPacketCount)
-	children = append(children, f.MTEDTControlInformation)
-	children = append(children, f.MTSDTControlInformation)
-	children = append(children, f.ExtendedDLBufferingNotificationPolicy)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.BARID)
+	n += countChildren(f.DownlinkDataNotificationDelay)
+	n += countChildren(f.SuggestedBufferingPacketsCount)
+	n += countChildren(f.DLBufferingDuration)
+	n += countChildren(f.DLBufferingSuggestedPacketCount)
+	n += countChildren(f.MTEDTControlInformation)
+	n += countChildren(f.MTSDTControlInformation)
+	n += countChildren(f.ExtendedDLBufferingNotificationPolicy)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.BARID)
+	b.Add(f.DownlinkDataNotificationDelay)
+	b.Add(f.SuggestedBufferingPacketsCount)
+	b.Add(f.DLBufferingDuration)
+	b.Add(f.DLBufferingSuggestedPacketCount)
+	b.Add(f.MTEDTControlInformation)
+	b.Add(f.MTSDTControlInformation)
+	b.Add(f.ExtendedDLBufferingNotificationPolicy)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *UpdateBARWithinSessionModificationRequestFields) addIEs(children []*IE) {

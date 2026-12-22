@@ -25,8 +25,8 @@ func TestStringIEs(t *testing.T) {
 			decoderFunc: func(i *ie.IE) (string, error) { v, e := i.ActivatePredefinedRules(); return v, e },
 		}, {
 			description: "APNDNN",
-			structured:  ie.NewAPNDNN("some.apn.example"),
-			decoded:     "some.apn.example",
+			structured:  ie.NewAPNDNN("ims.mnc012.mcc345.gprs"),
+			decoded:     "ims.mnc012.mcc345.gprs",
 			decoderFunc: func(i *ie.IE) (string, error) { return i.APNDNN() },
 		}, {
 			description: "ApplicationID",

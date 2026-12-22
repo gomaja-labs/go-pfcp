@@ -46,7 +46,7 @@ func (f *MediaDistributionInformationFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(MediaDistributionInformation, err)
 	}
-	return NewMediaDistributionInformation(f.children()...)
+	return &IE{Type: MediaDistributionInformation, ChildIEs: f.children()}
 }
 
 func (f *MediaDistributionInformationFields) validateFields() error {
@@ -123,15 +123,18 @@ func (f *MediaDistributionInformationFields) encodeChildren(e *groupEncoder) err
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *MediaDistributionInformationFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.MediaDistributionFunctionalityIPAddress)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.MediaDistributionFunctionalityIPAddress)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.MediaDistributionFunctionalityIPAddress)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *MediaDistributionInformationFields) addIEs(children []*IE) {

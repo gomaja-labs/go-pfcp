@@ -54,7 +54,7 @@ func (f *UpdateNonTGPPAccessForwardingActionInformationFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(UpdateNonTGPPAccessForwardingActionInformation, err)
 	}
-	return NewUpdateNonTGPPAccessForwardingActionInformation(f.children()...)
+	return &IE{Type: UpdateNonTGPPAccessForwardingActionInformation, ChildIEs: f.children()}
 }
 
 func (f *UpdateNonTGPPAccessForwardingActionInformationFields) validateFields() error {
@@ -164,19 +164,26 @@ func (f *UpdateNonTGPPAccessForwardingActionInformationFields) encodeChildren(e 
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *UpdateNonTGPPAccessForwardingActionInformationFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.FARID)
-	children = append(children, f.Weight)
-	children = append(children, f.Priority)
-	children = append(children, f.URRID...)
-	children = append(children, f.RATType)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.FARID)
+	n += countChildren(f.Weight)
+	n += countChildren(f.Priority)
+	n += countChildren(f.URRID...)
+	n += countChildren(f.RATType)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.FARID)
+	b.Add(f.Weight)
+	b.Add(f.Priority)
+	b.Add(f.URRID...)
+	b.Add(f.RATType)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *UpdateNonTGPPAccessForwardingActionInformationFields) addIEs(children []*IE) {

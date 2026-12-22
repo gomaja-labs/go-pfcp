@@ -270,3 +270,62 @@ func isRequestType(t uint8) bool {
 		return false
 	}
 }
+
+func builtInEncoder(m Message) frameEncoder {
+	switch v := m.(type) {
+	case *Generic:
+		return v
+	case *HeartbeatRequest:
+		return v
+	case *HeartbeatResponse:
+		return v
+	case *PFDManagementRequest:
+		return v
+	case *PFDManagementResponse:
+		return v
+	case *AssociationSetupRequest:
+		return v
+	case *AssociationSetupResponse:
+		return v
+	case *AssociationUpdateRequest:
+		return v
+	case *AssociationUpdateResponse:
+		return v
+	case *AssociationReleaseRequest:
+		return v
+	case *AssociationReleaseResponse:
+		return v
+	case *VersionNotSupportedResponse:
+		return v
+	case *NodeReportRequest:
+		return v
+	case *NodeReportResponse:
+		return v
+	case *SessionSetDeletionRequest:
+		return v
+	case *SessionSetDeletionResponse:
+		return v
+	case *SessionSetModificationRequest:
+		return v
+	case *SessionSetModificationResponse:
+		return v
+	case *SessionEstablishmentRequest:
+		return v
+	case *SessionEstablishmentResponse:
+		return v
+	case *SessionModificationRequest:
+		return v
+	case *SessionModificationResponse:
+		return v
+	case *SessionDeletionRequest:
+		return v
+	case *SessionDeletionResponse:
+		return v
+	case *SessionReportRequest:
+		return v
+	case *SessionReportResponse:
+		return v
+	default:
+		return nil
+	}
+}

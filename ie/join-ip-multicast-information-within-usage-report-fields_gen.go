@@ -48,7 +48,7 @@ func (f *JoinIPMulticastInformationWithinUsageReportFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(JoinIPMulticastInformationWithinUsageReport, err)
 	}
-	return NewJoinIPMulticastInformationWithinUsageReport(f.children()...)
+	return &IE{Type: JoinIPMulticastInformationWithinUsageReport, ChildIEs: f.children()}
 }
 
 func (f *JoinIPMulticastInformationWithinUsageReportFields) validateFields() error {
@@ -137,16 +137,20 @@ func (f *JoinIPMulticastInformationWithinUsageReportFields) encodeChildren(e *gr
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *JoinIPMulticastInformationWithinUsageReportFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.IPMulticastAddress)
-	children = append(children, f.SourceIPAddress...)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.IPMulticastAddress)
+	n += countChildren(f.SourceIPAddress...)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.IPMulticastAddress)
+	b.Add(f.SourceIPAddress...)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *JoinIPMulticastInformationWithinUsageReportFields) addIEs(children []*IE) {

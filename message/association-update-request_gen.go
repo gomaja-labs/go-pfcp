@@ -64,121 +64,122 @@ func NewAssociationUpdateRequest(seq uint32, ies ...*ie.IE) *AssociationUpdateRe
 func (m *AssociationUpdateRequest) Marshal() ([]byte, error) { return marshalMessage(m) }
 
 // MarshalTo encodes the message into b without modifying the message.
-func (m *AssociationUpdateRequest) MarshalTo(b []byte) error {
+func (m *AssociationUpdateRequest) MarshalTo(b []byte) error { return marshalMessageTo(m, b) }
+
+func (m *AssociationUpdateRequest) checkedSize() (int, error) {
 	if m == nil || m.Header == nil {
-		return ErrNilMessage
+		return 0, ErrNilMessage
 	}
+	if m.Header.Type != MsgTypeAssociationUpdateRequest {
+		return 0, ErrInvalidHeader
+	}
+	start := m.Header.headerLen()
+	n := frameSizeCounter(start)
+	if err := n.add(ie.NodeID, m.NodeID); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.UPFunctionFeatures, m.UPFunctionFeatures); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.CPFunctionFeatures, m.CPFunctionFeatures); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.PFCPAssociationReleaseRequest, m.PFCPAssociationReleaseRequest); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.GracefulReleasePeriod, m.GracefulReleasePeriod); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.PFCPAUReqFlags, m.PFCPAUReqFlags); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.AlternativeSMFIPAddress, m.AlternativeSMFIPAddress...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.SMFSetID, m.SMFSetID); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.ClockDriftControlInformation, m.ClockDriftControlInformation...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.UEIPAddressPoolInformation, m.UEIPAddressPoolInformation...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.GTPUPathQoSControlInformation, m.GTPUPathQoSControlInformation...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.UEIPAddressUsageInformation, m.UEIPAddressUsageInformation...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.N6DelayMeasurementControlInformation, m.N6DelayMeasurementControlInformation...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.N6DelayMeasurementProtocols, m.N6DelayMeasurementProtocols); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.OperatorConfigurableUPFCapability, m.OperatorConfigurableUPFCapability...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.PacketInspectionFunctionality, m.PacketInspectionFunctionality); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.NodeLevelMitigationActionsRules, m.NodeLevelMitigationActionsRules...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(0, m.OtherIEs...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	return int(n), m.Header.validateFrame(int(n), false)
+}
+
+func (m *AssociationUpdateRequest) writeFrame(b []byte) int {
+	e := messageEncoder{dst: b, offset: m.Header.headerLen()}
+	if len(m.Header.Payload) != 0 && !m.matchesOrder() {
+		e.write(mergeIEs(m.Header, m.messageIEs())...)
+	} else {
+		e.write(m.NodeID)
+		e.write(m.UPFunctionFeatures)
+		e.write(m.CPFunctionFeatures)
+		e.write(m.PFCPAssociationReleaseRequest)
+		e.write(m.GracefulReleasePeriod)
+		e.write(m.PFCPAUReqFlags)
+		e.write(m.AlternativeSMFIPAddress...)
+		e.write(m.SMFSetID)
+		e.write(m.ClockDriftControlInformation...)
+		e.write(m.UEIPAddressPoolInformation...)
+		e.write(m.GTPUPathQoSControlInformation...)
+		e.write(m.UEIPAddressUsageInformation...)
+		e.write(m.N6DelayMeasurementControlInformation...)
+		e.write(m.N6DelayMeasurementProtocols)
+		e.write(m.OperatorConfigurableUPFCapability...)
+		e.write(m.PacketInspectionFunctionality)
+		e.write(m.NodeLevelMitigationActionsRules...)
+		e.write(m.OtherIEs...)
+	}
+	m.Header.writeHeader(b, e.offset)
+	return e.offset
+}
+
+func (m *AssociationUpdateRequest) matchesOrder() bool {
 	order := wireOrder(m.Header.Payload)
-	if err := order.validateField(ie.NodeID, m.NodeID); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.UPFunctionFeatures, m.UPFunctionFeatures); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.CPFunctionFeatures, m.CPFunctionFeatures); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.PFCPAssociationReleaseRequest, m.PFCPAssociationReleaseRequest); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.GracefulReleasePeriod, m.GracefulReleasePeriod); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.PFCPAUReqFlags, m.PFCPAUReqFlags); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.AlternativeSMFIPAddress, m.AlternativeSMFIPAddress...); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.SMFSetID, m.SMFSetID); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.ClockDriftControlInformation, m.ClockDriftControlInformation...); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.UEIPAddressPoolInformation, m.UEIPAddressPoolInformation...); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.GTPUPathQoSControlInformation, m.GTPUPathQoSControlInformation...); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.UEIPAddressUsageInformation, m.UEIPAddressUsageInformation...); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.N6DelayMeasurementControlInformation, m.N6DelayMeasurementControlInformation...); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.N6DelayMeasurementProtocols, m.N6DelayMeasurementProtocols); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.OperatorConfigurableUPFCapability, m.OperatorConfigurableUPFCapability...); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.PacketInspectionFunctionality, m.PacketInspectionFunctionality); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.NodeLevelMitigationActionsRules, m.NodeLevelMitigationActionsRules...); err != nil {
-		return err
-	}
-	e, err := marshalMessageTo(m.Header, MsgTypeAssociationUpdateRequest, m.MarshalLen(), b)
-	if err != nil {
-		return err
-	}
-	if len(m.Header.Payload) != 0 && !order.matches(m.OtherIEs) {
-		return e.write(mergeIEs(m.Header, m.messageIEs())...)
-	}
-	if err := e.write(m.NodeID); err != nil {
-		return err
-	}
-	if err := e.write(m.UPFunctionFeatures); err != nil {
-		return err
-	}
-	if err := e.write(m.CPFunctionFeatures); err != nil {
-		return err
-	}
-	if err := e.write(m.PFCPAssociationReleaseRequest); err != nil {
-		return err
-	}
-	if err := e.write(m.GracefulReleasePeriod); err != nil {
-		return err
-	}
-	if err := e.write(m.PFCPAUReqFlags); err != nil {
-		return err
-	}
-	if err := e.write(m.AlternativeSMFIPAddress...); err != nil {
-		return err
-	}
-	if err := e.write(m.SMFSetID); err != nil {
-		return err
-	}
-	if err := e.write(m.ClockDriftControlInformation...); err != nil {
-		return err
-	}
-	if err := e.write(m.UEIPAddressPoolInformation...); err != nil {
-		return err
-	}
-	if err := e.write(m.GTPUPathQoSControlInformation...); err != nil {
-		return err
-	}
-	if err := e.write(m.UEIPAddressUsageInformation...); err != nil {
-		return err
-	}
-	if err := e.write(m.N6DelayMeasurementControlInformation...); err != nil {
-		return err
-	}
-	if err := e.write(m.N6DelayMeasurementProtocols); err != nil {
-		return err
-	}
-	if err := e.write(m.OperatorConfigurableUPFCapability...); err != nil {
-		return err
-	}
-	if err := e.write(m.PacketInspectionFunctionality); err != nil {
-		return err
-	}
-	if err := e.write(m.NodeLevelMitigationActionsRules...); err != nil {
-		return err
-	}
-	return e.write(m.OtherIEs...)
+	order.consume(m.NodeID)
+	order.consume(m.UPFunctionFeatures)
+	order.consume(m.CPFunctionFeatures)
+	order.consume(m.PFCPAssociationReleaseRequest)
+	order.consume(m.GracefulReleasePeriod)
+	order.consume(m.PFCPAUReqFlags)
+	order.consume(m.AlternativeSMFIPAddress...)
+	order.consume(m.SMFSetID)
+	order.consume(m.ClockDriftControlInformation...)
+	order.consume(m.UEIPAddressPoolInformation...)
+	order.consume(m.GTPUPathQoSControlInformation...)
+	order.consume(m.UEIPAddressUsageInformation...)
+	order.consume(m.N6DelayMeasurementControlInformation...)
+	order.consume(m.N6DelayMeasurementProtocols)
+	order.consume(m.OperatorConfigurableUPFCapability...)
+	order.consume(m.PacketInspectionFunctionality)
+	order.consume(m.NodeLevelMitigationActionsRules...)
+	return order.matches(m.OtherIEs)
 }
 
 // ParseAssociationUpdateRequest decodes one complete PFCP Association Update Request frame.

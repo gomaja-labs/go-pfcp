@@ -52,7 +52,7 @@ func (f *UEIPAddressPoolInformationFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(UEIPAddressPoolInformation, err)
 	}
-	return NewUEIPAddressPoolInformation(f.children()...)
+	return &IE{Type: UEIPAddressPoolInformation, ChildIEs: f.children()}
 }
 
 func (f *UEIPAddressPoolInformationFields) validateFields() error {
@@ -160,18 +160,24 @@ func (f *UEIPAddressPoolInformationFields) encodeChildren(e *groupEncoder) error
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *UEIPAddressPoolInformationFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.UEIPAddressPoolIdentity...)
-	children = append(children, f.NetworkInstance)
-	children = append(children, f.SNSSAI...)
-	children = append(children, f.IPVersion)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.UEIPAddressPoolIdentity...)
+	n += countChildren(f.NetworkInstance)
+	n += countChildren(f.SNSSAI...)
+	n += countChildren(f.IPVersion)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.UEIPAddressPoolIdentity...)
+	b.Add(f.NetworkInstance)
+	b.Add(f.SNSSAI...)
+	b.Add(f.IPVersion)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *UEIPAddressPoolInformationFields) addIEs(children []*IE) {

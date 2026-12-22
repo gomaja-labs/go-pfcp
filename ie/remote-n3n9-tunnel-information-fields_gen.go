@@ -48,7 +48,7 @@ func (f *RemoteN3N9TunnelInformationFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(RemoteN3N9TunnelInformation, err)
 	}
-	return NewRemoteN3N9TunnelInformation(f.children()...)
+	return &IE{Type: RemoteN3N9TunnelInformation, ChildIEs: f.children()}
 }
 
 func (f *RemoteN3N9TunnelInformationFields) validateFields() error {
@@ -132,16 +132,20 @@ func (f *RemoteN3N9TunnelInformationFields) encodeChildren(e *groupEncoder) erro
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *RemoteN3N9TunnelInformationFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.FTEID)
-	children = append(children, f.NetworkInstance)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.FTEID)
+	n += countChildren(f.NetworkInstance)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.FTEID)
+	b.Add(f.NetworkInstance)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *RemoteN3N9TunnelInformationFields) addIEs(children []*IE) {

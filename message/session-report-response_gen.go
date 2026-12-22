@@ -52,85 +52,92 @@ func NewSessionReportResponse(seid uint64, seq uint32, ies ...*ie.IE) *SessionRe
 func (m *SessionReportResponse) Marshal() ([]byte, error) { return marshalMessage(m) }
 
 // MarshalTo encodes the message into b without modifying the message.
-func (m *SessionReportResponse) MarshalTo(b []byte) error {
+func (m *SessionReportResponse) MarshalTo(b []byte) error { return marshalMessageTo(m, b) }
+
+func (m *SessionReportResponse) checkedSize() (int, error) {
 	if m == nil || m.Header == nil {
-		return ErrNilMessage
+		return 0, ErrNilMessage
 	}
+	if m.Header.Type != MsgTypeSessionReportResponse {
+		return 0, ErrInvalidHeader
+	}
+	start := m.Header.headerLen()
+	n := frameSizeCounter(start)
+	if err := n.add(ie.Cause, m.Cause); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.OffendingIE, m.OffendingIE); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.UpdateBARWithinSessionReportResponse, m.UpdateBAR); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.PFCPSRRspFlags, m.PFCPSRRspFlags); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.FSEID, m.CPFSEID); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.FTEID, m.N4UFTEID); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.AlternativeSMFIPAddress, m.AlternativeSMFIPAddress...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.FQCSID, m.PGWCSMFFQCSID); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.GroupID, m.GroupId); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.NodeID, m.NodeID); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(ie.AdditionalFailureInformation, m.AdditionalFailureInformation...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	if err := n.add(0, m.OtherIEs...); err != nil {
+		return 0, locateEncodeError(m, start, err)
+	}
+	return int(n), m.Header.validateFrame(int(n), false)
+}
+
+func (m *SessionReportResponse) writeFrame(b []byte) int {
+	e := messageEncoder{dst: b, offset: m.Header.headerLen()}
+	if len(m.Header.Payload) != 0 && !m.matchesOrder() {
+		e.write(mergeIEs(m.Header, m.messageIEs())...)
+	} else {
+		e.write(m.Cause)
+		e.write(m.OffendingIE)
+		e.write(m.UpdateBAR)
+		e.write(m.PFCPSRRspFlags)
+		e.write(m.CPFSEID)
+		e.write(m.N4UFTEID)
+		e.write(m.AlternativeSMFIPAddress...)
+		e.write(m.PGWCSMFFQCSID)
+		e.write(m.GroupId)
+		e.write(m.NodeID)
+		e.write(m.AdditionalFailureInformation...)
+		e.write(m.OtherIEs...)
+	}
+	m.Header.writeHeader(b, e.offset)
+	return e.offset
+}
+
+func (m *SessionReportResponse) matchesOrder() bool {
 	order := wireOrder(m.Header.Payload)
-	if err := order.validateField(ie.Cause, m.Cause); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.OffendingIE, m.OffendingIE); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.UpdateBARWithinSessionReportResponse, m.UpdateBAR); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.PFCPSRRspFlags, m.PFCPSRRspFlags); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.FSEID, m.CPFSEID); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.FTEID, m.N4UFTEID); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.AlternativeSMFIPAddress, m.AlternativeSMFIPAddress...); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.FQCSID, m.PGWCSMFFQCSID); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.GroupID, m.GroupId); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.NodeID, m.NodeID); err != nil {
-		return err
-	}
-	if err := order.validateField(ie.AdditionalFailureInformation, m.AdditionalFailureInformation...); err != nil {
-		return err
-	}
-	e, err := marshalMessageTo(m.Header, MsgTypeSessionReportResponse, m.MarshalLen(), b)
-	if err != nil {
-		return err
-	}
-	if len(m.Header.Payload) != 0 && !order.matches(m.OtherIEs) {
-		return e.write(mergeIEs(m.Header, m.messageIEs())...)
-	}
-	if err := e.write(m.Cause); err != nil {
-		return err
-	}
-	if err := e.write(m.OffendingIE); err != nil {
-		return err
-	}
-	if err := e.write(m.UpdateBAR); err != nil {
-		return err
-	}
-	if err := e.write(m.PFCPSRRspFlags); err != nil {
-		return err
-	}
-	if err := e.write(m.CPFSEID); err != nil {
-		return err
-	}
-	if err := e.write(m.N4UFTEID); err != nil {
-		return err
-	}
-	if err := e.write(m.AlternativeSMFIPAddress...); err != nil {
-		return err
-	}
-	if err := e.write(m.PGWCSMFFQCSID); err != nil {
-		return err
-	}
-	if err := e.write(m.GroupId); err != nil {
-		return err
-	}
-	if err := e.write(m.NodeID); err != nil {
-		return err
-	}
-	if err := e.write(m.AdditionalFailureInformation...); err != nil {
-		return err
-	}
-	return e.write(m.OtherIEs...)
+	order.consume(m.Cause)
+	order.consume(m.OffendingIE)
+	order.consume(m.UpdateBAR)
+	order.consume(m.PFCPSRRspFlags)
+	order.consume(m.CPFSEID)
+	order.consume(m.N4UFTEID)
+	order.consume(m.AlternativeSMFIPAddress...)
+	order.consume(m.PGWCSMFFQCSID)
+	order.consume(m.GroupId)
+	order.consume(m.NodeID)
+	order.consume(m.AdditionalFailureInformation...)
+	return order.matches(m.OtherIEs)
 }
 
 // ParseSessionReportResponse decodes one complete PFCP Session Report Response frame.

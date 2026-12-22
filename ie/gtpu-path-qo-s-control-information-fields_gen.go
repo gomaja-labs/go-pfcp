@@ -62,7 +62,7 @@ func (f *GTPUPathQoSControlInformationFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(GTPUPathQoSControlInformation, err)
 	}
-	return NewGTPUPathQoSControlInformation(f.children()...)
+	return &IE{Type: GTPUPathQoSControlInformation, ChildIEs: f.children()}
 }
 
 func (f *GTPUPathQoSControlInformationFields) validateFields() error {
@@ -205,23 +205,34 @@ func (f *GTPUPathQoSControlInformationFields) encodeChildren(e *groupEncoder) er
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *GTPUPathQoSControlInformationFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.RemoteGTPUPeer...)
-	children = append(children, f.GTPUPathInterfaceType)
-	children = append(children, f.QoSReportTrigger)
-	children = append(children, f.DSCP...)
-	children = append(children, f.MeasurementPeriod)
-	children = append(children, f.AveragePacketDelayThreshold)
-	children = append(children, f.MinimumPacketDelayThreshold)
-	children = append(children, f.MaximumPacketDelayThreshold)
-	children = append(children, f.MinimumWaitingTime)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.RemoteGTPUPeer...)
+	n += countChildren(f.GTPUPathInterfaceType)
+	n += countChildren(f.QoSReportTrigger)
+	n += countChildren(f.DSCP...)
+	n += countChildren(f.MeasurementPeriod)
+	n += countChildren(f.AveragePacketDelayThreshold)
+	n += countChildren(f.MinimumPacketDelayThreshold)
+	n += countChildren(f.MaximumPacketDelayThreshold)
+	n += countChildren(f.MinimumWaitingTime)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.RemoteGTPUPeer...)
+	b.Add(f.GTPUPathInterfaceType)
+	b.Add(f.QoSReportTrigger)
+	b.Add(f.DSCP...)
+	b.Add(f.MeasurementPeriod)
+	b.Add(f.AveragePacketDelayThreshold)
+	b.Add(f.MinimumPacketDelayThreshold)
+	b.Add(f.MaximumPacketDelayThreshold)
+	b.Add(f.MinimumWaitingTime)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *GTPUPathQoSControlInformationFields) addIEs(children []*IE) {

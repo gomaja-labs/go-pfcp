@@ -52,7 +52,7 @@ func (f *UpdateSRRFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(UpdateSRR, err)
 	}
-	return NewUpdateSRR(f.children()...)
+	return &IE{Type: UpdateSRR, ChildIEs: f.children()}
 }
 
 func (f *UpdateSRRFields) validateFields() error {
@@ -167,19 +167,26 @@ func (f *UpdateSRRFields) encodeChildren(e *groupEncoder) error {
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *UpdateSRRFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.SRRID)
-	children = append(children, f.AccessAvailabilityControlInformation)
-	children = append(children, f.QoSMonitoringPerQoSFlowControlInformation...)
-	children = append(children, f.DirectReportingInformation)
-	children = append(children, f.TrafficParameterMeasurementControlInformation...)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.SRRID)
+	n += countChildren(f.AccessAvailabilityControlInformation)
+	n += countChildren(f.QoSMonitoringPerQoSFlowControlInformation...)
+	n += countChildren(f.DirectReportingInformation)
+	n += countChildren(f.TrafficParameterMeasurementControlInformation...)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.SRRID)
+	b.Add(f.AccessAvailabilityControlInformation)
+	b.Add(f.QoSMonitoringPerQoSFlowControlInformation...)
+	b.Add(f.DirectReportingInformation)
+	b.Add(f.TrafficParameterMeasurementControlInformation...)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *UpdateSRRFields) addIEs(children []*IE) {

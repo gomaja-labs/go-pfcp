@@ -1,18 +1,11 @@
 package ie
 
-// IsGrouped reports whether the type is a grouped IE defined by
-// TS 29.244 V20.1.0 Table 8.1.2-1 (all assigned grouped types).
-// Vendor-specific IEs require explicit interpretation with ValueAsGrouped.
-func (i *IE) IsGrouped() bool {
-	if i == nil {
-		return false
-	}
-	return isGroupedType(i.Type)
-}
+import "slices"
 
 // Add appends non-nil children to a grouped IE. A raw payload is parsed first.
 // If that payload is malformed, it returns an error and leaves the IE unchanged.
 // Appending does not overwrite a backing array shared with a copied IE.
+// For incremental construction of a new group, use Builder instead.
 func (i *IE) Add(ies ...*IE) error {
 	if i == nil {
 		return ErrIENotFound
@@ -25,13 +18,10 @@ func (i *IE) Add(ies ...*IE) error {
 	if err != nil {
 		return err
 	}
-	children = children[:len(children):len(children)]
-	for _, child := range ies {
-		if child != nil {
-			children = append(children, child)
-		}
-	}
-	i.ChildIEs, i.Payload = children, nil
+	b := Builder{children: slices.Clip(children)}
+	b.Grow(countChildren(ies...))
+	b.Add(ies...)
+	i.ChildIEs, i.Payload = b.Take(), nil
 	return nil
 }
 

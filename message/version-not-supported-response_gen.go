@@ -26,18 +26,24 @@ func NewVersionNotSupportedResponse(seq uint32) *VersionNotSupportedResponse {
 func (m *VersionNotSupportedResponse) Marshal() ([]byte, error) { return marshalMessage(m) }
 
 // MarshalTo encodes the message into b without modifying the message.
-func (m *VersionNotSupportedResponse) MarshalTo(b []byte) error {
+func (m *VersionNotSupportedResponse) MarshalTo(b []byte) error { return marshalMessageTo(m, b) }
+
+func (m *VersionNotSupportedResponse) checkedSize() (int, error) {
 	if m == nil || m.Header == nil {
-		return ErrNilMessage
+		return 0, ErrNilMessage
 	}
-	if m.Header.HasFO() || m.Header.HasSEID() || m.Header.HasMP() {
-		return ErrInvalidHeader
+	if m.Header.Type != MsgTypeVersionNotSupportedResponse {
+		return 0, ErrInvalidHeader
 	}
-	if len(m.Header.Payload) != 0 {
-		return ErrInvalidLength
+	if m.Header.HasFO() {
+		return 0, ErrInvalidHeader
 	}
-	_, err := marshalMessageTo(m.Header, MsgTypeVersionNotSupportedResponse, 8, b)
-	return err
+	return 8, m.Header.validateFrame(8, false)
+}
+
+func (m *VersionNotSupportedResponse) writeFrame(b []byte) int {
+	m.Header.writeHeader(b, 8)
+	return 8
 }
 
 // ParseVersionNotSupportedResponse decodes one complete PFCP Version Not Supported Response frame.

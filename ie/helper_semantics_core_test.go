@@ -9,7 +9,7 @@ import (
 )
 
 func TestHelperSemanticHeaderOperations(t *testing.T) {
-	// TS 29.244 V20.1.0 clauses 8.1.1–8.1.2. These operations
+	// TS 29.244 V20.2.0 clauses 8.1.1–8.1.2. These operations
 	// interpret headers and opaque payloads; they accept every IE type and
 	// null values. Payload field validation belongs to typed value helpers.
 	for _, tc := range []struct {
@@ -32,6 +32,9 @@ func TestHelperSemanticHeaderOperations(t *testing.T) {
 			if got := tc.input.MarshalLen(); got != len(tc.wire) {
 				t.Fatalf("MarshalLen=%d; want %d", got, len(tc.wire))
 			}
+			if n, err := tc.input.CheckedMarshalLen(); err != nil || n != len(tc.wire) {
+				t.Fatalf("CheckedMarshalLen = %d, %v, want %d", n, err, len(tc.wire))
+			}
 			if got := tc.input.IsVendorSpecific(); got != tc.vendor {
 				t.Fatalf("IsVendorSpecific=%v; want %v", got, tc.vendor)
 			}
@@ -40,6 +43,9 @@ func TestHelperSemanticHeaderOperations(t *testing.T) {
 	var absent *ie.IE
 	if _, err := absent.Marshal(); !errors.Is(err, ie.ErrIENotFound) {
 		t.Fatal(err)
+	}
+	if n, err := absent.CheckedMarshalLen(); n != 0 || !errors.Is(err, ie.ErrIENotFound) {
+		t.Fatal(n, err)
 	}
 	if absent.MarshalLen() != 0 || absent.IsVendorSpecific() {
 		t.Fatal("nil header operations returned a value")

@@ -10,7 +10,7 @@ import (
 	"github.com/gomaja-labs/go-pfcp/ie"
 )
 
-func benchSession(modify bool) Message {
+func benchSession(modify bool) frameEncoder {
 	var ies []*ie.IE
 	if !modify {
 		ies = append(ies, ie.NewNodeIDAddress(netip.MustParseAddr("192.0.2.1")), ie.NewFSEID(42, net.IPv4(192, 0, 2, 1), nil))
@@ -30,7 +30,7 @@ func benchSession(modify bool) Message {
 }
 
 func benchmarkCodec(b *testing.B, m Message) {
-	wire, err := marshalMessage(m)
+	wire, err := marshalMessage(m.(frameEncoder))
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -148,6 +148,25 @@ func BenchmarkMessageDecode(b *testing.B) {
 		var dst SessionEstablishmentRequest
 		for b.Loop() {
 			if err := dst.UnmarshalBinary(wire); err != nil {
+				b.Fatal(err)
+			}
+		}
+	})
+}
+
+func BenchmarkSessionBundle(b *testing.B) {
+	messages := []Message{benchSession(false), benchSession(true)}
+	dst := make([]byte, messages[0].MarshalLen()+messages[1].MarshalLen())
+	b.Run("MarshalDatagram", func(b *testing.B) {
+		for b.Loop() {
+			if _, err := MarshalDatagram(messages...); err != nil {
+				b.Fatal(err)
+			}
+		}
+	})
+	b.Run("MarshalDatagramTo", func(b *testing.B) {
+		for b.Loop() {
+			if _, err := MarshalDatagramTo(dst, messages...); err != nil {
 				b.Fatal(err)
 			}
 		}

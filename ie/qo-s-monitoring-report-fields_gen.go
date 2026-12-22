@@ -52,7 +52,7 @@ func (f *QoSMonitoringReportFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(QoSMonitoringReport, err)
 	}
-	return NewQoSMonitoringReport(f.children()...)
+	return &IE{Type: QoSMonitoringReport, ChildIEs: f.children()}
 }
 
 func (f *QoSMonitoringReportFields) validateFields() error {
@@ -157,19 +157,26 @@ func (f *QoSMonitoringReportFields) encodeChildren(e *groupEncoder) error {
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *QoSMonitoringReportFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.QFI)
-	children = append(children, f.QoSMonitoringMeasurement)
-	children = append(children, f.RedundantN3N9TransmissionInformation)
-	children = append(children, f.TimeStamp)
-	children = append(children, f.StartTime)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.QFI)
+	n += countChildren(f.QoSMonitoringMeasurement)
+	n += countChildren(f.RedundantN3N9TransmissionInformation)
+	n += countChildren(f.TimeStamp)
+	n += countChildren(f.StartTime)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.QFI)
+	b.Add(f.QoSMonitoringMeasurement)
+	b.Add(f.RedundantN3N9TransmissionInformation)
+	b.Add(f.TimeStamp)
+	b.Add(f.StartTime)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *QoSMonitoringReportFields) addIEs(children []*IE) {

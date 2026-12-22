@@ -44,13 +44,10 @@ func TestVersionNotSupportedHeaderOnly(t *testing.T) {
 		if m.MarshalLen() != 8 {
 			t.Fatal("payload affected size")
 		}
-		if _, err := m.Marshal(); !errors.Is(err, message.ErrInvalidLength) {
-			t.Fatal(err)
-		}
-		wire, err := m.Header.Marshal()
-		if err != nil {
-			t.Fatal(err)
-		}
+		checkHeaderOnlyEncoding(t, m.Header)
+		checkHeaderOnlyEncoding(t, m)
+		checkHeaderOnlyEncoding(t, &message.Generic{Header: m.Header})
+		wire := append([]byte{0x20, 11, 0, byte(4 + len(body)), 0, 0, 1, 0}, body...)
 		m.Header.Payload = nil
 		m.SetSequenceNumber(2)
 		if err := m.UnmarshalBinary(wire); !errors.Is(err, message.ErrInvalidLength) || m.Sequence() != 2 {
@@ -70,9 +67,7 @@ func TestVersionNotSupportedHeaderOnly(t *testing.T) {
 		}
 	}
 	generic := message.NewGeneric(message.MsgTypeVersionNotSupportedResponse, 0, 1, ie.NewCause(1))
-	if _, err := generic.Marshal(); !errors.Is(err, message.ErrInvalidLength) {
-		t.Fatal(err)
-	}
+	checkHeaderOnlyEncoding(t, generic)
 	for _, flag := range []uint8{1, 2, 4} {
 		m.Header.Flags = 0x20 | flag
 		if _, err := m.Marshal(); !errors.Is(err, message.ErrInvalidHeader) {
@@ -86,5 +81,27 @@ func TestVersionNotSupportedHeaderOnly(t *testing.T) {
 	m.Header = nil
 	if m.MarshalLen() != 0 || !errors.Is(m.MarshalTo(nil), message.ErrNilMessage) {
 		t.Fatal("nil header")
+	}
+}
+
+func checkHeaderOnlyEncoding(t *testing.T, v interface {
+	Marshal() ([]byte, error)
+	MarshalTo([]byte) error
+}) {
+	t.Helper()
+	dst := make([]byte, 32)
+	if b, err := v.Marshal(); b != nil || !errors.Is(err, message.ErrInvalidLength) {
+		t.Fatalf("%T.Marshal: %x, %v", v, b, err)
+	}
+	if err := v.MarshalTo(dst); !errors.Is(err, message.ErrInvalidLength) {
+		t.Fatalf("%T.MarshalTo: %v", v, err)
+	}
+	if m, ok := v.(message.Message); ok {
+		if b, err := message.MarshalDatagram(m); b != nil || !errors.Is(err, message.ErrInvalidLength) {
+			t.Fatalf("MarshalDatagram(%T): %x, %v", m, b, err)
+		}
+		if n, err := message.MarshalDatagramTo(dst, m); n != 0 || !errors.Is(err, message.ErrInvalidLength) {
+			t.Fatalf("MarshalDatagramTo(%T): %d, %v", m, n, err)
+		}
 	}
 }

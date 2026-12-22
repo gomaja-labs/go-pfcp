@@ -46,7 +46,7 @@ func (f *MPTCPParametersFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(MPTCPParameters, err)
 	}
-	return NewMPTCPParameters(f.children()...)
+	return &IE{Type: MPTCPParameters, ChildIEs: f.children()}
 }
 
 func (f *MPTCPParametersFields) validateFields() error {
@@ -130,16 +130,20 @@ func (f *MPTCPParametersFields) encodeChildren(e *groupEncoder) error {
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *MPTCPParametersFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.MPTCPAddressInformation)
-	children = append(children, f.MPTCPLinkSpecificIPAddress)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.MPTCPAddressInformation)
+	n += countChildren(f.MPTCPLinkSpecificIPAddress)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.MPTCPAddressInformation)
+	b.Add(f.MPTCPLinkSpecificIPAddress)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *MPTCPParametersFields) addIEs(children []*IE) {

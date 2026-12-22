@@ -78,7 +78,7 @@ func (f *ForwardingParametersFields) IE() *IE {
 	if err := f.validateFields(); err != nil {
 		return newInvalidIE(ForwardingParameters, err)
 	}
-	return NewForwardingParameters(f.children()...)
+	return &IE{Type: ForwardingParameters, ChildIEs: f.children()}
 }
 
 func (f *ForwardingParametersFields) validateFields() error {
@@ -284,32 +284,52 @@ func (f *ForwardingParametersFields) encodeChildren(e *groupEncoder) error {
 		return err
 	}
 	if err := e.add(f.OtherIEs...); err != nil {
-		return extraChildError(err, f.children(), len(f.OtherIEs))
+		return extraChildError(err, f.children(), countChildren(f.OtherIEs...))
 	}
 	return nil
 }
 
 func (f *ForwardingParametersFields) children() []*IE {
-	var children []*IE
-	children = append(children, f.DestinationInterface)
-	children = append(children, f.NetworkInstance)
-	children = append(children, f.RedirectInformation)
-	children = append(children, f.OuterHeaderCreation)
-	children = append(children, f.TransportLevelMarking)
-	children = append(children, f.ExtendedTransportLevelMarking...)
-	children = append(children, f.TransportLevelMarkingIndications)
-	children = append(children, f.ForwardingPolicy)
-	children = append(children, f.Metadata)
-	children = append(children, f.HeaderEnrichment)
-	children = append(children, f.LinkedTrafficEndpointID)
-	children = append(children, f.Proxying)
-	children = append(children, f.DestinationInterfaceType)
-	children = append(children, f.DataNetworkAccessIdentifier)
-	children = append(children, f.IPAddressAndPortNumberReplacement)
-	children = append(children, f.N6RoutingInformation)
-	children = append(children, f.HeaderHandlingControlRule...)
-	children = append(children, f.OnPathN6ConnectionInformation)
-	return append(children, f.OtherIEs...)
+	n := countChildren(f.OtherIEs...)
+	n += countChildren(f.DestinationInterface)
+	n += countChildren(f.NetworkInstance)
+	n += countChildren(f.RedirectInformation)
+	n += countChildren(f.OuterHeaderCreation)
+	n += countChildren(f.TransportLevelMarking)
+	n += countChildren(f.ExtendedTransportLevelMarking...)
+	n += countChildren(f.TransportLevelMarkingIndications)
+	n += countChildren(f.ForwardingPolicy)
+	n += countChildren(f.Metadata)
+	n += countChildren(f.HeaderEnrichment)
+	n += countChildren(f.LinkedTrafficEndpointID)
+	n += countChildren(f.Proxying)
+	n += countChildren(f.DestinationInterfaceType)
+	n += countChildren(f.DataNetworkAccessIdentifier)
+	n += countChildren(f.IPAddressAndPortNumberReplacement)
+	n += countChildren(f.N6RoutingInformation)
+	n += countChildren(f.HeaderHandlingControlRule...)
+	n += countChildren(f.OnPathN6ConnectionInformation)
+	b := Builder{children: make([]*IE, 0, n)}
+	b.Add(f.DestinationInterface)
+	b.Add(f.NetworkInstance)
+	b.Add(f.RedirectInformation)
+	b.Add(f.OuterHeaderCreation)
+	b.Add(f.TransportLevelMarking)
+	b.Add(f.ExtendedTransportLevelMarking...)
+	b.Add(f.TransportLevelMarkingIndications)
+	b.Add(f.ForwardingPolicy)
+	b.Add(f.Metadata)
+	b.Add(f.HeaderEnrichment)
+	b.Add(f.LinkedTrafficEndpointID)
+	b.Add(f.Proxying)
+	b.Add(f.DestinationInterfaceType)
+	b.Add(f.DataNetworkAccessIdentifier)
+	b.Add(f.IPAddressAndPortNumberReplacement)
+	b.Add(f.N6RoutingInformation)
+	b.Add(f.HeaderHandlingControlRule...)
+	b.Add(f.OnPathN6ConnectionInformation)
+	b.Add(f.OtherIEs...)
+	return b.Take()
 }
 
 func (f *ForwardingParametersFields) addIEs(children []*IE) {
