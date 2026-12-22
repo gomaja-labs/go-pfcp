@@ -52,13 +52,18 @@ jobs:
       - name: go mod tidy
         run: go mod tidy -diff
       - name: generated code
-        run: go generate ./... && git diff --exit-code
+        run: |
+          go generate ./...
+          git diff --exit-code
+          test -z "$(git status --porcelain)"
       - name: 32-bit build
-        run: GOARCH=386 go vet ./...
+        run: |
+          GOARCH=386 go build ./...
+          GOARCH=386 go vet ./...
       - uses: dominikh/staticcheck-action@v1.4.1
         with:
           version: v0.8.2
           install-go: false
-      - uses: golangci/golangci-lint-action@v9.3.0
+      - uses: golangci/golangci-lint-action@v10.0.0
         with:
-          version: v2.15.0
+          version: v2.16.0
