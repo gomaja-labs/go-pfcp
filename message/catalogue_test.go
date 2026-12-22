@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"reflect"
+	"slices"
 	"sync"
 	"testing"
 
@@ -40,6 +41,33 @@ func TestMessagesCatalogue(t *testing.T) {
 			if empty.MessageTypeName() != MessageTypeName(uint8(desc.Type)) {
 				t.Fatal("message name")
 			}
+			typ := uint8(desc.Type)
+			if isNodeType(typ) != (desc.Category == "node") || knownSessionType(typ) != (desc.Category == "session") {
+				t.Fatal("wrong message category")
+			}
+			h := reflect.ValueOf(empty).Elem().FieldByName("Header").Interface().(*Header)
+			h.Type = typ ^ 1
+			if err := empty.MarshalTo(make([]byte, empty.MarshalLen())); !errors.Is(err, ErrInvalidHeader) {
+				t.Fatalf("mutated message type: %v", err)
+			}
+			h.Type = typ
+			if desc.Table == nil {
+				if reflect.TypeOf(empty).Elem().NumField() != 1 || empty.MarshalLen() != 8 {
+					t.Fatal("expected only a node header")
+				}
+				h.Payload = []byte{0, 19, 0, 1, 1}
+				if err := empty.MarshalTo(make([]byte, 8)); !errors.Is(err, ErrInvalidLength) {
+					t.Fatal(err)
+				}
+				wire, err := h.Marshal()
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := Parse(wire); !errors.Is(err, ErrInvalidLength) {
+					t.Fatal(err)
+				}
+				return
+			}
 			type entry struct {
 				r      spec.Row
 				list   bool
@@ -71,6 +99,17 @@ func TestMessagesCatalogue(t *testing.T) {
 				if !field.IsValid() || field.Type() != wantType {
 					t.Fatalf("field %s has wrong cardinality", e.r.GoField)
 				}
+				wrong := ie.New(414, nil)
+				if e.list {
+					field.Set(reflect.ValueOf([]*ie.IE{nil, ie.New(ie.IEType(e.r.IEType), nil), wrong}))
+				} else {
+					field.Set(reflect.ValueOf(wrong))
+				}
+				var invalid *ie.InvalidTypeError
+				if err := empty.MarshalTo(make([]byte, empty.MarshalLen())); !errors.As(err, &invalid) || invalid.Type != wrong.Type {
+					t.Fatalf("%s: wrong child type: %v", e.r.GoField, err)
+				}
+				field.SetZero()
 				count := 2
 				if e.list {
 					count = 3
@@ -99,14 +138,14 @@ func TestMessagesCatalogue(t *testing.T) {
 				field := v.FieldByName(e.r.GoField)
 				if e.list {
 					got := field.Interface().([]*ie.IE)
-					if !reflect.DeepEqual(got, e.values) {
+					if !slices.Equal(got, e.values) {
 						t.Fatal("lost list entries", e.r.GoField)
 					}
 				} else if field.Interface().(*ie.IE) != e.values[0] {
 					t.Fatal("first occurrence not selected", e.r.GoField)
 				}
 			}
-			if !reflect.DeepEqual(v.FieldByName("OtherIEs").Interface(), expectedOthers) {
+			if !slices.Equal(v.FieldByName("OtherIEs").Interface().([]*ie.IE), expectedOthers) {
 				t.Fatal("duplicates/unknowns not retained")
 			}
 			out := encodeTestMessage(t, m)
@@ -121,7 +160,7 @@ func TestMessagesCatalogue(t *testing.T) {
 			}
 			want = append(want, expectedOthers...)
 			gotOrder := testIEOrder(t, out)
-			if !reflect.DeepEqual(gotOrder, ieTypes(want)) {
+			if !slices.Equal(gotOrder, ieTypes(want)) {
 				t.Fatal("constructor ignored table order")
 			}
 			decoded, err := Parse(out)
@@ -250,7 +289,7 @@ func testIEOrder(t *testing.T, b []byte) []uint16 {
 	return out
 }
 
-// TS 29.244 V20.1.0 Table 7.3-1: classify the received wire type,
+// TS 29.244 V20.2.0 Table 7.3-1: classify the received wire type,
 // including known requests decoded without their generated schema.
 func TestHeaderAndGenericIsRequest(t *testing.T) {
 	want := map[uint8]bool{}
@@ -285,7 +324,7 @@ func TestEveryMessageConcurrentMarshal(t *testing.T) {
 	for n, m := range catalogueMessages() {
 		t.Run(c.Messages[n].GoName, func(t *testing.T) {
 			// A complete opaque TLV is valid for null-length value semantics, and an
-			// unknown IE exercises payload encoding even in the header-only response.
+			// unknown IE exercises payload encoding in messages with a body.
 			ies := []*ie.IE{ie.New(0x7ffe, []byte("payload"))}
 			for _, r := range c.Messages[n].IEs {
 				ies = append(ies, ie.New(ie.IEType(r.IEType), nil))
@@ -320,10 +359,13 @@ func TestEveryMessageConcurrentMarshal(t *testing.T) {
 	}
 }
 
-// TS 29.244 V20.1.0 clause 8.2.82 is void; clause 7.6.9 preserves unknown IEs.
+// TS 29.244 V20.2.0 clause 8.2.82 is void; clause 7.6.9 preserves unknown IEs.
 func TestReservedType116(t *testing.T) {
 	for _, payload := range [][]byte{nil, {0xff, 0x01, 0x02}} {
 		for _, m := range catalogueMessages(ie.New(116, payload)) {
+			if m.MessageType() == MsgTypeVersionNotSupportedResponse {
+				continue
+			}
 			t.Run(m.MessageTypeName(), func(t *testing.T) {
 				b := encodeTestMessage(t, m)
 				got, err := Parse(b)

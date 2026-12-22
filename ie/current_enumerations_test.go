@@ -29,6 +29,7 @@ func TestCurrentEnumerations(t *testing.T) {
 		{"cause.go", "CausePFDContentsSyntaxError", 90},
 		{"cause.go", "CausePFDContentsSemanticsError", 91},
 		{"cause.go", "CausePFDApplicationIDUnknown", 92},
+		{"cause.go", "CauseUnknownRule", 93},
 		{"tgpp-interface-type.go", "TGPPInterfaceTypeN9Roaming", 21},
 		{"tgpp-interface-type.go", "TGPPInterfaceTypeIuU", 22},
 		{"tgpp-interface-type.go", "TGPPInterfaceTypeN9DataForwarding", 23},

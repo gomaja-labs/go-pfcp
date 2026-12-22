@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/gomaja-labs/go-pfcp/ie"
+	"github.com/gomaja-labs/go-pfcp/internal/spec"
 	"github.com/gomaja-labs/go-pfcp/message"
 )
 
@@ -23,7 +24,7 @@ func allMessages() []message.Message {
 		message.NewAssociationSetupRequest(1, nil), message.NewAssociationSetupResponse(1, nil),
 		message.NewAssociationUpdateRequest(1, nil), message.NewAssociationUpdateResponse(1, nil),
 		message.NewAssociationReleaseRequest(1, nil), message.NewAssociationReleaseResponse(1, nil, nil, nil),
-		message.NewVersionNotSupportedResponse(1, nil), message.NewNodeReportRequest(1, nil), message.NewNodeReportResponse(1, nil, nil, nil, nil),
+		message.NewVersionNotSupportedResponse(1), message.NewNodeReportRequest(1, nil), message.NewNodeReportResponse(1, nil, nil, nil, nil),
 		message.NewSessionSetDeletionRequest(1, nil, nil, nil), message.NewSessionSetDeletionResponse(1, nil, nil, nil, nil),
 		message.NewSessionEstablishmentRequest(42, 1, nil), message.NewSessionEstablishmentResponse(42, 1, nil),
 		message.NewSessionModificationRequest(42, 1, nil), message.NewSessionModificationResponse(42, 1, nil),
@@ -35,6 +36,18 @@ func allMessages() []message.Message {
 }
 
 func TestEveryMessageEncodeSafety(t *testing.T) {
+	catalogue, err := spec.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	fields := map[uint8]map[string]ie.IEType{}
+	for _, desc := range catalogue.Messages {
+		types := map[string]ie.IEType{}
+		for _, r := range desc.IEs {
+			types[r.GoField] = ie.IEType(r.IEType)
+		}
+		fields[uint8(desc.Type)] = types
+	}
 	for _, m := range allMessages() {
 		t.Run(m.MessageTypeName(), func(t *testing.T) {
 			// Every optional field and list accepts nil and contributes only nonnil IEs.
@@ -42,7 +55,11 @@ func TestEveryMessageEncodeSafety(t *testing.T) {
 			for n := 1; n < v.NumField(); n++ {
 				f := v.Field(n)
 				if f.Type() == reflect.TypeOf([]*ie.IE{}) {
-					f.Set(reflect.ValueOf([]*ie.IE{nil, ie.NewApplicationID("x"), nil}))
+					child := ie.NewApplicationID("x")
+					if name := v.Type().Field(n).Name; name != "OtherIEs" {
+						child = ie.New(fields[m.MessageType()][name], nil)
+					}
+					f.Set(reflect.ValueOf([]*ie.IE{nil, child, nil}))
 				}
 			}
 			size := m.MarshalLen()
@@ -86,7 +103,7 @@ func TestConstructorFraming(t *testing.T) {
 			t.Fatalf("invalid constructor header for %s", m.MessageTypeName())
 		}
 	}
-	// Session Set Modification is node-related even though its typed codec is pending.
+	// Session Set Modification is node-related.
 	for _, typ := range []byte{16, 17} {
 		h := message.NewHeader(typ, 42, 1, nil)
 		if h.HasSEID() {

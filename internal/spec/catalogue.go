@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 )
 
-//go:embed ts29244-v20.1.0.json
+//go:embed ts29244-v20.2.0.json
 var catalogue string
 
 //go:embed go-surface.json

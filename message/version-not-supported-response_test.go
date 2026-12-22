@@ -5,6 +5,8 @@
 package message_test
 
 import (
+	"errors"
+	"io"
 	"testing"
 
 	"github.com/gomaja-labs/go-pfcp/message"
@@ -31,4 +33,50 @@ func TestVersionNotSupportedResponse(t *testing.T) {
 		v.Payload = nil
 		return v, nil
 	})
+}
+
+// TS 29.244 V20.2.0 clause 7.4.4.7 permits only the eight-octet node header.
+func TestVersionNotSupportedHeaderOnly(t *testing.T) {
+	m := message.NewVersionNotSupportedResponse(1)
+	for _, body := range [][]byte{{1}, {0, 19, 0, 1, 1}} {
+		m.Header.Payload = body
+		if m.MarshalLen() != 8 {
+			t.Fatal("payload affected size")
+		}
+		if _, err := m.Marshal(); !errors.Is(err, message.ErrInvalidLength) {
+			t.Fatal(err)
+		}
+		wire, err := m.Header.Marshal()
+		if err != nil {
+			t.Fatal(err)
+		}
+		m.Header.Payload = nil
+		m.SetSequenceNumber(2)
+		if err := m.UnmarshalBinary(wire); !errors.Is(err, message.ErrInvalidLength) || m.Sequence() != 2 {
+			t.Fatal("receiver changed or body accepted", err)
+		}
+		if _, err := message.ParseVersionNotSupportedResponse(wire); !errors.Is(err, message.ErrInvalidLength) {
+			t.Fatal(err)
+		}
+		if _, err := message.Parse(wire); !errors.Is(err, message.ErrInvalidLength) {
+			t.Fatal(err)
+		}
+		if msgs, err := message.ParseDatagram(wire); !errors.Is(err, message.ErrInvalidLength) || len(msgs) != 0 {
+			t.Fatal(msgs, err)
+		}
+	}
+	for _, flag := range []uint8{1, 2, 4} {
+		m.Header.Flags = 0x20 | flag
+		if _, err := m.Marshal(); !errors.Is(err, message.ErrInvalidHeader) {
+			t.Errorf("flag %d: %v", flag, err)
+		}
+	}
+	m.Header.Flags = 0x20
+	if err := m.MarshalTo(make([]byte, 7)); !errors.Is(err, io.ErrShortBuffer) {
+		t.Fatal(err)
+	}
+	m.Header = nil
+	if m.MarshalLen() != 0 || !errors.Is(m.MarshalTo(nil), message.ErrNilMessage) {
+		t.Fatal("nil header")
+	}
 }

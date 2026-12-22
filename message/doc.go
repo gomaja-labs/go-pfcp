@@ -3,11 +3,12 @@
 // found in the LICENSE file.
 
 // Package message encodes and decodes PFCP messages as specified by
-// 3GPP TS 29.244 V20.1.0.
+// 3GPP TS 29.244 V20.2.0.
 //
 // # Building and encoding
 //
-// Node constructors take (seq, ies...); session constructors take
+// NewVersionNotSupportedResponse takes only seq and requires an empty body
+// (clause 7.4.4.7). Other node constructors take (seq, ies...). Session constructors take
 // (seid, seq, ies...). They derive S from the message type and default to
 // version 1 without priority. Nil IEs are ignored. For example,
 // NewHeartbeatRequest(seq, ie.NewRecoveryTimeStamp(started)) constructs a
@@ -18,9 +19,12 @@
 // Concrete messages offer Marshal, which allocates, and MarshalTo, which writes
 // to a buffer of at least MarshalLen bytes. The Message interface exposes
 // MarshalTo and MarshalLen. Lengths are derived from current content; Marshal
-// never mutates the message. Standalone encoding always clears FO; only
-// MarshalDatagram sets it in bundled output. Encoding propagates ie.EncodeError
-// for an invalid IE, including one nested in a group.
+// never mutates the message. VersionNotSupportedResponse rejects FO, MP and S.
+// Other standalone encoders clear FO. Only MarshalDatagram sets it in bundled
+// output. Encoding propagates *ie.EncodeError
+// for an invalid IE, including one nested in a group. Typed messages reject
+// a mismatched Header.Type with ErrInvalidHeader. A named field with the
+// wrong IE type returns *ie.InvalidTypeError.
 //
 // Sequence numbers are 24-bit values; encoding rejects values above 0xffffff.
 // SetSequenceNumber does not allocate transaction identifiers or handle wrap.
@@ -61,7 +65,7 @@
 // inconsistent length: it is reported as InvalidLengthError and neither decoded
 // nor returned. A frame with FO=1 that ends the datagram is decoded, and the
 // frame it announces is reported missing at the datagram end, with a nil Header
-// and io.ErrUnexpectedEOF (TS 29.244 V20.1.0 clauses 6.5 and 7.6.3).
+// and io.ErrUnexpectedEOF (TS 29.244 V20.2.0 clauses 6.5 and 7.6.3).
 // The error is nil on success, or DatagramErrors with one *DatagramError per
 // failed frame in wire order (zero-based Index, octet Offset, received Header
 // and underlying Err). Use errors.As to obtain the list and process each frame;
@@ -94,7 +98,7 @@
 // response carries the peer's SEID, or 0 (clause 7.2.2.4.2). Discard unknown
 // message types (clause 7.6.4). For a response, stop retransmitting the
 // outstanding request with the same sequence number and notify the application
-// (TS 29.244 V20.1.0 clause 7.6.3). DatagramError.Header is the same Header; a
+// (TS 29.244 V20.2.0 clause 7.6.3). DatagramError.Header is the same Header; a
 // nil DatagramError.Header means that the frame's complete header was not
 // received. Truncated IE framing wraps both ie.ErrInvalidLength and
 // io.ErrUnexpectedEOF and identifies its available type through

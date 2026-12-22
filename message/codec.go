@@ -51,7 +51,7 @@ func messageLen(h *Header, ies []*ie.IE) int {
 // type, occurrences follow their current field/list order. Excess occurrences
 // append in constructor order. Payload supplies only the type-order template;
 // all values are encoded from the current exported IE fields.
-// TS 29.244 V20.1.0 clauses 7.2.1 and 7.2.3.4.
+// TS 29.244 V20.2.0 clauses 7.2.1 and 7.2.3.4.
 func orderedIEs(h *Header, ies []*ie.IE) []*ie.IE {
 	if len(h.Payload) == 0 {
 		return ies
@@ -90,9 +90,12 @@ func orderedIEs(h *Header, ies []*ie.IE) []*ie.IE {
 	return result
 }
 
-func marshalMessageTo(h *Header, ies []*ie.IE, b []byte) error {
+func marshalMessageTo(h *Header, expected uint8, ies []*ie.IE, b []byte) error {
 	if h == nil {
 		return ErrNilMessage
+	}
+	if h.Type != expected {
+		return ErrInvalidHeader
 	}
 	n := messageLen(h, ies)
 	if n-4 > 0xffff {
@@ -143,11 +146,22 @@ func parseMessageHeader(b []byte, expected uint8) (*Header, error) {
 
 // assignIE retains additional occurrences without changing the public field
 // layout. The first occurrence occupies the named field, the rest remain in OtherIEs.
-// TS 29.244 V20.1.0 clause 7.6.10.
+// TS 29.244 V20.2.0 clause 7.6.10.
 func assignIE(dst **ie.IE, value *ie.IE, extras *[]*ie.IE) {
 	if *dst == nil {
 		*dst = value
 	} else {
 		*extras = append(*extras, value)
 	}
+}
+
+// validateField checks named children against the defining content table.
+// OtherIEs has no type restriction (TS 29.244 V20.2.0 clauses 7.6.9 and 7.6.10).
+func validateField(expected ie.IEType, children ...*ie.IE) error {
+	for _, child := range children {
+		if child != nil && child.Type != expected {
+			return &ie.InvalidTypeError{Type: child.Type}
+		}
+	}
+	return nil
 }

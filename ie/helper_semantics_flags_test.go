@@ -15,7 +15,7 @@ type helperFlagCase struct {
 	name, clause string
 }
 
-// Bit positions below come from TS 29.244 V20.1.0 figures in the cited
+// Bit positions below come from TS 29.244 V20.2.0 figures in the cited
 // clauses and the explicit TestCurrentFlagHelpers vectors.
 func helperSemanticFlags() []helperFlagCase {
 	return []helperFlagCase{
@@ -138,6 +138,8 @@ func helperSemanticFlags() []helperFlagCase {
 		{43, 10, 128, "HasNLMAT", "existing TestCurrentFlagHelpers"},
 		{43, 11, 1, "HasUHRR", "existing TestCurrentFlagHelpers"},
 		{43, 11, 2, "HasSCONE", "existing TestCurrentFlagHelpers"},
+		{43, 11, 4, "HasPAPSRR", "8.2.25"},
+		{43, 11, 8, "HasUPMD", "8.2.25"},
 		{44, 0, 1, "HasDROP", "8.2.26"},
 		{44, 0, 2, "HasFORW", "8.2.26"},
 		{44, 0, 4, "HasBUFF", "8.2.26"},
@@ -290,6 +292,9 @@ func helperSemanticFlags() []helperFlagCase {
 		{265, 0, 1, "HasMAI", "8.2.181"},
 		{265, 0, 1, "HasMTAI", "8.2.181"},
 		{265, 0, 2, "HasMQAI", "8.2.181"},
+		{411, 0, 1, "HasMDFEI", "8.2.287"},
+		{411, 0, 2, "HasMDFAI", "8.2.287"},
+		{413, 0, 1, "HasUPMDI", "8.2.289"},
 	}
 }
 func TestHelperSemanticFlags(t *testing.T) {

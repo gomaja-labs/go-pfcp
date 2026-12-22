@@ -1,11 +1,11 @@
 {
   "spec": {
     "document": "3GPP TS 29.244",
-    "version": "20.1.0",
-    "date": "2026-09",
-    "archive": "29244-k10.zip",
-    "archive_sha256": "7ef553959af29150f42b0f8cec025aa39addb52b481a12f6d60dee63f6b7a48b",
-    "docx_sha256": "2f0fe3a9cf744ffb5a7f3e170f29238ddbca9a2ea5419da815def531db163ed1"
+    "version": "20.2.0",
+    "date": "2026-12",
+    "archive": "29244-k20.zip",
+    "archive_sha256": "790a23172b9e828157f92f98f8d0c59b101ef65d17058903d4d3225d717bc54b",
+    "docx_sha256": "9bee68246c14ff52cf7c08c1d34e627a72f5d6f95500a9eb934a703ca50902ce"
   },
   "ie_types": [
     {
@@ -5293,8 +5293,74 @@
     },
     {
       "type": 409,
+      "name": "Additional Failure Information",
+      "go_name": "AdditionalFailureInformation",
+      "kind": "grouped",
+      "defined_in": [
+        "Table 7.5.9.3-1"
+      ],
+      "fixed_octets": null,
+      "existing_go_name": null,
+      "note": "Extendable / Table 7.5.9.3-1",
+      "registry_defined_in": [
+        "Table 7.5.9.3-1"
+      ]
+    },
+    {
+      "type": 410,
+      "name": "Media Distribution Information",
+      "go_name": "MediaDistributionInformation",
+      "kind": "grouped",
+      "defined_in": [
+        "Table 7.5.3.1-7"
+      ],
+      "fixed_octets": null,
+      "existing_go_name": null,
+      "note": "Extendable / Table 7.5.3.1-7",
+      "registry_defined_in": [
+        "Table 7.5.3.1-7"
+      ]
+    },
+    {
+      "type": 411,
+      "name": "Media Distribution Control Information",
+      "go_name": "MediaDistributionControlInformation",
+      "kind": "extendable",
+      "defined_in": [
+        "Clause 8.2.287"
+      ],
+      "fixed_octets": 1,
+      "existing_go_name": null,
+      "note": "Extendable / Clause 8.2.287"
+    },
+    {
+      "type": 412,
+      "name": "Media Distribution Functionality IP Address",
+      "go_name": "MediaDistributionFunctionalityIPAddress",
+      "kind": "extendable",
+      "defined_in": [
+        "Clause 8.2.288"
+      ],
+      "fixed_octets": 1,
+      "existing_go_name": null,
+      "note": "Extendable / Clause 8.2.288"
+    },
+    {
+      "type": 413,
+      "name": "User Plane Media Distribution Indicator",
+      "go_name": "UserPlaneMediaDistributionIndicator",
+      "kind": "extendable",
+      "defined_in": [
+        "Clause 8.2.289"
+      ],
+      "fixed_octets": 1,
+      "existing_go_name": null,
+      "note": "Extendable / Clause 8.2.289"
+    },
+    {
+      "type": 414,
       "name": "Spare. For future use.",
-      "go_name": "Spare409",
+      "go_name": "Spare414",
       "kind": "spare",
       "defined_in": [],
       "fixed_octets": null,
@@ -8028,6 +8094,24 @@
           "child_table": null,
           "go_field": "MoQControlInformation",
           "shared_type_group": null
+        },
+        {
+          "name": "Media Distribution Control Information",
+          "presence": "C",
+          "ie_type": 411,
+          "ie_type_name": "Media Distribution Control Information",
+          "multiple": false,
+          "multiple_evidence": "none",
+          "applicability": {
+            "Sxa": false,
+            "Sxb": false,
+            "Sxc": false,
+            "N4": true,
+            "N4mb": false
+          },
+          "child_table": null,
+          "go_field": "MediaDistributionControlInformation",
+          "shared_type_group": null
         }
       ],
       "clause": "7.5.2.1"
@@ -8379,6 +8463,24 @@
           },
           "child_table": "Table 7.5.3.1-6",
           "go_field": "MoQInformation",
+          "shared_type_group": null
+        },
+        {
+          "name": "Media Distribution Information",
+          "presence": "C",
+          "ie_type": 410,
+          "ie_type_name": "Media Distribution Information",
+          "multiple": false,
+          "multiple_evidence": "none",
+          "applicability": {
+            "Sxa": false,
+            "Sxb": false,
+            "Sxc": false,
+            "N4": true,
+            "N4mb": false
+          },
+          "child_table": "Table 7.5.3.1-7",
+          "go_field": "MediaDistributionInformation",
           "shared_type_group": null
         }
       ],
@@ -9326,6 +9428,24 @@
           "child_table": null,
           "go_field": "MoQControlInformation",
           "shared_type_group": null
+        },
+        {
+          "name": "Media Distribution Control Information",
+          "presence": "C",
+          "ie_type": 411,
+          "ie_type_name": "Media Distribution Control Information",
+          "multiple": false,
+          "multiple_evidence": "none",
+          "applicability": {
+            "Sxa": false,
+            "Sxb": false,
+            "Sxc": false,
+            "N4": true,
+            "N4mb": false
+          },
+          "child_table": null,
+          "go_field": "MediaDistributionControlInformation",
+          "shared_type_group": null
         }
       ],
       "clause": "7.5.4.1"
@@ -9641,6 +9761,24 @@
           },
           "child_table": "Table 7.5.3.1-6",
           "go_field": "MoQInformation",
+          "shared_type_group": null
+        },
+        {
+          "name": "Media Distribution Information",
+          "presence": "C",
+          "ie_type": 410,
+          "ie_type_name": "Media Distribution Information",
+          "multiple": false,
+          "multiple_evidence": "none",
+          "applicability": {
+            "Sxa": false,
+            "Sxb": false,
+            "Sxc": false,
+            "N4": true,
+            "N4mb": false
+          },
+          "child_table": "Table 7.5.3.1-7",
+          "go_field": "MediaDistributionInformation",
           "shared_type_group": null
         }
       ],
@@ -10384,6 +10522,24 @@
           "child_table": null,
           "go_field": "AlternativeSMFIPAddress",
           "shared_type_group": "AlternativeSMFIPAddress"
+        },
+        {
+          "name": "Additional Failure Information",
+          "presence": "C",
+          "ie_type": 409,
+          "ie_type_name": "Additional Failure Information",
+          "multiple": true,
+          "multiple_evidence": "Several IEs within the same IE type may be present to report multiple failures.",
+          "applicability": {
+            "Sxa": false,
+            "Sxb": true,
+            "Sxc": true,
+            "N4": true,
+            "N4mb": true
+          },
+          "child_table": "Table 7.5.9.3-1",
+          "go_field": "AdditionalFailureInformation",
+          "shared_type_group": null
         }
       ],
       "clause": "7.5.9.1"
@@ -17801,6 +17957,34 @@
       "clause": "7.5.3.1"
     },
     {
+      "type": 410,
+      "name": "Media Distribution Information",
+      "go_name": "MediaDistributionInformation",
+      "context": "Media Distribution Information IE within PFCP Session Establishment Response",
+      "table": "Table 7.5.3.1-7",
+      "ies": [
+        {
+          "name": "Media Distribution Functionality IP Address",
+          "presence": "C",
+          "ie_type": 412,
+          "ie_type_name": "Media Distribution Functionality IP Address",
+          "multiple": false,
+          "multiple_evidence": "none",
+          "applicability": {
+            "Sxa": false,
+            "Sxb": false,
+            "Sxc": false,
+            "N4": true,
+            "N4mb": false
+          },
+          "child_table": null,
+          "go_field": "MediaDistributionFunctionalityIPAddress",
+          "shared_type_group": null
+        }
+      ],
+      "clause": "7.5.3.1"
+    },
+    {
       "type": 8,
       "name": "Created PDR",
       "go_name": "CreatedPDR",
@@ -22602,6 +22786,24 @@
           "child_table": null,
           "go_field": "PredefinedRulesName",
           "shared_type_group": null
+        },
+        {
+          "name": "User Plane Media Distribution Indicator",
+          "presence": "C",
+          "ie_type": 413,
+          "ie_type_name": "User Plane Media Distribution Indicator",
+          "multiple": false,
+          "multiple_evidence": "none",
+          "applicability": {
+            "Sxa": false,
+            "Sxb": false,
+            "Sxc": false,
+            "N4": true,
+            "N4mb": false
+          },
+          "child_table": null,
+          "go_field": "UserPlaneMediaDistributionIndicator",
+          "shared_type_group": null
         }
       ],
       "clause": "7.5.8.3"
@@ -23483,6 +23685,70 @@
         }
       ],
       "clause": "7.5.9.2"
+    },
+    {
+      "type": 409,
+      "name": "Additional Failure Information",
+      "go_name": "AdditionalFailureInformation",
+      "context": "Additional Failure Information IE within PFCP Session Report Response",
+      "table": "Table 7.5.9.3-1",
+      "ies": [
+        {
+          "name": "Failed Rule ID",
+          "presence": "C",
+          "ie_type": 114,
+          "ie_type_name": "Failed Rule ID",
+          "multiple": false,
+          "multiple_evidence": "none",
+          "applicability": {
+            "Sxa": false,
+            "Sxb": true,
+            "Sxc": true,
+            "N4": true,
+            "N4mb": true
+          },
+          "child_table": null,
+          "go_field": "FailedRuleID",
+          "shared_type_group": null
+        },
+        {
+          "name": "Failure Cause",
+          "presence": "M",
+          "ie_type": 19,
+          "ie_type_name": "Cause",
+          "multiple": false,
+          "multiple_evidence": "none",
+          "applicability": {
+            "Sxa": false,
+            "Sxb": true,
+            "Sxc": true,
+            "N4": true,
+            "N4mb": true
+          },
+          "child_table": null,
+          "go_field": "FailureCause",
+          "shared_type_group": null
+        },
+        {
+          "name": "Offending IE Information",
+          "presence": "O",
+          "ie_type": 274,
+          "ie_type_name": "Offending IE Information",
+          "multiple": true,
+          "multiple_evidence": "Several IEs within the same IE type may be present to report multiple offending IEs.",
+          "applicability": {
+            "Sxa": false,
+            "Sxb": true,
+            "Sxc": true,
+            "N4": true,
+            "N4mb": true
+          },
+          "child_table": null,
+          "go_field": "OffendingIEInformation",
+          "shared_type_group": null
+        }
+      ],
+      "clause": "7.5.9.3"
     }
   ]
 }

@@ -18,8 +18,8 @@ import (
 	"github.com/gomaja-labs/go-pfcp/internal/spec"
 )
 
-const docxSHA256 = "2f0fe3a9cf744ffb5a7f3e170f29238ddbca9a2ea5419da815def531db163ed1"
-const archiveSHA256 = "7ef553959af29150f42b0f8cec025aa39addb52b481a12f6d60dee63f6b7a48b"
+const docxSHA256 = "9bee68246c14ff52cf7c08c1d34e627a72f5d6f95500a9eb934a703ca50902ce"
+const archiveSHA256 = "790a23172b9e828157f92f98f8d0c59b101ef65d17058903d4d3225d717bc54b"
 
 // node retains logical cells; expanding the grid alone loses content in tables
 // that change cell spans halfway through. Only WordprocessingML is traversed.
@@ -282,7 +282,7 @@ func registry(tables []table, surface *spec.Surface) ([]spec.IEType, error) {
 		if regexp.MustCompile(`^\d+$`).MatchString(fixed) {
 			e.FixedOctets = ptr(number(fixed))
 		}
-		// TS 29.244 V20.1.0 actual clause headings resolve registry punctuation errors.
+		// TS 29.244 V20.2.0 actual clause headings resolve registry punctuation errors.
 		if correction := map[int]string{55: "Clause 8.2.35", 56: "Clause 8.2.36", 57: "Clause 8.2.37", 275: "Clause 8.2.186", 299: "Clause 8.2.205"}[ty]; correction != "" {
 			e.RegistryDefinedIn = e.DefinedIn
 			e.DefinedIn = []string{correction}
@@ -347,7 +347,7 @@ func contentRows(t table) ([]rawRow, error) {
 }
 
 // Aliases resolve spelling from defining tables, never by fuzzy matching.
-// TS 29.244 V20.1.0 Tables 7.4.4.1-1/-4, 7.4.7.1-2, 7.5.2.2-5,
+// TS 29.244 V20.2.0 Tables 7.4.4.1-1/-4, 7.4.7.1-2, 7.5.2.2-5,
 // 7.5.3.1-6, 7.4.5.1.6-1; clauses 8.2.103, 8.2.117 and 8.2.285.
 func aliases() map[string]int {
 	return map[string]int{"Node level Mitigation Actions Information": 404, "Abnormal Traffic Pattern ID": 407, "Group-Id": 291, "Redundant Transmission Detection Parameters": 255, "MoQ Information": 386, "QoS Information": 240, "DNN": 159, "MAC Addressed Detected": 144}
@@ -387,7 +387,7 @@ func (v *resolver) rows(t table, msg string, visiting map[string]bool) ([]spec.R
 	out := []spec.Row{}
 	for _, r := range raw {
 		ty, ok := v.lookup[key(r.ieName)]
-		// Context-specific numeric identities: TS 29.244 V20.1.0 table headers.
+		// Context-specific numeric identities: TS 29.244 V20.2.0 table headers.
 		contexts := map[[2]string]int{{"Table 7.5.4.1-1", "Update BAR"}: 86, {"Table 7.5.9.1-1", "Update BAR"}: 12, {"Table 7.5.5.1-1", "Usage Report"}: 78, {"Table 7.5.7.1-1", "Usage Report"}: 79, {"Table 7.5.8.1-1", "Usage Report"}: 80, {"Table 7.5.4.1-1", "TSC Management Information"}: 199, {"Table 7.5.5.1-1", "TSC Management Information"}: 200, {"Table 7.5.8.1-1", "TSC Management Information"}: 201, {"Table 7.5.5.1-1", "Packet Rate Status Report"}: 264}
 		if contextual, exists := contexts[[2]string{t.ref, r.ieName}]; exists {
 			ty, ok = contextual, true
@@ -464,6 +464,48 @@ func (v *resolver) rows(t table, msg string, visiting map[string]bool) ([]spec.R
 		r.SharedTypeGroup = ptr(field)
 	}
 	return out, nil
+}
+
+type messageAssignment struct {
+	typ  int
+	name string
+}
+
+// messageAssignments accounts for the complete octet in TS 29.244 V20.2.0
+// Table 7.3-1. Only explicitly unassigned rows may be omitted from the API.
+func messageAssignments(rows [][]string) ([]messageAssignment, error) {
+	var types []messageAssignment
+	next := 0
+	for _, r := range rows {
+		if len(r) == 0 || r[0] == "" || r[0] == "Message Type value (Decimal)" {
+			continue
+		}
+		lo, hi, span := strings.Cut(r[0], " to ")
+		first, err := strconv.ParseUint(lo, 10, 8)
+		if err != nil || int(first) != next || len(r) < 2 {
+			return nil, fmt.Errorf("table 7.3-1: expected type %d, got %q", next, r)
+		}
+		last := first
+		if span {
+			last, err = strconv.ParseUint(hi, 10, 8)
+			if err != nil || last <= first {
+				return nil, fmt.Errorf("table 7.3-1: invalid range %q", r[0])
+			}
+		}
+		next = int(last) + 1
+		switch r[1] {
+		case "Reserved", "Spare", "For future use":
+			continue
+		}
+		if span || (first < 1 || first > 17) && (first < 50 || first > 57) || r[1] == "" {
+			return nil, fmt.Errorf("table 7.3-1: unrecognized message assignment %s (%s)", r[0], r[1])
+		}
+		types = append(types, messageAssignment{int(first), r[1]})
+	}
+	if next != 256 {
+		return nil, fmt.Errorf("table 7.3-1: incomplete coverage at %d", next)
+	}
+	return types, nil
 }
 
 func extract(path string) (*spec.Catalogue, error) {
@@ -584,15 +626,12 @@ func extract(path string) (*spec.Catalogue, error) {
 		if t.ref != "Table 7.3-1" {
 			continue
 		}
-		for _, r := range t.rows {
-			if len(r) < 2 || !regexp.MustCompile(`^\d+$`).MatchString(r[0]) {
-				continue
-			}
-			ty := number(r[0])
-			if (ty < 1 || ty > 17) && (ty < 50 || ty > 57) {
-				continue
-			}
-			name := r[1]
+		assignments, err := messageAssignments(t.rows)
+		if err != nil {
+			return nil, err
+		}
+		for _, assignment := range assignments {
+			ty, name := assignment.typ, assignment.name
 			gn := strings.ReplaceAll(goName(strings.TrimPrefix(name, "PFCP ")), "Modifcation", "Modification")
 			if ty == 11 {
 				gn = "VersionNotSupportedResponse"
@@ -628,14 +667,14 @@ func extract(path string) (*spec.Catalogue, error) {
 			messages = append(messages, m)
 		}
 	}
-	c := &spec.Catalogue{Spec: spec.Document{Document: "3GPP TS 29.244", Version: "20.1.0", Date: "2026-09", Archive: "29244-k10.zip", ArchiveSHA256: archiveSHA256, DocxSHA256: docxSHA256}, IETypes: ies, Messages: messages, Grouped: grouped}
+	c := &spec.Catalogue{Spec: spec.Document{Document: "3GPP TS 29.244", Version: "20.2.0", Date: "2026-12", Archive: "29244-k20.zip", ArchiveSHA256: archiveSHA256, DocxSHA256: docxSHA256}, IETypes: ies, Messages: messages, Grouped: grouped}
 	if err := spec.Validate(c); err != nil {
 		return nil, err
 	}
 	return c, nil
 }
 func run() error {
-	docx := flag.String("docx", "", "input V20.1.0 DOCX")
+	docx := flag.String("docx", "", "input V20.2.0 DOCX")
 	output := flag.String("output", "", "output catalogue JSON")
 	flag.Parse()
 	if *docx == "" || *output == "" {
@@ -658,7 +697,7 @@ func main() {
 	}
 }
 
-// currentName applies the approved TS 29.244 V20.1.0 Table 8.1.2-1 names.
+// currentName applies the approved TS 29.244 V20.2.0 Table 8.1.2-1 names.
 func currentName(typ int, name string) string {
 	switch typ {
 	case 194:
@@ -683,7 +722,7 @@ func currentName(typ int, name string) string {
 }
 
 func currentField(typ int, name string) string {
-	// TS 29.244 V20.1.0 Table 7.5.8.1-1.
+	// TS 29.244 V20.2.0 Table 7.5.8.1-1.
 	if typ == 201 {
 		return "TSCManagementInformation"
 	}

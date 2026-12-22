@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"go/parser"
 	"go/token"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -23,10 +25,27 @@ func TestGenerate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(a) != 152 {
-		t.Fatalf("got %d generated files", len(a))
+	if len(a) != 154 || len(b) != len(a) {
+		t.Fatalf("got %d and %d generated files", len(a), len(b))
+	}
+	for _, dir := range []string{"ie", "message"} {
+		entries, err := os.ReadDir(filepath.Join("..", "..", "..", dir))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, entry := range entries {
+			name := dir + "/" + entry.Name()
+			if strings.HasSuffix(name, "_gen.go") || strings.HasSuffix(name, "_gen_test.go") {
+				if _, ok := a[name]; !ok {
+					t.Errorf("stale generated file %s", name)
+				}
+			}
+		}
 	}
 	for name, src := range a {
+		if _, err := os.Stat(filepath.Join("..", "..", "..", filepath.FromSlash(name))); err != nil {
+			t.Error(err)
+		}
 		if !bytes.Equal(src, b[name]) {
 			t.Fatal("nondeterministic", name)
 		}
@@ -63,7 +82,7 @@ func TestGenerateGroupedFields(t *testing.T) {
 	}
 }
 
-// TS 29.244 V20.1.0 Table 8.1.2-1 allocates no IE semantics to these kinds.
+// TS 29.244 V20.2.0 Table 8.1.2-1 allocates no IE semantics to these kinds.
 func TestGenerateAssignedTypes(t *testing.T) {
 	c, err := spec.Load()
 	if err != nil {
@@ -96,6 +115,22 @@ func TestGenerateAssignedTypes(t *testing.T) {
 	}
 	if !strings.Contains(string(files["ie/types_gen.go"]), "CurrentName IEType = 19") {
 		t.Fatal("historical name overrides current name")
+	}
+}
+
+func TestAssignedRegistryBounds(t *testing.T) {
+	end := 0x7fff
+	if !assigned(spec.IEType{Type: 0x7fff, Kind: "fixed"}) {
+		t.Fatal("last standard type excluded")
+	}
+	for _, e := range []spec.IEType{
+		{Type: 0, Kind: "fixed"},
+		{Type: 0x8000, Kind: "variable"},
+		{Type: 414, TypeEnd: &end, Kind: "extendable"},
+	} {
+		if assigned(e) {
+			t.Fatalf("invalid assignment: %+v", e)
+		}
 	}
 }
 

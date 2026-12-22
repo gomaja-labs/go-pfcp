@@ -4,7 +4,7 @@
 [![Go Reference](https://pkg.go.dev/badge/github.com/gomaja-labs/go-pfcp.svg)](https://pkg.go.dev/github.com/gomaja-labs/go-pfcp)
 
 A Go codec for PFCP (Packet Forwarding Control Protocol), using 3GPP TS 29.244
-V20.1.0. It encodes and decodes messages and Information Elements; applications
+V20.2.0. It encodes and decodes messages and Information Elements; applications
 provide networking, association/session state and procedural validation.
 
 ## Install

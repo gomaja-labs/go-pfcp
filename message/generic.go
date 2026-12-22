@@ -38,7 +38,7 @@ func (m *Generic) MarshalTo(b []byte) error {
 	if m == nil {
 		return ErrNilMessage
 	}
-	return marshalMessageTo(m.Header, m.messageIEs(), b)
+	return marshalMessageTo(m.Header, m.MessageType(), m.messageIEs(), b)
 }
 
 // ParseGeneric decodes a given byte sequence as a Generic.

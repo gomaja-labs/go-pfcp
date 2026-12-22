@@ -76,6 +76,12 @@ func TestSingleEncodingClearsFO(t *testing.T) {
 		}
 		h := reflect.ValueOf(m).Elem().FieldByName("Header").Interface().(*message.Header)
 		h.Flags |= 4
+		if m.MessageType() == message.MsgTypeVersionNotSupportedResponse {
+			if _, err := message.MarshalDatagram(m); !errors.Is(err, message.ErrInvalidHeader) {
+				t.Fatal(err)
+			}
+			continue
+		}
 		original := h.Flags
 		for _, encode := range []func() ([]byte, error){
 			func() ([]byte, error) { b := make([]byte, m.MarshalLen()); e := m.MarshalTo(b); return b, e },

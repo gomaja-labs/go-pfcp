@@ -15,7 +15,7 @@ import (
 var (
 	// ErrInvalidLength reports a message length inconsistent with the input or
 	// encoding limit. Received complete headers are exposed by InvalidLengthError.
-	// TS 29.244 V20.1.0 clause 7.6.3.
+	// TS 29.244 V20.2.0 clause 7.6.3.
 	ErrInvalidLength = errors.New("invalid PFCP message length")
 	// ErrInvalidHeader reports invalid PFCP header flags or framing.
 	ErrInvalidHeader = errors.New("invalid PFCP header")
@@ -31,7 +31,7 @@ var (
 
 // UnsupportedVersionError carries the header needed to answer with a Version
 // Not Supported Response. No version-specific IEs have been decoded.
-// TS 29.244 V20.1.0 clause 7.6.2.
+// TS 29.244 V20.2.0 clause 7.6.2.
 type UnsupportedVersionError struct {
 	// Header contains only the available fields for decoding errors:
 	// Flags (including Version) from octet 1, with spare bits cleared; Type
@@ -61,7 +61,7 @@ func (e *UnsupportedVersionError) Error() string {
 // carries the peer's SEID, or 0 (clause 7.2.2.4.2). Discard an unknown message
 // type (clause 7.6.4). For a response, stop retransmitting the outstanding
 // request with the same sequence number and notify the application.
-// TS 29.244 V20.1.0 clause 7.6.3.
+// TS 29.244 V20.2.0 clause 7.6.3.
 type InvalidLengthError struct {
 	// Header contains the received Flags with spare bits cleared, Type,
 	// SequenceNumber, SEID when S=1, and MessagePriority when S=1 and MP=1.
@@ -100,8 +100,8 @@ type Header struct {
 	// on receive. Encoding clears FO and spare bits. Only MarshalDatagram
 	// writes FO in bundled output. Direct field assignment does not update flags.
 	Flags uint8
-	// Type is the wire message type. Changing it does not change the concrete
-	// Go message schema or its MessageTypeName method.
+	// Type is the wire message type. Typed messages reject a type that differs
+	// from their schema on encode.
 	Type uint8
 	// SEID is the wire session endpoint identifier when S is set; otherwise
 	// encoding ignores it and the message's SEID() returns zero. SetSEID sets S.
@@ -120,7 +120,7 @@ type Header struct {
 
 // NewHeader creates a version 1 header. S is derived from the message type;
 // node messages ignore seid. Unknown types default to session framing.
-// TS 29.244 V20.1.0 clause 7.2.2.4.1 and Table 7.3-1.
+// TS 29.244 V20.2.0 clause 7.2.2.4.1 and Table 7.3-1.
 func NewHeader(mtype uint8, seid uint64, seq uint32, payload []byte) *Header {
 	h := &Header{Flags: 0x21, Type: mtype, SEID: seid, SequenceNumber: seq, Payload: payload}
 	if isNodeType(mtype) {
@@ -130,11 +130,7 @@ func NewHeader(mtype uint8, seid uint64, seq uint32, payload []byte) *Header {
 	return h
 }
 
-// Node/session framing follows TS 29.244 V20.1.0 Table 7.3-1.
-func isNodeType(t uint8) bool       { return t >= 1 && t <= 17 }
-func knownSessionType(t uint8) bool { return t >= 50 && t <= 57 }
-
-// IsRequest classifies the wire Type field using TS 29.244 V20.1.0 Table 7.3-1.
+// IsRequest classifies the wire Type field using TS 29.244 V20.2.0 Table 7.3-1.
 // It returns false for responses, unknown types and a nil header.
 func (h *Header) IsRequest() bool { return h != nil && isRequestType(h.Type) }
 
@@ -196,7 +192,7 @@ func (h *Header) Marshal() ([]byte, error) {
 
 // MarshalTo encodes the header and payload, computing Message Length and zeroing
 // spare bits. It returns io.ErrShortBuffer without writing if b is too short.
-// TS 29.244 V20.1.0 clauses 7.2.2.1 through 7.2.2.4.1.
+// TS 29.244 V20.2.0 clauses 7.2.2.1 through 7.2.2.4.1.
 func (h *Header) MarshalTo(b []byte) error {
 	if err := h.encodingHeader().validate(); err != nil {
 		return err
@@ -225,7 +221,7 @@ func (h *Header) MarshalTo(b []byte) error {
 // be set; this low-level API does not validate the surrounding datagram.
 // Unsupported versions return UnsupportedVersionError as soon as octet 1 exists.
 // A complete header with inconsistent Length returns InvalidLengthError;
-// an incomplete header returns io.ErrUnexpectedEOF (TS 29.244 V20.1.0 clause 7.6.3).
+// an incomplete header returns io.ErrUnexpectedEOF (TS 29.244 V20.2.0 clause 7.6.3).
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func ParseHeader(b []byte) (*Header, error) {
 	h := &Header{}
@@ -236,9 +232,9 @@ func ParseHeader(b []byte) (*Header, error) {
 }
 
 // frameSize validates the advertised extent without reading beyond it.
-// TS 29.244 V20.1.0 clause 7.2.2.4.1: Length excludes the first four octets.
+// TS 29.244 V20.2.0 clause 7.2.2.4.1: Length excludes the first four octets.
 func frameSize(b []byte) (int, error) {
-	// TS 29.244 V20.1.0 clause 7.6.2: version takes precedence over framing.
+	// TS 29.244 V20.2.0 clause 7.6.2: version takes precedence over framing.
 	if len(b) > 0 && b[0]>>5 != 1 {
 		h := &Header{Flags: b[0] &^ 0x18}
 		if len(b) > 1 {
@@ -264,7 +260,7 @@ func frameSize(b []byte) (int, error) {
 	if b[0]&1 != 0 {
 		minimum = 16
 	}
-	// TS 29.244 V20.1.0 clause 7.6.3 distinguishes a short respective
+	// TS 29.244 V20.2.0 clause 7.6.3 distinguishes a short respective
 	// header from an inconsistent Length field after a complete header.
 	if len(b) < minimum {
 		return 0, io.ErrUnexpectedEOF
@@ -282,7 +278,7 @@ func frameSize(b []byte) (int, error) {
 
 // decodeHeaderFields reads a complete version-1 header, without its payload.
 // Callers must first check the respective header size (8 or 16 octets).
-// TS 29.244 V20.1.0 clause 7.2.2.4.1.
+// TS 29.244 V20.2.0 clause 7.2.2.4.1.
 func decodeHeaderFields(b []byte) Header {
 	h := Header{Flags: b[0] &^ 0x18, Type: b[1]}
 	offset := 4
@@ -308,7 +304,7 @@ func invalidLength(b []byte) *InvalidLengthError {
 // borrows b; keep b unchanged while using decoded data. Spare bits
 // are ignored. A failed decode leaves the receiver unchanged.
 // A complete header with inconsistent Length returns InvalidLengthError;
-// an incomplete header returns io.ErrUnexpectedEOF (TS 29.244 V20.1.0 clause 7.6.3).
+// an incomplete header returns io.ErrUnexpectedEOF (TS 29.244 V20.2.0 clause 7.6.3).
 func (h *Header) UnmarshalBinary(b []byte) error {
 	if h == nil {
 		return ErrNilMessage
@@ -391,7 +387,7 @@ func (h *Header) SetSequenceNumber(seq uint32) {
 
 // SetMP enables priority with an unshifted value from 0 to 15. It changes no
 // neighbouring flag. Node headers reject priority. Invalid input leaves h unchanged.
-// TS 29.244 V20.1.0 clause 7.2.2.4.1.
+// TS 29.244 V20.2.0 clause 7.2.2.4.1.
 func (h *Header) SetMP(priority uint8) error {
 	if h == nil {
 		return ErrNilMessage

@@ -12,6 +12,10 @@ import (
 // to the direct contract matrix, never values computed by the decoder.
 func helperSemanticValues() []helperSemanticCase {
 	values := []helperSemanticCase{
+		// TS 29.244 V20.2.0 clauses 8.2.287–8.2.289.
+		{name: "MediaDistributionControlInformation", input: ie.New(411, []byte{0xff, 0}), want: uint8(3)},
+		{name: "MediaDistributionFunctionalityIPAddress", input: ie.New(412, []byte{2, 192, 0, 2, 1}), want: &ie.MediaDistributionFunctionalityIPAddressFields{Flags: 2, IPv4Address: netip.MustParseAddr("192.0.2.1")}},
+		{name: "UserPlaneMediaDistributionIndicator", input: ie.New(413, []byte{0xff}), want: true},
 		// TS 29.244 V20.1.0 clause 8.2.117.
 		{name: "APNDNN", input: ie.NewAPNDNN("some.apn.example"), want: "some.apn.example"},
 		// TS 29.244 V20.1.0 clause 8.2.155.
@@ -289,6 +293,8 @@ func helperSemanticValues() []helperSemanticCase {
 		switch tc.name {
 		case "SMFSetID", "NodeID", "FlowDescription", "ForwardingPolicyIdentifier", "UEIPAddressPoolIdentity", "UEIPAddressPoolIdentityString":
 			tc.minimum = len(tc.input.Payload)
+		case "MediaDistributionControlInformation":
+			tc.minimum = 1
 		case "APNDNN":
 			tc.minimum = 5
 		case "NetworkInstanceFQDN":

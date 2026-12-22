@@ -74,7 +74,7 @@ func groupedSchema(t *testing.T) map[ie.IEType][]childField {
 }
 func groupedChild(typ ie.IEType, n byte) *ie.IE {
 	if (&ie.IE{Type: typ}).IsGrouped() {
-		return ie.NewGroupedIE(typ, ie.New(409, []byte{n}))
+		return ie.NewGroupedIE(typ, ie.New(414, []byte{n}))
 	}
 	return ie.New(typ, []byte{n})
 }
@@ -104,7 +104,7 @@ func valueBytes(t *testing.T, f groupedFields) []byte {
 func TestGroupedFieldsCatalogue(t *testing.T) {
 	schemas := groupedSchema(t)
 	cases := catalogueGrouped()
-	if len(cases) != 121 || len(schemas) != 121 {
+	if len(cases) != 123 || len(schemas) != 123 {
 		t.Fatal("grouped census", len(cases), len(schemas))
 	}
 	seen := map[ie.IEType]bool{}
@@ -136,7 +136,7 @@ func TestGroupedFieldsCatalogue(t *testing.T) {
 					others = append(others, second)
 				}
 			}
-			unknown := ie.New(409, []byte{7})
+			unknown := ie.New(414, []byte{7})
 			children = append(children, nil, unknown)
 			others = append(others, unknown)
 			canonical = append(canonical, others...)
@@ -319,7 +319,7 @@ func TestGroupedFieldsErrors(t *testing.T) {
 				t.Fatal("raw malformed payload accepted")
 			}
 			tooBig := tc.empty()
-			reflect.ValueOf(tooBig).Elem().FieldByName("OtherIEs").Set(reflect.ValueOf([]*ie.IE{ie.New(409, make([]byte, 65532))}))
+			reflect.ValueOf(tooBig).Elem().FieldByName("OtherIEs").Set(reflect.ValueOf([]*ie.IE{ie.New(414, make([]byte, 65532))}))
 			if err := tooBig.MarshalTo(make([]byte, tooBig.MarshalLen())); !errors.Is(err, ie.ErrInvalidLength) {
 				t.Fatal("oversize grouped value", err)
 			}
@@ -329,7 +329,7 @@ func TestGroupedFieldsErrors(t *testing.T) {
 
 func TestGroupedFieldsConcurrentMarshal(t *testing.T) {
 	for _, tc := range catalogueGrouped() {
-		f, err := tc.access(tc.newIE(ie.NewPDRID(42), ie.New(409, []byte{1})))
+		f, err := tc.access(tc.newIE(ie.NewPDRID(42), ie.New(414, []byte{1})))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -437,4 +437,29 @@ func FuzzGroupedFields(f *testing.F) {
 			t.Fatal("accessor differs", err)
 		}
 	})
+}
+
+// Every named field must match the child type in its TS 29.244 V20.2.0 table.
+func TestGroupedFieldTypes(t *testing.T) {
+	schemas := groupedSchema(t)
+	for _, tc := range catalogueGrouped() {
+		for _, field := range schemas[tc.typ] {
+			f := tc.empty()
+			v := fieldValue(t, f, field)
+			wrong := ie.New(414, nil)
+			if field.slice {
+				v.Set(reflect.ValueOf([]*ie.IE{nil, groupedChild(field.typ, 1), wrong}))
+			} else {
+				v.Set(reflect.ValueOf(wrong))
+			}
+			var invalid *ie.InvalidTypeError
+			if err := f.MarshalTo(make([]byte, f.MarshalLen())); !errors.As(err, &invalid) || invalid.Type != wrong.Type {
+				t.Fatalf("%s.%s: MarshalTo: %v", tc.typ, field.name, err)
+			}
+			var enc *ie.EncodeError
+			if _, err := f.IE().Marshal(); !errors.As(err, &enc) || enc.Type != tc.typ || !errors.As(err, &invalid) || invalid.Type != wrong.Type {
+				t.Fatalf("%s.%s: IE: %v", tc.typ, field.name, err)
+			}
+		}
+	}
 }

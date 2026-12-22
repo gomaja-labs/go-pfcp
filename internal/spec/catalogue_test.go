@@ -20,7 +20,7 @@ func TestCatalogue(t *testing.T) {
 	if err := Validate(c); err != nil {
 		t.Fatal(err)
 	}
-	if len(c.Messages) != 25 || len(c.Grouped) != 123 {
+	if len(c.Messages) != 25 || len(c.Grouped) != 125 {
 		t.Fatal("incomplete containers")
 	}
 	rows, multi, shared := 0, 0, 0
@@ -35,13 +35,16 @@ func TestCatalogue(t *testing.T) {
 			}
 		}
 	}
-	if rows != 927 || multi != 200 || shared != 28 {
+	if rows != 937 || multi != 202 || shared != 28 {
 		t.Fatalf("rows=%d multiple=%d shared=%d", rows, multi, shared)
 	}
 }
 
 func TestCatalogueRejectsMutations(t *testing.T) {
 	cases := map[string]func(*Catalogue){
+		"wrong_category":           func(c *Catalogue) { c.Messages[0].Category = "session" },
+		"missing_message_table":    func(c *Catalogue) { c.Messages[0].Table = nil },
+		"header_only_body":         func(c *Catalogue) { c.Messages[10].IEs = c.Messages[0].IEs },
 		"missing_reserved_type":    func(c *Catalogue) { c.IETypes = c.IETypes[1:] },
 		"unaccounted_range":        func(c *Catalogue) { n := 65534; c.IETypes[len(c.IETypes)-1].TypeEnd = &n },
 		"missing_type":             func(c *Catalogue) { c.IETypes = append(c.IETypes[:2], c.IETypes[3:]...) },
@@ -153,13 +156,13 @@ func TestCatalogueMergedAndInheritedRows(t *testing.T) {
 		groupedRows += len(g.IEs)
 	}
 	inherited := len(grouped[167].IEs) + len(grouped[176].IEs)
-	if messageRows != 268 || groupedRows != 659 || messageRows+groupedRows-inherited != 917 {
+	if messageRows != 273 || groupedRows != 664 || messageRows+groupedRows-inherited != 927 {
 		t.Fatal("source/inherited row census")
 	}
 	if !reflect.DeepEqual(grouped[166].IEs, grouped[167].IEs) || !reflect.DeepEqual(grouped[175].IEs, grouped[176].IEs) {
 		t.Fatal("incorporated tables changed")
 	}
-	if len(messages[50].IEs) != 39 || messages[50].IEs[38].IEType != 385 || len(grouped[2].IEs) != 25 || grouped[2].IEs[24].IEType != 395 {
+	if len(messages[50].IEs) != 40 || messages[50].IEs[39].IEType != 411 || len(grouped[2].IEs) != 25 || grouped[2].IEs[24].IEType != 395 {
 		t.Fatal("lost rows after changed grid spans")
 	}
 	r := grouped[188].IEs

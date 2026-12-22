@@ -17,7 +17,7 @@ type groupedData struct {
 
 // groupedDefinitions preserves the ordering constraints of every defining
 // table. Reusing a row in another context does not
-// make it a list. TS 29.244 V20.1.0 Tables 7.5.7.3-1 and 7.5.8.6-1 (type 214),
+// make it a list. TS 29.244 V20.2.0 Tables 7.5.7.3-1 and 7.5.8.6-1 (type 214),
 // Tables 7.5.2.9-4 and 7.5.4.18-2 (type 295).
 func groupedDefinitions(c *spec.Catalogue, types map[int]spec.IEType) ([]groupedData, error) {
 	var result []groupedData
@@ -40,7 +40,7 @@ func groupedDefinitions(c *spec.Catalogue, types map[int]spec.IEType) ([]grouped
 		d.Tables += *g.Table + " (" + g.Context + ")"
 		for _, f := range fields(g, types) {
 			if contexts[g.Type] > 1 && !strings.Contains(f.Doc, "Context:") {
-				f.Doc += " TS 29.244 V20.1.0 " + *g.Table + ". Context: " + g.Context + "."
+				f.Doc += " TS 29.244 V20.2.0 " + *g.Table + ". Context: " + g.Context + "."
 			}
 			found := false
 			for j := range d.Fields {
@@ -157,7 +157,7 @@ const groupedTemplate = `
 package ie
 
 // {{.Name}}Fields represents the children of {{.Name}}.
-// TS 29.244 V20.1.0 {{.Tables}}.
+// TS 29.244 V20.2.0 {{.Tables}}.
 // Presence and conditional applicability remain the application's responsibility.
 // IE builds children in table order, followed by OtherIEs; use the original IE
 // to retain a received ordering. Repeated rows across contexts share one field.
@@ -165,7 +165,7 @@ type {{.Name}}Fields struct {
  {{range .Fields}}// {{.Name}} is the {{.Doc}}
  {{.Name}} {{if .Slice}}[]{{end}}*IE
  {{end}}// OtherIEs retains unknown types and repetitions beyond a singular field's
- // first occurrence. TS 29.244 V20.1.0 clauses 7.6.9 and 7.6.10.
+ // first occurrence. TS 29.244 V20.2.0 clauses 7.6.9 and 7.6.10.
  OtherIEs []*IE
 }
 
@@ -184,7 +184,8 @@ func (i *IE) {{.Name}}() (*{{.Name}}Fields,error) {
 // A nil receiver builds an IE whose encoding reports ErrIENotFound.
 func (f *{{.Name}}Fields) IE() *IE {
  if f==nil {return newInvalidIE({{.Name}},ErrIENotFound)}
- return New{{.Name}}(f.children()...)
+ {{range .Fields}}if err:=validateField({{.Constant}},f.{{.Name}}{{if .Slice}}...{{end}});err!=nil {return newInvalidIE({{$.Name}},err)}
+ {{end}}return New{{.Name}}(f.children()...)
 }
 
 // Parse{{.Name}}Fields decodes the value (concatenated child IEs, without a parent header).

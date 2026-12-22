@@ -26,9 +26,9 @@ func CanonicalJSON(c *Catalogue) ([]byte, error) {
 }
 
 // Validate checks coverage, source identities, list evidence and Go identifiers.
-// TS 29.244 V20.1.0 Tables 8.1.2-1 and 7.3-1; clauses 7.2.3.4 and 7.6.10.
+// TS 29.244 V20.2.0 Tables 8.1.2-1 and 7.3-1; clauses 7.2.3.4 and 7.6.10.
 func Validate(c *Catalogue) error {
-	if c == nil || c.Spec.Version != "20.1.0" {
+	if c == nil || c.Spec.Version != "20.2.0" {
 		return fmt.Errorf("unexpected catalogue version")
 	}
 	fail := func(s string) error { return fmt.Errorf("invalid catalogue: %s", s) }
@@ -73,6 +73,13 @@ func Validate(c *Catalogue) error {
 	for _, m := range c.Messages {
 		if (m.Type < 1 || m.Type > 17) && (m.Type < 50 || m.Type > 57) || msgs[m.Type] || names[m.GoName] || !ident.MatchString(m.GoName) {
 			return fail("invalid message coverage or name")
+		}
+		if (m.Category != "node" && m.Category != "session") || (m.Category == "node") != (m.Type < 50) {
+			return fail("invalid message category")
+		}
+		// TS 29.244 V20.2.0 clause 7.4.4.7 has no IE table.
+		if (m.Table == nil) != (m.Type == 11) || (m.Table == nil) != (len(m.IEs) == 0) {
+			return fail("invalid message body definition")
 		}
 		msgs[m.Type] = true
 		names[m.GoName] = true

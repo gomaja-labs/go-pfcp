@@ -11,11 +11,15 @@ import (
 	"github.com/gomaja-labs/go-pfcp/ie"
 )
 
-// The owned source files are the nongrouped IE files in the type 1–273
+// The owned source files are the nongrouped IE files in the type 1–273 and 411–413
 // review, together with the generic value helpers in ie.go. Reflection
 // enumerates the current exported method set; this list defines ownership,
 // and never supplies the helper numerator or hides an unregistered method.
 var helperOwnedSources = map[string]bool{
+	"media-distribution-control-information.go":      true,
+	"media-distribution-functionality-ip-address.go": true,
+	"user-plane-media-distribution-indicator.go":     true,
+
 	"access-availability-information.go":      true,
 	"activate-predefined-rules.go":            true,
 	"activation-time.go":                      true,
@@ -384,6 +388,9 @@ var helperSpecClauses = map[ie.IEType]string{
 	266: "8.2.182",
 	268: "8.2.183",
 	269: "8.2.184",
+	411: "8.2.287",
+	412: "8.2.288",
+	413: "8.2.289",
 }
 
 type helperCoverageRow struct {
@@ -424,7 +431,7 @@ func TestHelperSemanticCoverageReport(t *testing.T) {
 		} else if reason := exclusions[method.Name]; reason != "" {
 			row.Exclusion = reason
 		} else if !row.Owned {
-			row.Exclusion = "Outside the owned nongrouped type 1–273 source files (grouped API, new IE type, or general operation)."
+			row.Exclusion = "Outside the owned nongrouped type 1–273 and 411–413 source files (grouped API, new IE type, or general operation)."
 		}
 		rows[method.Name] = row
 	}
@@ -505,7 +512,7 @@ func TestHelperSemanticCoverageReport(t *testing.T) {
 		Missing          int                 `json:"missing_owned_noarg_helpers"`
 		Rows             []helperCoverageRow `json:"helpers"`
 	}
-	report.Scope = "Nongrouped IE source files owned by the type 1–273 review and generic value methods from ie.go. Fields methods and top-level functions are outside this *IE method inventory."
+	report.Scope = "Nongrouped IE source files owned by the type 1–273 and 411–413 review and generic value methods from ie.go. Fields methods and top-level functions are outside this *IE method inventory."
 	report.EvidenceBoundary = "Direct expected-value assertions plus wrong type, nil, null and applicable malformed nonempty prefixes. Counts identify registered assertions, not pass status. Selected IE type contexts only; the report does not claim every alternate supported type, every value, wire oracle equivalence, or complete protocol conformance."
 	for n := 0; n < typ.NumMethod(); n++ {
 		method := typ.Method(n)

@@ -3,7 +3,7 @@
 // found in the LICENSE file.
 
 // Package ie builds, encodes and reads PFCP Information Elements from
-// 3GPP TS 29.244 V20.1.0.
+// 3GPP TS 29.244 V20.2.0.
 //
 // # Building and reading values
 //
@@ -38,7 +38,7 @@
 // Redirect Information carries text, so an IPv6 address in RFC 5952 section 5
 // mixed notation is sent as written. Wrong-family and zoned addresses are
 // rejected. Decoding accepts received IPv4-mapped addresses; keep the received
-// IE to forward it unchanged (TS 29.244 V20.1.0 clause 8.1.2).
+// IE to forward it unchanged (TS 29.244 V20.2.0 clause 8.1.2).
 //
 // # Grouped IEs
 //
@@ -53,9 +53,12 @@
 // Decoded known groups use ChildIEs with nil Payload. IsGrouped uses the
 // specification's static type catalogue. OtherIEs in a typed group preserves
 // unknown children and extra occurrences of singular children; the first
-// occurrence selects a singular field (clauses 7.6.9 and 7.6.10). Typed fields'
-// IE methods build table order followed by OtherIEs. Keep the original IE to
-// retain its received child ordering. Nesting beyond 16 groups returns
+// occurrence selects a singular field (clauses 7.6.9 and 7.6.10).
+// MarshalTo returns *InvalidTypeError if a named field has the wrong IE type.
+// The IE method builds children in table order followed by OtherIEs. Its
+// result reports the same error wrapped in *EncodeError when marshaled.
+// Keep the original IE to retain its received child ordering.
+// Nesting beyond 16 groups returns
 // ErrNestingTooDeep; this is a library resource limit.
 //
 // # Null-length and vendor-specific IEs
@@ -125,5 +128,5 @@
 //
 // Duration constructors require exact whole wire units within the field range.
 // Timer, DL Buffering Duration and Graceful Release Period accept InfiniteTimer;
-// zero stops those timers (TS 29.244 V20.1.0 clauses 8.2.29, 8.2.35 and 8.2.78).
+// zero stops those timers (TS 29.244 V20.2.0 clauses 8.2.29, 8.2.35 and 8.2.78).
 package ie

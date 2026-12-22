@@ -3,7 +3,7 @@
 // found in the LICENSE file.
 
 // Package pfcp documents a codec for the Packet Forwarding Control Protocol
-// defined by 3GPP TS 29.244 V20.1.0. Consumers track main; API changes do not
+// defined by 3GPP TS 29.244 V20.2.0. Consumers track main; API changes do not
 // retain compatibility aliases.
 //
 // # Packages and coverage
