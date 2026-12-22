@@ -4,11 +4,11 @@
 
 package ie
 
-import "github.com/gomaja-labs/go-pfcp/internal/utils"
+import "github.com/gomaja-labs/go-pfcp/internal/wire"
 
 // NewNetworkInstance creates a new NetworkInstance IE.
 // The value is an octet string carried unchanged; no character set is imposed or checked.
-// TS 29.244 V20.1.0 clause 8.2.4: no text repertoire is specified for this identifier.
+// TS 29.244 V20.2.0 clause 8.2.4: no text repertoire is specified for this identifier.
 func NewNetworkInstance(instance string) *IE {
 	return newStringIE(NetworkInstance, instance)
 }
@@ -59,7 +59,7 @@ func (i *IE) NetworkInstanceHeuristic() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if name := utils.DecodeFQDN([]byte(value)); name != "" {
+	if name := wire.DecodeFQDN([]byte(value)); name != "" {
 		return name, nil
 	}
 	return value, nil

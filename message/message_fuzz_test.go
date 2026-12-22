@@ -12,11 +12,13 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/gomaja-labs/go-pfcp/ie"
 	"github.com/gomaja-labs/go-pfcp/message"
 )
 
 func seedMessages(f *testing.F) {
 	f.Helper()
+	f.Add(wireHeader(0x21, 54, []byte{0x80, 1, 0, 2, 0x28, 0xaf}))
 	for typ := byte(1); typ <= 17; typ++ {
 		f.Add(wireHeader(0x20, typ, nil))
 	}
@@ -91,6 +93,36 @@ func zeroSpareBits(b []byte) bool {
 	return true
 }
 
+// Raw decoding retains vendor IEs with the reserved enterprise ID. TS 29.244
+// V20.2.0 clause 8.1.1 excludes these IEs from the send-side replay invariant.
+func reservedVendorError(err error, b []byte) bool {
+	var enc *ie.EncodeError
+	if !errors.As(err, &enc) || enc.Type&0x8000 == 0 || !errors.Is(err, ie.ErrInvalidValue) {
+		return false
+	}
+	for len(b) >= 4 {
+		size := 4 + int(binary.BigEndian.Uint16(b[2:4]))
+		if size > len(b) {
+			return false
+		}
+		m, e := message.ParseGeneric(b[:size])
+		if e == nil && hasReservedVendor(m.OtherIEs, enc.Type) {
+			return true
+		}
+		b = b[size:]
+	}
+	return false
+}
+
+func hasReservedVendor(ies []*ie.IE, typ ie.IEType) bool {
+	for _, i := range ies {
+		if i.Type == typ && i.EnterpriseID == 10415 || hasReservedVendor(i.ChildIEs, typ) {
+			return true
+		}
+	}
+	return false
+}
+
 func FuzzParse(f *testing.F) {
 	seedMessages(f)
 	f.Fuzz(func(t *testing.T, b []byte) {
@@ -101,6 +133,9 @@ func FuzzParse(f *testing.F) {
 		}
 		out := make([]byte, m.MarshalLen())
 		if err := m.MarshalTo(out); err != nil {
+			if reservedVendorError(err, b) {
+				return
+			}
 			t.Fatal("successful parse could not encode", err)
 		}
 		d, err := message.Parse(out)
@@ -190,6 +225,9 @@ func FuzzParseDatagram(f *testing.F) {
 			for _, m := range ms {
 				out := make([]byte, m.MarshalLen())
 				if e := m.MarshalTo(out); e != nil {
+					if reservedVendorError(e, b) {
+						continue
+					}
 					t.Fatal("retained frame could not encode", e)
 				}
 				decoded, e := message.Parse(out)
@@ -201,6 +239,9 @@ func FuzzParseDatagram(f *testing.F) {
 		}
 		out, err := message.MarshalDatagram(ms...)
 		if err != nil {
+			if reservedVendorError(err, b) {
+				return
+			}
 			t.Fatal("successful datagram parse could not encode", err)
 		}
 		ds, err := message.ParseDatagram(out)

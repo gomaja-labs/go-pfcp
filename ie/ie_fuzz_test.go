@@ -2,11 +2,11 @@ package ie_test
 
 import (
 	"bytes"
+	"errors"
 	"reflect"
 	"testing"
 
 	"github.com/gomaja-labs/go-pfcp/ie"
-	"github.com/gomaja-labs/go-pfcp/internal/utils"
 )
 
 func callHelpers(i *ie.IE) {
@@ -19,6 +19,36 @@ func callHelpers(i *ie.IE) {
 	}
 }
 
+// TS 29.244 V20.2.0 clause 8.1.1 forbids sending enterprise ID 10415.
+// Raw parsing deliberately retains it for inspection.
+func forbiddenVendor(i *ie.IE) bool {
+	if i.IsVendorSpecific() && i.EnterpriseID == 10415 {
+		return true
+	}
+	for _, child := range i.ChildIEs {
+		if forbiddenVendor(child) {
+			return true
+		}
+	}
+	return false
+}
+
+func replayIE(t *testing.T, i *ie.IE) []byte {
+	t.Helper()
+	out, err := i.Marshal()
+	if forbiddenVendor(i) {
+		var enc *ie.EncodeError
+		if !errors.As(err, &enc) || enc.Type&0x8000 == 0 || !errors.Is(err, ie.ErrInvalidValue) {
+			t.Fatal(err)
+		}
+		return nil
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
 func FuzzParse(f *testing.F) {
 	for _, v := range ieVectors() {
 		f.Add(v.serialized)
@@ -29,11 +59,7 @@ func FuzzParse(f *testing.F) {
 			return
 		}
 		callHelpers(i)
-		out, err := i.Marshal()
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !bytes.Equal(out, b[:i.MarshalLen()]) {
+		if out := replayIE(t, i); out != nil && !bytes.Equal(out, b) {
 			t.Fatal("successful IE decode changed wire bytes")
 		}
 	})
@@ -51,9 +77,9 @@ func FuzzParseMultiIEs(f *testing.F) {
 		var out []byte
 		for _, i := range ies {
 			callHelpers(i)
-			v, err := i.Marshal()
-			if err != nil {
-				t.Fatal(err)
+			v := replayIE(t, i)
+			if v == nil {
+				return
 			}
 			out = append(out, v...)
 		}
@@ -79,11 +105,7 @@ func FuzzValueAs(f *testing.F) {
 		if err != nil {
 			return
 		} // raw grouped payloads may be malformed
-		again, err := decoded.Marshal()
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !bytes.Equal(out, again) {
+		if again := replayIE(t, decoded); again != nil && !bytes.Equal(out, again) {
 			t.Fatal("raw IE round trip changed bytes")
 		}
 	})
@@ -91,6 +113,7 @@ func FuzzValueAs(f *testing.F) {
 
 func FuzzFields(f *testing.F) {
 	f.Add([]byte{1, 0, 255, 255, 0})
+	f.Add([]byte{7, 3, 0x21, 0x43, 0x65, 8, 0x21, 0x43, 0x65, 0x87, 0x09, 0x21, 0x43, 0x65, 1, 0xf1})
 	for _, v := range ieVectors() {
 		f.Add(v.serialized[4:])
 	}
@@ -113,9 +136,5 @@ func FuzzFields(f *testing.F) {
 				}
 			}
 		}
-		utils.DecodeFQDN(b)
-		utils.EncodeFQDN(string(b))
-		_, _, _ = utils.DecodePLMN(b)
-		_, _ = utils.EncodePLMN(string(b), string(b))
 	})
 }

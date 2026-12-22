@@ -30,8 +30,8 @@ func helperSemanticValues() []helperSemanticCase {
 		{name: "ActivatePredefinedRules", input: ie.NewActivatePredefinedRules("go-pfcp"), want: "go-pfcp"},
 		// TS 29.244 V20.1.0 clause 8.2.121.
 		{name: "ActivationTime", input: ie.NewActivationTime(time.Date(2019, time.January, 1, 0, 0, 0, 0, time.UTC)), want: time.Date(2019, time.January, 1, 0, 0, 0, 0, time.UTC)},
-		// TS 29.244 V20.1.0 clause 8.2.91.
-		{name: "AdditionalUsageReportsInformation", input: ie.NewAdditionalUsageReportsInformation(0x00ff), want: 0x00ff},
+		// TS 29.244 V20.2.0 clause 8.2.91.
+		{name: "AdditionalUsageReportsInformation", input: ie.NewAdditionalUsageReportsCount(0), want: ie.AdditionalUsageReportsValue{}, minimum: 2},
 		// TS 29.244 V20.1.0 clause 8.2.85.
 		{name: "AggregatedURRID", input: ie.NewAggregatedURRID(0xffffffff), want: uint32(0xffffffff)},
 		// TS 29.244 V20.1.0 clause 8.2.6.

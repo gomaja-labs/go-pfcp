@@ -53,7 +53,7 @@ func equalSemanticValue(got, want any) bool {
 	if g.IsValid() && w.IsValid() && w.Type().ConvertibleTo(g.Type()) {
 		want = w.Convert(g.Type()).Interface()
 	}
-	return cmp.Equal(got, want, cmpopts.IgnoreUnexported(ie.PacketRateStatusFields{}), cmpopts.EquateComparable(netip.Addr{}))
+	return cmp.Equal(got, want, cmpopts.IgnoreUnexported(ie.PacketRateStatusFields{}), cmpopts.EquateComparable(netip.Addr{}, ie.AdditionalUsageReportsValue{}))
 }
 
 func TestHelperSemanticValues(t *testing.T) {

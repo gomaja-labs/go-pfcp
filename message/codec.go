@@ -97,6 +97,10 @@ func marshalMessageTo(h *Header, expected uint8, ies []*ie.IE, b []byte) error {
 	if h.Type != expected {
 		return ErrInvalidHeader
 	}
+	// TS 29.244 V20.2.0 clause 7.4.4.7 also applies to Generic.
+	if expected == MsgTypeVersionNotSupportedResponse && (len(h.Payload) != 0 || len(ies) != 0) {
+		return ErrInvalidLength
+	}
 	n := messageLen(h, ies)
 	if n-4 > 0xffff {
 		return ErrInvalidLength
@@ -140,6 +144,9 @@ func parseMessageHeader(b []byte, expected uint8) (*Header, error) {
 	}
 	if expected != 0 && h.Type != expected {
 		return nil, ErrInvalidHeader
+	}
+	if h.Type == MsgTypeVersionNotSupportedResponse && len(h.Payload) != 0 {
+		return nil, ErrInvalidLength
 	}
 	return h, nil
 }

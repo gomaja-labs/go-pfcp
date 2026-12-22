@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/gomaja-labs/go-pfcp/ie"
+	identity "github.com/gomaja/go-3gpp-identity"
 )
 
 type addressFields interface {
@@ -147,8 +148,8 @@ func TestAddressConstructorsRetainInvalidArguments(t *testing.T) {
 		"OuterUnflagged": ie.NewOuterHeaderCreation(0x0100, 1, v4.String(), v6.String(), 0, 0, 0), "OuterBadUnflagged": ie.NewOuterHeaderCreation(0x0100, 1, v4.String(), "bad", 0, 0, 0),
 		"OuterMapped":  ie.NewOuterHeaderCreation(0x0200, 1, "", v4.String(), 0, 0, 0),
 		"RemoteMapped": ie.NewRemoteGTPUPeer(1, "", v4.String(), 0, "", time.Time{}),
-		"TraceMissing": ie.NewTraceInformation("001", "01", "abc", nil, 0, nil, nil),
-		"TraceShort":   ie.NewTraceInformation("001", "01", "abc", nil, 0, nil, net.IP{1, 2, 3}),
+		"TraceMissing": ie.NewTraceInformation(identity.PLMN{MCC: "001", MNC: "01"}, [3]byte{'a', 'b', 'c'}, nil, 0, nil, netip.Addr{}),
+		"TraceMapped":  ie.NewTraceInformation(identity.PLMN{MCC: "001", MNC: "01"}, [3]byte{'a', 'b', 'c'}, nil, 0, nil, netip.MustParseAddr("::ffff:192.0.2.1")),
 	} {
 		t.Run(name, func(t *testing.T) { assertInvalidConstructor(t, item) })
 	}

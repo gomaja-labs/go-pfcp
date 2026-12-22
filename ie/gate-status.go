@@ -14,6 +14,10 @@ const (
 
 // NewGateStatus creates a new GateStatus IE.
 func NewGateStatus(ul, dl uint8) *IE {
+	// TS 29.244 V20.2.0 Tables 8.2.7-1 and 8.2.7-2.
+	if ul > GateStatusClosed || dl > GateStatusClosed {
+		return newInvalidIE(GateStatus, ErrInvalidValue)
+	}
 	return newUint8ValIE(GateStatus, (ul<<2)|dl)
 }
 
@@ -25,7 +29,14 @@ func (i *IE) GateStatus() (uint8, error) {
 
 	switch i.Type {
 	case GateStatus:
-		return i.ValueAsUint8()
+		v, err := i.ValueAsUint8()
+		if err != nil {
+			return 0, err
+		}
+		// TS 29.244 V20.2.0 Tables 8.2.7-1 and 8.2.7-2 map both reserved values to closed.
+		v &= 0x0f
+		ul, dl := min(v>>2, GateStatusClosed), min(v&3, GateStatusClosed)
+		return ul<<2 | dl, nil
 	default:
 		return 0, &InvalidTypeError{Type: i.Type}
 	}

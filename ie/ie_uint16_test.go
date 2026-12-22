@@ -22,10 +22,15 @@ func TestUint16IEs(t *testing.T) {
 		decoderFunc func(*ie.IE) (uint16, error)
 	}{
 		{
-			description: "AdditionalUsageReportsInformation",
-			structured:  ie.NewAdditionalUsageReportsInformation(0x00ff),
+			description: "AdditionalUsageReportsInformation/Count",
+			structured:  ie.NewAdditionalUsageReportsCount(255),
 			decoded:     0x00ff,
-			decoderFunc: func(i *ie.IE) (uint16, error) { return i.AdditionalUsageReportsInformation() },
+			decoderFunc: (*ie.IE).ValueAsUint16,
+		}, {
+			description: "AdditionalUsageReportsInformation/Indication",
+			structured:  ie.NewAdditionalUsageReportsIndication(),
+			decoded:     0x8000,
+			decoderFunc: (*ie.IE).ValueAsUint16,
 		}, {
 			description: "DLBufferingSuggestedPacketCount",
 			structured:  ie.NewDLBufferingSuggestedPacketCount(0xffff),

@@ -26,8 +26,8 @@
 // UEIPAddressPoolIdentity and its explicit String view return only the
 // identifier string, excluding the two-octet length. ForwardingPolicyIdentifier
 // excludes its one-octet length.
-// MarshalTo may partially write before a nested encoding error; discard output
-// after any error.
+// IE.MarshalTo checks all children before writing. A short destination returns
+// io.ErrShortBuffer. An unrepresentable wire length returns ErrInvalidLength.
 //
 // # Address families
 //
@@ -58,8 +58,8 @@
 // The IE method builds children in table order followed by OtherIEs. Its
 // result reports the same error wrapped in *EncodeError when marshaled.
 // Keep the original IE to retain its received child ordering.
-// Nesting beyond 16 groups returns
-// ErrNestingTooDeep; this is a library resource limit.
+// Encoding and decoding limit nesting to 16 groups (ErrNestingTooDeep).
+// Encoding rejects cycles with ErrInvalidValue. Siblings may share children.
 //
 // # Null-length and vendor-specific IEs
 //
@@ -73,7 +73,8 @@
 // and raw value octets. The Enterprise ID occupies two octets of its length
 // (clause 8.1.1), so an empty vendor value is not a zero wire length. A type
 // without the high bit or Enterprise ID 10415 creates an unencodable IE.
-// New with a vendor type encodes the struct's EnterpriseID (initially zero).
+// Encoding rechecks the current EnterpriseID, including on raw and parsed IEs.
+// New with a vendor type starts with EnterpriseID zero.
 // NewVendorSpecificGroupedIE builds vendor children explicitly. Vendor types
 // are not in the static grouped catalogue: ValueAsGrouped can interpret any
 // IE's value as concatenated children without registering its type globally.

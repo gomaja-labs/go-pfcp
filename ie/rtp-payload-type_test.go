@@ -70,7 +70,7 @@ func checkNewIEWire(t *testing.T, i *ie.IE, payload []byte) {
 	if before[1].IsNil() != after[1].IsNil() || !reflect.DeepEqual(before[0].Interface(), after[0].Interface()) {
 		t.Fatal("decoded constructor inputs changed")
 	}
-	if err = i.MarshalTo(make([]byte, len(wire)-1)); !errors.Is(err, ie.ErrInvalidLength) {
+	if err = i.MarshalTo(make([]byte, len(wire)-1)); !errors.Is(err, io.ErrShortBuffer) {
 		t.Fatal("short buffer", err)
 	}
 }

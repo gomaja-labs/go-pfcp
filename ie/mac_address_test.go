@@ -30,9 +30,9 @@ func TestParseMACAddressFields(t *testing.T) {
 			err:         io.ErrUnexpectedEOF,
 		},
 		{
-			description: "SmallestValidPayload",
+			description: "NoAddresses",
 			serialized:  []byte{0, 0},
-			structured:  &ie.MACAddressFields{},
+			err:         ie.ErrInvalidValue,
 		},
 		{
 			description: "SourceMACAddress",
@@ -64,30 +64,30 @@ func TestParseMACAddressFields(t *testing.T) {
 		},
 		{
 			description: "UpperSourceMACAddress",
-			serialized:  []byte{4, 0, 0, 0, 0, 0, 1},
+			serialized:  []byte{5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1},
 			structured: &ie.MACAddressFields{
-				Flags:                 0x4,
+				Flags:                 5,
+				SourceMACAddress:      net.HardwareAddr{0, 0, 0, 0, 0, 0},
 				UpperSourceMACAddress: net.HardwareAddr{0, 0, 0, 0, 0, 1},
 			},
 		},
 		{
 			description: "UpperSourceMACAddressTooShort",
-			serialized:  []byte{4, 0},
-			structured:  nil,
+			serialized:  []byte{5, 0, 0, 0, 0, 0, 0, 0},
 			err:         io.ErrUnexpectedEOF,
 		},
 		{
 			description: "UpperDestinationMACAddress",
-			serialized:  []byte{8, 0, 0, 0, 0, 0, 1},
+			serialized:  []byte{10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1},
 			structured: &ie.MACAddressFields{
-				Flags:                      0x8,
+				Flags:                      10,
+				DestinationMACAddress:      net.HardwareAddr{0, 0, 0, 0, 0, 0},
 				UpperDestinationMACAddress: net.HardwareAddr{0, 0, 0, 0, 0, 1},
 			},
 		},
 		{
 			description: "UpperDestinationMACAddressTooShort",
-			serialized:  []byte{4, 0},
-			structured:  nil,
+			serialized:  []byte{10, 0, 0, 0, 0, 0, 0, 0},
 			err:         io.ErrUnexpectedEOF,
 		},
 		{

@@ -7,14 +7,16 @@ package ie
 import (
 	"io"
 
-	"github.com/gomaja-labs/go-pfcp/internal/utils"
+	"github.com/gomaja-labs/go-pfcp/internal/wire"
 )
 
 // NewGBR creates a new GBR IE.
 func NewGBR(ul, dl uint64) *IE {
+	// TS 29.244 V20.2.0 clause 8.2.9 uses two unsigned 40-bit rates.
 	i := New(GBR, make([]byte, 10))
-	copy(i.Payload[0:5], utils.Uint64To40(ul))
-	copy(i.Payload[5:10], utils.Uint64To40(dl))
+	if wire.PutUint40(i.Payload[:5], ul) != nil || wire.PutUint40(i.Payload[5:], dl) != nil {
+		return newInvalidIE(GBR, ErrInvalidValue)
+	}
 	return i
 }
 
@@ -46,7 +48,7 @@ func (i *IE) GBRUL() (uint64, error) {
 	if err != nil {
 		return 0, err
 	}
-	return utils.Uint40To64(v[0:5])
+	return wire.Uint40To64(v[0:5])
 }
 
 // GBRDL returns GBRDL in uint64 if the type of IE matches.
@@ -59,5 +61,5 @@ func (i *IE) GBRDL() (uint64, error) {
 	if err != nil {
 		return 0, err
 	}
-	return utils.Uint40To64(v[5:10])
+	return wire.Uint40To64(v[5:10])
 }

@@ -6,7 +6,9 @@ package ie
 
 import (
 	"io"
+	"math/bits"
 	"net"
+	"slices"
 )
 
 // NewMACAddress creates a new MACAddress IE.
@@ -163,57 +165,39 @@ func ParseMACAddressFields(b []byte) (*MACAddressFields, error) {
 	return f, nil
 }
 
-// UnmarshalBinary parses b into IE.
+// TS 29.244 V20.2.0 clause 8.2.93 pairs each upper bound with a lower address.
+func (f *MACAddressFields) validFlags() bool {
+	return f.Flags != 0 && f.Flags&^0x0f == 0 && (!f.HasUSOU() || f.HasSOUR()) && (!f.HasUDES() || f.HasDEST())
+}
+
+func (f *MACAddressFields) addresses() [4]*net.HardwareAddr {
+	return [4]*net.HardwareAddr{&f.SourceMACAddress, &f.DestinationMACAddress, &f.UpperSourceMACAddress, &f.UpperDestinationMACAddress}
+}
+
+// UnmarshalBinary decodes the selected six-octet MAC addresses.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func (f *MACAddressFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = MACAddressFields{}
-
-	l := len(b)
-	if l < 2 {
+	if len(b) == 0 {
 		return io.ErrUnexpectedEOF
 	}
-
-	f.Flags = b[0]
+	v := MACAddressFields{Flags: b[0] & 0x0f}
+	if !v.validFlags() {
+		return ErrInvalidValue
+	}
+	if len(b) < v.MarshalLen() {
+		return io.ErrUnexpectedEOF
+	}
 	offset := 1
-
-	if f.HasSOUR() {
-		if l < offset+6 {
-			return io.ErrUnexpectedEOF
+	for n, addr := range v.addresses() {
+		if v.Flags&(1<<n) != 0 {
+			*addr = slices.Clone(b[offset : offset+6])
+			offset += 6
 		}
-		f.SourceMACAddress = make(net.HardwareAddr, 6)
-		copy(f.SourceMACAddress, b[offset:offset+6])
-		offset += 6
 	}
-
-	if f.HasDEST() {
-		if l < offset+6 {
-			return io.ErrUnexpectedEOF
-		}
-		f.DestinationMACAddress = make(net.HardwareAddr, 6)
-		copy(f.DestinationMACAddress, b[offset:offset+6])
-		offset += 6
-	}
-
-	if f.HasUSOU() {
-		if l < offset+6 {
-			return io.ErrUnexpectedEOF
-		}
-		f.UpperSourceMACAddress = make(net.HardwareAddr, 6)
-		copy(f.UpperSourceMACAddress, b[offset:offset+6])
-		offset += 6
-	}
-
-	if f.HasUDES() {
-		if l < offset+6 {
-			return io.ErrUnexpectedEOF
-		}
-		f.UpperDestinationMACAddress = make(net.HardwareAddr, 6)
-		copy(f.UpperDestinationMACAddress, b[offset:offset+6])
-	}
-
+	*f = v
 	return nil
 }
 
@@ -230,84 +214,39 @@ func (f *MACAddressFields) Marshal() ([]byte, error) {
 	return b, nil
 }
 
-// MarshalTo puts the byte sequence in the byte array given as b.
+// MarshalTo writes the selected addresses in flag order.
 func (f *MACAddressFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	// TS 29.244 V20.1.0 clause 8.2.93: each present MAC address occupies six octets.
-	for _, addr := range []net.HardwareAddr{f.SourceMACAddress, f.DestinationMACAddress, f.UpperSourceMACAddress, f.UpperDestinationMACAddress} {
-		if addr != nil && len(addr) != 6 {
+	if !f.validFlags() {
+		return ErrInvalidValue
+	}
+	addresses := f.addresses()
+	for n, addr := range addresses {
+		want := 0
+		if f.Flags&(1<<n) != 0 {
+			want = 6
+		}
+		if len(*addr) != want {
 			return ErrInvalidValue
 		}
 	}
-	if f.MarshalLen() > 65535 {
-		return ErrInvalidLength
-	}
 	if len(b) < f.MarshalLen() {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
-
-	l := len(b)
-	if l < 1 {
-		return io.ErrUnexpectedEOF
-	}
-
 	b[0] = f.Flags
 	offset := 1
-
-	if f.HasSOUR() {
-		if l < offset+6 {
-			return io.ErrUnexpectedEOF
-		}
-		copy(b[offset:offset+6], f.SourceMACAddress[:6])
-		offset += 6
+	for _, addr := range addresses {
+		offset += copy(b[offset:], *addr)
 	}
-
-	if f.HasDEST() {
-		if l < offset+6 {
-			return io.ErrUnexpectedEOF
-		}
-		copy(b[offset:offset+6], f.DestinationMACAddress[:6])
-		offset += 6
-	}
-
-	if f.HasUSOU() {
-		if l < offset+6 {
-			return io.ErrUnexpectedEOF
-		}
-		copy(b[offset:offset+6], f.UpperSourceMACAddress[:6])
-		offset += 6
-	}
-
-	if f.HasUDES() {
-		if l < offset+6 {
-			return io.ErrUnexpectedEOF
-		}
-		copy(b[offset:offset+6], f.UpperDestinationMACAddress[:6])
-	}
-
 	return nil
 }
 
-// MarshalLen returns field length in integer.
+// MarshalLen returns the size selected by the four address flags.
 func (f *MACAddressFields) MarshalLen() int {
 	if f == nil {
 		return 0
 	}
-
-	l := 1
-	if f.SourceMACAddress != nil {
-		l += 6
-	}
-	if f.DestinationMACAddress != nil {
-		l += 6
-	}
-	if f.UpperSourceMACAddress != nil {
-		l += 6
-	}
-	if f.UpperDestinationMACAddress != nil {
-		l += 6
-	}
-	return l
+	return 1 + 6*bits.OnesCount8(f.Flags&0x0f)
 }

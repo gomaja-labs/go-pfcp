@@ -15,6 +15,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 
 	"github.com/gomaja-labs/go-pfcp/ie"
+	identity "github.com/gomaja/go-3gpp-identity"
 )
 
 // The registry is checked against the package declarations, so new APIs cannot
@@ -60,6 +61,10 @@ func TestAPIRegistry(t *testing.T) {
 
 func constructorArgument(typ reflect.Type, name string) reflect.Value {
 	switch typ {
+	case reflect.TypeFor[identity.PLMN]():
+		return reflect.ValueOf(identity.PLMN{MCC: "001", MNC: "01"})
+	case reflect.TypeFor[[3]byte]():
+		return reflect.ValueOf([3]byte{1, 2, 3})
 	case reflect.TypeFor[netip.Addr]():
 		return reflect.ValueOf(netip.MustParseAddr("192.0.2.1"))
 	case reflect.TypeFor[*ie.SDFFilterFields]():
@@ -112,7 +117,9 @@ func constructorArgument(typ reflect.Type, name string) reflect.Value {
 			value = "001"
 		case "mnc":
 			value = "01"
-		case "imsi", "imei", "msisdn":
+		case "imei":
+			value = "123456789012340"
+		case "imsi", "msisdn":
 			value = "123456"
 		case "ttc":
 			value = "ab"
@@ -220,6 +227,8 @@ func constructorArguments(entry constructorEntry) []reflect.Value {
 			switch fn.Pointer() {
 			case reflect.ValueOf(ie.NewRemoteGTPUPeer).Pointer(), reflect.ValueOf(ie.NewRemoteGTPUPeerFields).Pointer():
 				args[k].SetUint(15)
+			case reflect.ValueOf(ie.NewCTAG).Pointer(), reflect.ValueOf(ie.NewCTAGFields).Pointer(), reflect.ValueOf(ie.NewSTAG).Pointer(), reflect.ValueOf(ie.NewSTAGFields).Pointer():
+				args[k].SetUint(7)
 			case reflect.ValueOf(ie.NewUserID).Pointer(), reflect.ValueOf(ie.NewUserIDFields).Pointer():
 				args[k].SetUint(15)
 			case reflect.ValueOf(ie.NewQoSMonitoringMeasurement).Pointer(), reflect.ValueOf(ie.NewQoSMonitoringMeasurementFields).Pointer():
@@ -399,9 +408,14 @@ func TestFlagDrivenConstructorRoundTrips(t *testing.T) {
 						excluded++
 						continue
 					}
+				case "NewCTAGFields", "NewSTAGFields":
+					if flags == 0 || flags > 7 {
+						excluded++
+						continue
+					}
 				case "NewUserIDFields":
 					// This constructor supplies the four legacy identities; current ones use FromFields.
-					if flags&^15 != 0 {
+					if flags == 0 || flags&^15 != 0 {
 						excluded++
 						continue
 					}

@@ -245,7 +245,6 @@ func helperSemanticFlags() []helperFlagCase {
 		{111, 0, 1, "HasSARR", "8.2.77"},
 		{111, 0, 2, "HasURSS", "8.2.77"},
 		{123, 0, 1, "HasRQI", "8.2.88"},
-		{126, 0, 128, "HasAURI", "8.2.91"},
 		{137, 0, 1, "HasARP", "8.2.97"},
 		{137, 0, 2, "HasINS", "8.2.97"},
 		{139, 0, 1, "HasBIDE", "8.2.99"},

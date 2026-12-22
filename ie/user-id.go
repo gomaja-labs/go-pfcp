@@ -5,60 +5,53 @@
 package ie
 
 import (
+	"fmt"
 	"io"
 	"strings"
 	"unicode/utf8"
 
-	"github.com/gomaja-labs/go-pfcp/internal/utils"
+	identity "github.com/gomaja/go-3gpp-identity"
+	"github.com/gomaja/go-tbcd"
 )
 
-// NewUserID creates a new UserID IE.
+// NewUserID creates a User ID with the selected IMSI, IMEI, MSISDN and NAI.
 func NewUserID(flags uint8, imsi, imei, msisdn, nai string) *IE {
-	fields := NewUserIDFields(flags, imsi, imei, msisdn, nai)
+	return NewUserIDFromFields(NewUserIDFields(flags, imsi, imei, msisdn, nai))
+}
 
+// NewUserIDFromFields encodes all selected User ID fields.
+func NewUserIDFromFields(fields *UserIDFields) *IE {
 	b, err := fields.Marshal()
 	if err != nil {
-		return newInvalidIE(UserID, ErrInvalidValue)
+		return newInvalidFieldsIE(UserID, err)
 	}
-
 	return New(UserID, b)
 }
 
-// UserID returns UserID in structured format if the type of IE matches.
+// UserID returns the decoded User ID fields.
 func (i *IE) UserID() (*UserIDFields, error) {
 	if i == nil {
 		return nil, ErrIENotFound
 	}
-
 	if i.Type != UserID {
 		return nil, &InvalidTypeError{Type: i.Type}
 	}
-
-	s, err := ParseUserIDFields(i.Payload)
-	if err != nil {
-		return nil, err
+	if i.err != nil {
+		return nil, i.err
 	}
-	return s, nil
+	return ParseUserIDFields(i.Payload)
 }
 
-// UserIDFields represents a fields contained in UserID IE.
+// UserIDFields represents TS 29.244 V20.2.0 clause 8.2.101.
 type UserIDFields struct {
 	// Flags contains the presence and option bits.
 	Flags uint8
-	// IMSILength is the encoded IMSI length in octets.
-	IMSILength uint8
 	// IMSI is the international mobile subscriber identity.
 	IMSI string
-	// IMEILength is the encoded IMEI length in octets.
-	IMEILength uint8
-	// IMEI is the international mobile equipment identity.
+	// IMEI holds a 15-digit IMEI or a 16-digit IMEISV.
 	IMEI string
-	// MSISDNLength is the encoded MSISDN length in octets.
-	MSISDNLength uint8
 	// MSISDN is the mobile subscriber number.
 	MSISDN string
-	// NAILength is the encoded NAI length in octets.
-	NAILength uint8
 	// NAI is the network access identifier.
 	NAI string
 	// SUPI is the subscription permanent identifier.
@@ -69,22 +62,25 @@ type UserIDFields struct {
 	PEI string
 }
 
-// NewUserIDFields creates a new NewUserIDFields.
+// NewUserIDFields creates fields for the four legacy identity flags.
 func NewUserIDFields(flags uint8, imsi, imei, msisdn, nai string) *UserIDFields {
-	f := &UserIDFields{
-		Flags: flags,
-	}
+	return &UserIDFields{Flags: flags, IMSI: imsi, IMEI: imei, MSISDN: msisdn, NAI: nai}
+}
 
-	f.IMSI = imsi
-	f.IMSILength = uint8((len(imsi) + 1) / 2)
-	f.IMEI = imei
-	f.IMEILength = uint8((len(imei) + 1) / 2)
-	f.MSISDN = msisdn
-	f.MSISDNLength = uint8((len(msisdn) + 1) / 2)
-	f.NAI = nai
-	f.NAILength = uint8(len(nai))
+// TS 29.244 V20.2.0 Figure 8.2.101-1 orders the fields by flag bit.
+const (
+	userIMSI = iota
+	userIMEI
+	userMSISDN
+	userNAI
+	userSUPI
+	userGPSI
+	userPEI
+)
 
-	return f
+// identities lists fields in bit order. Fields before NAI use decimal TBCD.
+func (f *UserIDFields) identities() [7]*string {
+	return [7]*string{&f.IMSI, &f.IMEI, &f.MSISDN, &f.NAI, &f.SUPI, &f.GPSI, &f.PEI}
 }
 
 // ParseUserIDFields parses b into UserIDFields.
@@ -97,288 +93,181 @@ func ParseUserIDFields(b []byte) (*UserIDFields, error) {
 	return f, nil
 }
 
-// UnmarshalBinary parses b into IE.
+// UnmarshalBinary replaces the fields on success, ignoring the spare bit.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func (f *UserIDFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = UserIDFields{}
-
-	l := len(b)
-	if l < 1 {
+	if len(b) == 0 {
 		return io.ErrUnexpectedEOF
 	}
-
-	f.Flags = b[0] & 0x7f
+	v := UserIDFields{Flags: b[0] & 0x7f}
 	offset := 1
-
-	if has1stBit(f.Flags) {
-		if l < offset+1 {
-			return io.ErrUnexpectedEOF
+	for n, dst := range v.identities() {
+		if v.Flags&(1<<n) == 0 {
+			continue
 		}
-		f.IMSILength = b[offset]
-		offset++
-
-		if l < offset+int(f.IMSILength) {
-			return io.ErrUnexpectedEOF
+		raw, err := takeLength8(b, &offset)
+		if err != nil {
+			return err
 		}
-		f.IMSI = utils.SwappedBytesToStr(b[offset:offset+int(f.IMSILength)], true)
-		offset += int(f.IMSILength)
-	}
-
-	if has2ndBit(f.Flags) {
-		if l < offset+1 {
-			return io.ErrUnexpectedEOF
-		}
-		f.IMEILength = b[offset]
-		offset++
-
-		if l < offset+int(f.IMEILength) {
-			return io.ErrUnexpectedEOF
-		}
-		f.IMEI = utils.SwappedBytesToStr(b[offset:offset+int(f.IMEILength)], true)
-		offset += int(f.IMEILength)
-	}
-
-	if has3rdBit(f.Flags) {
-		if l < offset+1 {
-			return io.ErrUnexpectedEOF
-		}
-		f.MSISDNLength = b[offset]
-		offset++
-
-		if l < offset+int(f.MSISDNLength) {
-			return io.ErrUnexpectedEOF
-		}
-		f.MSISDN = utils.SwappedBytesToStr(b[offset:offset+int(f.MSISDNLength)], true)
-		offset += int(f.MSISDNLength)
-	}
-
-	if has4thBit(f.Flags) {
-		if l < offset+1 {
-			return io.ErrUnexpectedEOF
-		}
-		f.NAILength = b[offset]
-		offset++
-
-		if l < offset+int(f.NAILength) {
-			return io.ErrUnexpectedEOF
-		}
-		f.NAI = string(b[offset : offset+int(f.NAILength)])
-		offset += int(f.NAILength)
-	}
-
-	// TS 29.244 V20.1.0 clause 8.2.101: SUPI/GPSI/PEI use TS 29.571
-	// V20.1.0 clause 5.3.2 string data types, rather than the legacy TBCD fields.
-	for _, v := range []struct {
-		bit uint8
-		dst *string
-	}{{0x10, &f.SUPI}, {0x20, &f.GPSI}, {0x40, &f.PEI}} {
-		if f.Flags&v.bit != 0 {
-			if l < offset+1 {
-				return io.ErrUnexpectedEOF
+		if n < userNAI {
+			*dst, err = decodeUserDigits(raw)
+			if err != nil {
+				return err
 			}
-			n := int(b[offset])
-			offset++
-			if l < offset+n {
-				return io.ErrUnexpectedEOF
-			}
-			*v.dst = string(b[offset : offset+n])
-			offset += n
+		} else {
+			*dst = string(raw)
 		}
 	}
-	return f.validateIdentities()
+	if err := v.validateIdentities(); err != nil {
+		return err
+	}
+	*f = v
+	return nil
 }
 
-// Marshal returns the serialized bytes of UserIDFields.
-func (f *UserIDFields) Marshal() ([]byte, error) {
-	if f == nil {
-		return nil, ErrIENotFound
+// A PFCP identity permits only one high-nibble filler, even if a general
+// TBCD decoder accepts multiple terminal fillers.
+func decodeUserDigits(raw []byte) (string, error) {
+	digits, err := tbcd.Decode(raw)
+	if err != nil {
+		return "", fmt.Errorf("%w: %w", ErrInvalidValue, err)
 	}
+	if len(raw) == 0 || len(raw) != (len(digits)+1)/2 {
+		return "", ErrInvalidValue
+	}
+	return digits, nil
+}
 
+// Marshal returns the encoded User ID fields.
+func (f *UserIDFields) Marshal() ([]byte, error) {
+	if err := f.validateIdentities(); err != nil {
+		return nil, err
+	}
 	b := make([]byte, f.MarshalLen())
-	if err := f.MarshalTo(b); err != nil {
+	if err := f.writeTo(b); err != nil {
 		return nil, err
 	}
 	return b, nil
 }
 
-// MarshalTo puts the byte sequence in the byte array given as b.
+// MarshalTo writes the selected identities with one-octet lengths.
 func (f *UserIDFields) MarshalTo(b []byte) error {
-	if f == nil {
-		return ErrIENotFound
-	}
 	if err := f.validateIdentities(); err != nil {
 		return err
 	}
-	if f.MarshalLen() > 65535 {
-		return ErrInvalidLength
-	}
 	if len(b) < f.MarshalLen() {
-		return io.ErrUnexpectedEOF
+		return io.ErrShortBuffer
 	}
+	return f.writeTo(b)
+}
 
-	l := len(b)
-	if l < 1 {
-		return io.ErrUnexpectedEOF
-	}
-
-	b[0] = f.Flags & 0x7f
+func (f *UserIDFields) writeTo(b []byte) error {
+	b[0] = f.Flags
 	offset := 1
-
-	if has1stBit(f.Flags) {
-		b[offset] = f.IMSILength
-		offset++
-
-		v, err := utils.StrToSwappedBytes(f.IMSI, "f")
-		if err != nil {
-			return err
+	for n, src := range f.identities() {
+		if f.Flags&(1<<n) == 0 {
+			continue
 		}
-		if len(v) != int(f.IMSILength) {
-			return ErrInvalidLength
+		var size int
+		if n < userNAI {
+			encoded, err := tbcd.AppendEncode(b[offset+1:offset+1], *src)
+			if err != nil {
+				return fmt.Errorf("%w: %w", ErrInvalidValue, err)
+			}
+			size = len(encoded)
+		} else {
+			size = copy(b[offset+1:], *src)
 		}
-		copy(b[offset:offset+int(f.IMSILength)], v)
-		offset += int(f.IMSILength)
-	}
-
-	if has2ndBit(f.Flags) {
-		b[offset] = f.IMEILength
-		offset++
-
-		v, err := utils.StrToSwappedBytes(f.IMEI, "f")
-		if err != nil {
-			return err
-		}
-		if len(v) != int(f.IMEILength) {
-			return ErrInvalidLength
-		}
-		copy(b[offset:offset+int(f.IMEILength)], v)
-		offset += int(f.IMEILength)
-	}
-
-	if has3rdBit(f.Flags) {
-		b[offset] = f.MSISDNLength
-		offset++
-
-		v, err := utils.StrToSwappedBytes(f.MSISDN, "f")
-		if err != nil {
-			return err
-		}
-		if len(v) != int(f.MSISDNLength) {
-			return ErrInvalidLength
-		}
-		copy(b[offset:offset+int(f.MSISDNLength)], v)
-		offset += int(f.MSISDNLength)
-	}
-
-	if has4thBit(f.Flags) {
-		b[offset] = f.NAILength
-		offset++
-
-		if len(f.NAI) != int(f.NAILength) {
-			return ErrInvalidLength
-		}
-		copy(b[offset:offset+int(f.NAILength)], f.NAI)
-		offset += int(f.NAILength)
-	}
-
-	for _, v := range []struct {
-		bit   uint8
-		value string
-	}{{0x10, f.SUPI}, {0x20, f.GPSI}, {0x40, f.PEI}} {
-		if f.Flags&v.bit != 0 {
-			b[offset] = uint8(len(v.value))
-			offset++
-			copy(b[offset:], v.value)
-			offset += len(v.value)
-		}
+		b[offset] = byte(size)
+		offset += 1 + size
 	}
 	return nil
 }
 
-// MarshalLen returns field length in integer.
+// MarshalLen returns the encoded size of the selected identities.
 func (f *UserIDFields) MarshalLen() int {
 	if f == nil {
 		return 0
 	}
-
-	l := 1
-	if has1stBit(f.Flags) {
-		l += 1 + int(f.IMSILength)
-	}
-	if has2ndBit(f.Flags) {
-		l += 1 + int(f.IMEILength)
-	}
-	if has3rdBit(f.Flags) {
-		l += 1 + int(f.MSISDNLength)
-	}
-	if has4thBit(f.Flags) {
-		l += 1 + int(f.NAILength)
-	}
-
-	for _, v := range []struct {
-		bit   uint8
-		value string
-	}{{0x10, f.SUPI}, {0x20, f.GPSI}, {0x40, f.PEI}} {
-		if f.Flags&v.bit != 0 {
-			l += 1 + len(v.value)
+	size := 1
+	for n, src := range f.identities() {
+		if f.Flags&(1<<n) == 0 {
+			continue
 		}
+		length := len(*src)
+		if n < userNAI {
+			length = length/2 + length%2
+		}
+		size += 1 + length
 	}
-	return l
+	return size
 }
 
-// NewUserIDFromFields encodes all current fields of UserID.
-func NewUserIDFromFields(fields *UserIDFields) *IE {
-	b, err := fields.Marshal()
-	if err != nil {
-		return newInvalidIE(UserID, ErrInvalidValue)
-	}
-	return New(UserID, b)
-}
-
-// TS 29.244 V20.1.0 clause 8.2.101 limits these fields to GCI/GLI,
-// External Identifier, and MAC/EUI respectively. Other identity kinds belong
-// in the existing IMSI/NAI, MSISDN, or IMEI fields.
+// TS 29.244 V20.2.0 clause 8.2.101 refers to TS 29.274 clauses 8.3, 8.10
+// and 8.11 for the decimal fields and TS 29.571 clause 5.3.2 for 5GS IDs.
 func (f *UserIDFields) validateIdentities() error {
-	if f.Flags&0x80 != 0 || f.Flags&1 == 0 && (f.IMSI != "" || f.IMSILength != 0) || f.Flags&2 == 0 && (f.IMEI != "" || f.IMEILength != 0) || f.Flags&4 == 0 && (f.MSISDN != "" || f.MSISDNLength != 0) || f.Flags&8 == 0 && (f.NAI != "" || f.NAILength != 0) {
+	if f == nil {
+		return ErrIENotFound
+	}
+	if f.Flags == 0 || f.Flags&0x80 != 0 {
 		return ErrInvalidValue
 	}
-
-	for _, v := range []struct {
-		bit      uint8
-		s        string
-		prefixes []string
-	}{{0x10, f.SUPI, []string{"gci-", "gli-"}}, {0x20, f.GPSI, []string{"extid-"}}, {0x40, f.PEI, []string{"mac-", "eui-"}}} {
-		if f.Flags&v.bit == 0 {
-			if v.s != "" {
+	for n, src := range f.identities() {
+		s := *src
+		if f.Flags&(1<<n) == 0 {
+			if s != "" {
 				return ErrInvalidValue
 			}
 			continue
 		}
-		if len(v.s) > 255 {
-			return ErrInvalidLength
-		}
-		if !utf8.ValidString(v.s) {
-			return ErrInvalidValue
-		}
-		ok := false
-		for _, p := range v.prefixes {
-			if strings.HasPrefix(v.s, p) && len(v.s) > len(p) {
-				ok = true
+		if n >= userNAI {
+			if len(s) > 255 {
+				return ErrInvalidLength
 			}
-		}
-		if !ok {
-			return ErrInvalidValue
-		}
-		if v.bit == 0x20 {
-			local, domain, found := strings.Cut(strings.TrimPrefix(v.s, "extid-"), "@")
-			if !found || local == "" || domain == "" || strings.Contains(domain, "@") {
+			if s == "" || !utf8.ValidString(s) {
 				return ErrInvalidValue
 			}
 		}
-		if v.bit == 0x40 && !validUserPEI(v.s) {
-			return ErrInvalidValue
+		var err error
+		switch n {
+		case userIMSI:
+			// TS 23.003 clauses 2.2–2.3 imply 6 to 15 digits.
+			err = identity.ValidateIMSI(s)
+		case userIMEI:
+			if len(s) == 16 {
+				err = identity.ValidateIMEISV(s)
+			} else {
+				err = identity.ValidateIMEI(s)
+			}
+		case userMSISDN:
+			if len(s) == 0 || len(s) > 15 {
+				return ErrInvalidValue
+			}
+			for i := range len(s) {
+				if s[i] < '0' || s[i] > '9' {
+					return ErrInvalidValue
+				}
+			}
+		case userSUPI:
+			if len(s) <= 4 || !strings.HasPrefix(s, "gci-") && !strings.HasPrefix(s, "gli-") {
+				return ErrInvalidValue
+			}
+		case userGPSI:
+			id, ok := strings.CutPrefix(s, "extid-")
+			local, domain, found := strings.Cut(id, "@")
+			if !ok || !found || local == "" || domain == "" || strings.Contains(domain, "@") {
+				return ErrInvalidValue
+			}
+		case userPEI:
+			if !validUserPEI(s) {
+				return ErrInvalidValue
+			}
+		}
+		if err != nil {
+			return fmt.Errorf("%w: %w", ErrInvalidValue, err)
 		}
 	}
 	return nil
@@ -388,9 +277,6 @@ func (f *UserIDFields) validateIdentities() error {
 func validUserPEI(s string) bool {
 	parts := strings.Split(s, "-")
 	n := 6
-	if len(parts) == 0 {
-		return false
-	}
 	switch parts[0] {
 	case "mac":
 		if len(parts) == 8 && parts[7] == "untrusted" {

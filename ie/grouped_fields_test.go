@@ -245,7 +245,7 @@ func TestGroupedFieldsCatalogue(t *testing.T) {
 			// Every short buffer is an error, with no panic.
 			for n := 0; n < len(b); n++ {
 				short := bytes.Repeat([]byte{0xee}, n)
-				if err := f.MarshalTo(short); !errors.Is(err, ie.ErrInvalidLength) {
+				if err := f.MarshalTo(short); !errors.Is(err, io.ErrShortBuffer) {
 					t.Fatal("short buffer", n, err)
 				}
 				if !bytes.Equal(short, bytes.Repeat([]byte{0xee}, n)) {

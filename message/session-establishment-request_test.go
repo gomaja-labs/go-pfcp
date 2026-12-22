@@ -6,11 +6,13 @@ package message_test
 
 import (
 	"net"
+	"net/netip"
 	"testing"
 	"time"
 
 	"github.com/gomaja-labs/go-pfcp/ie"
 	"github.com/gomaja-labs/go-pfcp/message"
+	identity "github.com/gomaja/go-3gpp-identity"
 
 	"github.com/gomaja-labs/go-pfcp/internal/testutil"
 )
@@ -174,7 +176,7 @@ func TestSessionEstablishmentRequest(t *testing.T) {
 				ie.NewFQCSID("127.0.0.1", 2, 1),
 				ie.NewUserPlaneInactivityTimer(10*time.Second),
 				ie.NewUserID(0x0f, "123451234567890", "123451234567890", "123451234567890", "go-pfcp@github.com"),
-				ie.NewTraceInformation("001", "01", "123", []byte{0xde, 0xad, 0xbe, 0xef}, 0xff, []byte{0xde, 0xad, 0xbe, 0xef}, net.ParseIP("127.0.0.1")),
+				ie.NewTraceInformation(identity.PLMN{MCC: "001", MNC: "01"}, [3]byte{'1', '2', '3'}, []byte{0xde, 0xad, 0xbe, 0xef}, 0xff, []byte{0xde, 0xad, 0xbe, 0xef}, netip.MustParseAddr("127.0.0.1")),
 				ie.NewAPNDNN("some.apn.example"),
 				ie.NewCreateMAR(
 					ie.NewMARID(0x1111),
@@ -641,7 +643,7 @@ func TestSessionEstablishmentRequest(t *testing.T) {
 				ie.NewFQCSID("127.0.0.1", 2, 1),
 				ie.NewUserPlaneInactivityTimer(10*time.Second),
 				ie.NewUserID(0x0f, "123451234567890", "123451234567890", "123451234567890", "go-pfcp@github.com"),
-				ie.NewTraceInformation("001", "01", "123", []byte{0xde, 0xad, 0xbe, 0xef}, 0xff, []byte{0xde, 0xad, 0xbe, 0xef}, net.ParseIP("127.0.0.1")),
+				ie.NewTraceInformation(identity.PLMN{MCC: "001", MNC: "01"}, [3]byte{'1', '2', '3'}, []byte{0xde, 0xad, 0xbe, 0xef}, 0xff, []byte{0xde, 0xad, 0xbe, 0xef}, netip.MustParseAddr("127.0.0.1")),
 				ie.NewAPNDNN("some.apn.example"),
 				ie.NewCreateMAR(
 					ie.NewMARID(0x1111),

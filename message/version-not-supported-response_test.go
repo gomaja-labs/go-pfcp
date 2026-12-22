@@ -9,6 +9,7 @@ import (
 	"io"
 	"testing"
 
+	"github.com/gomaja-labs/go-pfcp/ie"
 	"github.com/gomaja-labs/go-pfcp/message"
 
 	"github.com/gomaja-labs/go-pfcp/internal/testutil"
@@ -58,12 +59,19 @@ func TestVersionNotSupportedHeaderOnly(t *testing.T) {
 		if _, err := message.ParseVersionNotSupportedResponse(wire); !errors.Is(err, message.ErrInvalidLength) {
 			t.Fatal(err)
 		}
+		if _, err := message.ParseGeneric(wire); !errors.Is(err, message.ErrInvalidLength) {
+			t.Fatal(err)
+		}
 		if _, err := message.Parse(wire); !errors.Is(err, message.ErrInvalidLength) {
 			t.Fatal(err)
 		}
 		if msgs, err := message.ParseDatagram(wire); !errors.Is(err, message.ErrInvalidLength) || len(msgs) != 0 {
 			t.Fatal(msgs, err)
 		}
+	}
+	generic := message.NewGeneric(message.MsgTypeVersionNotSupportedResponse, 0, 1, ie.NewCause(1))
+	if _, err := generic.Marshal(); !errors.Is(err, message.ErrInvalidLength) {
+		t.Fatal(err)
 	}
 	for _, flag := range []uint8{1, 2, 4} {
 		m.Header.Flags = 0x20 | flag

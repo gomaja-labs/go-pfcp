@@ -3,6 +3,7 @@ package ie_test
 import (
 	"bytes"
 	"errors"
+	"io"
 	"reflect"
 	"testing"
 
@@ -18,7 +19,7 @@ func TestDSCPToPPIMappingInformationCurrent(t *testing.T) {
 			}
 			i := ie.NewDSCPToPPIMappingInformation(v)
 			for j := 0; j < i.MarshalLen(); j++ {
-				if e := i.MarshalTo(make([]byte, j)); !errors.Is(e, ie.ErrInvalidLength) {
+				if e := i.MarshalTo(make([]byte, j)); !errors.Is(e, io.ErrShortBuffer) {
 					t.Fatal("short IE buffer", e)
 				}
 			}

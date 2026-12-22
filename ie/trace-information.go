@@ -5,90 +5,62 @@
 package ie
 
 import (
+	"fmt"
 	"io"
-	"net"
+	"net/netip"
 
-	"github.com/gomaja-labs/go-pfcp/internal/utils"
+	identity "github.com/gomaja/go-3gpp-identity"
 )
 
-// NewTraceInformation creates a new TraceInformation IE.
-func NewTraceInformation(mcc, mnc, id string, events []byte, depth uint8, interfaces []byte, ip net.IP) *IE {
-	fields := NewTraceInformationFields(mcc, mnc, id, events, depth, interfaces, ip)
-
-	b, err := fields.Marshal()
+// NewTraceInformation creates a Trace Information IE for a trace collection entity.
+func NewTraceInformation(plmn identity.PLMN, id [3]byte, events []byte, depth uint8, interfaces []byte, ip netip.Addr) *IE {
+	b, err := NewTraceInformationFields(plmn, id, events, depth, interfaces, ip).Marshal()
 	if err != nil {
 		return newInvalidFieldsIE(TraceInformation, err)
 	}
-
 	return New(TraceInformation, b)
 }
 
-// TraceInformation returns TraceInformation in structured format if the type of IE matches.
+// TraceInformation returns the decoded Trace Information fields.
 func (i *IE) TraceInformation() (*TraceInformationFields, error) {
 	if i == nil {
 		return nil, ErrIENotFound
 	}
-
-	switch i.Type {
-	case TraceInformation:
-		fields, err := ParseTraceInformationFields(i.Payload)
-		if err != nil {
-			return nil, err
-		}
-
-		return fields, nil
-	default:
+	if i.Type != TraceInformation {
 		return nil, &InvalidTypeError{Type: i.Type}
 	}
+	if i.err != nil {
+		return nil, i.err
+	}
+	return ParseTraceInformationFields(i.Payload)
 }
 
-// TraceInformationFields represents a fields contained in TraceInformation IE.
+// TraceInformationFields represents TS 29.244 V20.2.0 clause 8.2.108.
 type TraceInformationFields struct {
-	// MCC is the mobile country code.
-	MCC string
-	// MNC is the mobile network code.
-	MNC string
-	// TraceID is the trace ID.
-	TraceID string
-	// TriggeringEventsLength is the encoded triggering events length in octets.
-	TriggeringEventsLength uint8
-	// TriggeringEvents is the triggering events.
+	// PLMN identifies the network that allocated the trace ID.
+	PLMN identity.PLMN
+	// TraceID holds the three trace identifier octets.
+	TraceID [3]byte
+	// TriggeringEvents identifies the events that trigger tracing.
 	TriggeringEvents []byte
-	// SessionTraceDepth is the session trace depth.
+	// SessionTraceDepth specifies the level of trace detail.
 	SessionTraceDepth uint8
-	// ListOfInterfacesLength is the encoded list of interfaces length in octets.
-	ListOfInterfacesLength uint8
-	// ListOfInterfaces is the list of interfaces.
+	// ListOfInterfaces selects the interfaces to trace.
 	ListOfInterfaces []byte
-	// IPAddressOfTraceCollectionEntityLength is the encoded ipaddress of trace collection entity length in octets.
-	IPAddressOfTraceCollectionEntityLength uint8
-	// IPAddressOfTraceCollectionEntity is the IP address of trace collection entity.
-	IPAddressOfTraceCollectionEntity net.IP
+	// IPAddressOfTraceCollectionEntity identifies the trace collector.
+	IPAddressOfTraceCollectionEntity netip.Addr
 }
 
-// NewTraceInformationFields creates a new NewTraceInformationFields.
-func NewTraceInformationFields(mcc, mnc, id string, events []byte, depth uint8, interfaces []byte, ip net.IP) *TraceInformationFields {
-	f := &TraceInformationFields{
-		MCC: mcc, MNC: mnc, TraceID: id,
-		TriggeringEventsLength: uint8(len(events)),
-		TriggeringEvents:       events,
-		SessionTraceDepth:      depth,
-		ListOfInterfacesLength: uint8(len(interfaces)),
-		ListOfInterfaces:       interfaces,
+// NewTraceInformationFields creates trace fields retaining events and interfaces.
+func NewTraceInformationFields(plmn identity.PLMN, id [3]byte, events []byte, depth uint8, interfaces []byte, ip netip.Addr) *TraceInformationFields {
+	return &TraceInformationFields{
+		PLMN:                             plmn,
+		TraceID:                          id,
+		TriggeringEvents:                 events,
+		SessionTraceDepth:                depth,
+		ListOfInterfaces:                 interfaces,
+		IPAddressOfTraceCollectionEntity: ip,
 	}
-
-	// IPv4
-	v4 := ip.To4()
-	if v4 != nil {
-		f.IPAddressOfTraceCollectionEntityLength = 4
-		f.IPAddressOfTraceCollectionEntity = v4
-		return f
-	}
-
-	// IPv6
-	f.IPAddressOfTraceCollectionEntityLength = 16
-	f.IPAddressOfTraceCollectionEntity = ip
-	return f
 }
 
 // ParseTraceInformationFields parses b into TraceInformationFields.
@@ -101,172 +73,115 @@ func ParseTraceInformationFields(b []byte) (*TraceInformationFields, error) {
 	return f, nil
 }
 
-// UnmarshalBinary parses b into IE.
+// UnmarshalBinary replaces the trace fields on success.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func (f *TraceInformationFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = TraceInformationFields{}
-
-	l := len(b)
-	if l < 6 {
+	if len(b) < 6 {
 		return io.ErrUnexpectedEOF
 	}
-
-	var err error
-	f.MCC, f.MNC, err = utils.DecodePLMN(b[0:3])
+	plmn, err := identity.DecodePLMN(b[:3])
+	if err != nil {
+		return fmt.Errorf("%w: trace PLMN: %w", ErrInvalidValue, err)
+	}
+	offset := 6
+	events, err := takeLength8(b, &offset)
 	if err != nil {
 		return err
 	}
-	// TS 29.244 V20.1.0 clause 8.2.108.
-	f.TraceID = string(b[3:6])
-	offset := 6
-
-	if l <= offset {
+	if offset == len(b) {
 		return io.ErrUnexpectedEOF
 	}
-	f.TriggeringEventsLength = b[offset]
+	depth := b[offset]
 	offset++
-
-	if l < offset+int(f.TriggeringEventsLength) {
+	interfaces, err := takeLength8(b, &offset)
+	if err != nil {
+		return err
+	}
+	if offset == len(b) {
 		return io.ErrUnexpectedEOF
 	}
-	f.TriggeringEvents = append(f.TriggeringEvents[:0], b[offset:offset+int(f.TriggeringEventsLength)]...)
-	offset += int(f.TriggeringEventsLength)
-
-	if l <= offset {
-		return io.ErrUnexpectedEOF
+	if b[offset] != 4 && b[offset] != 16 {
+		return ErrInvalidLength
 	}
-	f.SessionTraceDepth = b[offset]
-	offset++
-
-	if l <= offset {
-		return io.ErrUnexpectedEOF
+	address, err := takeLength8(b, &offset)
+	if err != nil {
+		return err
 	}
-	f.ListOfInterfacesLength = b[offset]
-	offset++
-
-	if l < offset+int(f.ListOfInterfacesLength) {
-		return io.ErrUnexpectedEOF
+	ip, ok := netip.AddrFromSlice(address)
+	if !ok {
+		return ErrInvalidLength
 	}
-	f.ListOfInterfaces = append(f.ListOfInterfaces[:0], b[offset:offset+int(f.ListOfInterfacesLength)]...)
-	offset += int(f.ListOfInterfacesLength)
-
-	if l <= offset {
-		return io.ErrUnexpectedEOF
+	*f = TraceInformationFields{
+		PLMN:                             plmn,
+		TraceID:                          [3]byte(b[3:6]),
+		TriggeringEvents:                 append([]byte(nil), events...),
+		SessionTraceDepth:                depth,
+		ListOfInterfaces:                 append([]byte(nil), interfaces...),
+		IPAddressOfTraceCollectionEntity: ip,
 	}
-	f.IPAddressOfTraceCollectionEntityLength = b[offset]
-	offset++
-
-	if l < offset+int(f.IPAddressOfTraceCollectionEntityLength) {
-		return io.ErrUnexpectedEOF
-	}
-	f.IPAddressOfTraceCollectionEntity = append(f.IPAddressOfTraceCollectionEntity[:0], b[offset:offset+int(f.IPAddressOfTraceCollectionEntityLength)]...)
-
 	return nil
 }
 
-// Marshal returns the serialized bytes of TraceInformationFields.
-func (f *TraceInformationFields) Marshal() ([]byte, error) {
-	if f == nil {
-		return nil, ErrIENotFound
-	}
-
-	b := make([]byte, f.MarshalLen())
-	if err := f.MarshalTo(b); err != nil {
-		return nil, err
-	}
-	return b, nil
-}
-
-// MarshalTo puts the byte sequence in the byte array given as b.
-// TS 29.244 V20.1.0 clause 8.2.108: variable fields use one-octet lengths.
-func (f *TraceInformationFields) MarshalTo(b []byte) error {
+func (f *TraceInformationFields) validate() error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	// TS 29.244 V20.1.0 clause 8.2.108: validate address presence and family.
-	if f.IPAddressOfTraceCollectionEntityLength != 4 && f.IPAddressOfTraceCollectionEntityLength != 16 || f.IPAddressOfTraceCollectionEntityLength == 4 && !ipv4FieldValid(f.IPAddressOfTraceCollectionEntity, true) || f.IPAddressOfTraceCollectionEntityLength == 16 && !ipv6FieldValid(f.IPAddressOfTraceCollectionEntity, true) {
+	if len(f.TriggeringEvents) > 255 || len(f.ListOfInterfaces) > 255 {
+		return ErrInvalidLength
+	}
+	ip := f.IPAddressOfTraceCollectionEntity
+	if !addedAddressValid(ip, ip.BitLen(), true) {
 		return ErrInvalidValue
 	}
-	if f.MarshalLen() > 65535 {
-		return ErrInvalidLength
+	if _, err := identity.NewPLMN(f.PLMN.MCC, f.PLMN.MNC); err != nil {
+		return fmt.Errorf("%w: trace PLMN: %w", ErrInvalidValue, err)
 	}
-	if len(f.TraceID) != 3 || len(f.TriggeringEvents) != int(f.TriggeringEventsLength) || len(f.ListOfInterfaces) != int(f.ListOfInterfacesLength) || len(f.IPAddressOfTraceCollectionEntity) != int(f.IPAddressOfTraceCollectionEntityLength) {
-		return ErrInvalidLength
-	}
-	if len(b) < f.MarshalLen() {
-		return io.ErrUnexpectedEOF
-	}
-
-	l := len(b)
-	if l < 6 {
-		return io.ErrUnexpectedEOF
-	}
-
-	plmn, err := utils.EncodePLMN(f.MCC, f.MNC)
-	if err != nil {
-		return err
-	}
-	copy(b[0:3], plmn)
-	copy(b[3:6], f.TraceID)
-	offset := 6
-
-	if l <= offset {
-		return io.ErrUnexpectedEOF
-	}
-	b[offset] = f.TriggeringEventsLength
-	offset++
-
-	if l < offset+int(f.TriggeringEventsLength) {
-		return io.ErrUnexpectedEOF
-	}
-	copy(b[offset:offset+int(f.TriggeringEventsLength)], f.TriggeringEvents)
-	offset += int(f.TriggeringEventsLength)
-
-	if l <= offset {
-		return io.ErrUnexpectedEOF
-	}
-	b[offset] = f.SessionTraceDepth
-	offset++
-
-	if l <= offset {
-		return io.ErrUnexpectedEOF
-	}
-	b[offset] = f.ListOfInterfacesLength
-	offset++
-
-	if l < offset+int(f.ListOfInterfacesLength) {
-		return io.ErrUnexpectedEOF
-	}
-	copy(b[offset:offset+int(f.ListOfInterfacesLength)], f.ListOfInterfaces)
-	offset += int(f.ListOfInterfacesLength)
-
-	if l <= offset {
-		return io.ErrUnexpectedEOF
-	}
-	b[offset] = f.IPAddressOfTraceCollectionEntityLength
-	offset++
-
-	if l < offset+int(f.IPAddressOfTraceCollectionEntityLength) {
-		return io.ErrUnexpectedEOF
-	}
-	copy(b[offset:offset+int(f.IPAddressOfTraceCollectionEntityLength)], f.IPAddressOfTraceCollectionEntity)
-
 	return nil
 }
 
-// MarshalLen returns field length in integer.
+// Marshal encodes the trace fields.
+func (f *TraceInformationFields) Marshal() ([]byte, error) {
+	if err := f.validate(); err != nil {
+		return nil, err
+	}
+	b := make([]byte, f.MarshalLen())
+	f.writeTo(b)
+	return b, nil
+}
+
+// MarshalTo writes the trace fields to b, deriving the three lengths.
+func (f *TraceInformationFields) MarshalTo(b []byte) error {
+	if err := f.validate(); err != nil {
+		return err
+	}
+	if len(b) < f.MarshalLen() {
+		return io.ErrShortBuffer
+	}
+	f.writeTo(b)
+	return nil
+}
+
+func (f *TraceInformationFields) writeTo(b []byte) {
+	plmn := f.PLMN.Bytes()
+	copy(b[:3], plmn[:])
+	copy(b[3:6], f.TraceID[:])
+	b[6] = byte(len(f.TriggeringEvents))
+	offset := 7 + copy(b[7:], f.TriggeringEvents)
+	b[offset] = f.SessionTraceDepth
+	b[offset+1] = byte(len(f.ListOfInterfaces))
+	offset += 2 + copy(b[offset+2:], f.ListOfInterfaces)
+	ip := f.IPAddressOfTraceCollectionEntity
+	b[offset] = byte(ip.BitLen() / 8)
+	copy(b[offset+1:], ip.AsSlice())
+}
+
+// MarshalLen returns the encoded size including all three length octets.
 func (f *TraceInformationFields) MarshalLen() int {
 	if f == nil {
 		return 0
 	}
-
-	l := 3 + 3 + 1 + 1 + 1 + 1
-	l += int(f.TriggeringEventsLength)
-	l += int(f.ListOfInterfacesLength)
-	l += int(f.IPAddressOfTraceCollectionEntityLength)
-
-	return l
+	return 10 + len(f.TriggeringEvents) + len(f.ListOfInterfaces) + f.IPAddressOfTraceCollectionEntity.BitLen()/8
 }

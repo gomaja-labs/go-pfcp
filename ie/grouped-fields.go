@@ -1,6 +1,6 @@
 package ie
 
-import "fmt"
+import "io"
 
 func groupedChildren(i *IE) ([]*IE, error) {
 	if i.ChildIEs != nil {
@@ -22,20 +22,14 @@ func marshalGroupedFields(parent *IE, b []byte) error {
 	if parent.err != nil {
 		return parent.err
 	}
-	length := parent.MarshalLen() - 4
-	if length > 65535 || len(b) < length {
-		return ErrInvalidLength
+	size, err := parent.checkedSize()
+	if err != nil {
+		return err
 	}
-	offset := 0
-	for _, child := range parent.ChildIEs {
-		if child == nil {
-			continue
-		}
-		if err := child.MarshalTo(b[offset:]); err != nil {
-			return fmt.Errorf("child of IE %d: %w", parent.Type, err)
-		}
-		offset += child.MarshalLen()
+	if len(b) < size-4 {
+		return io.ErrShortBuffer
 	}
+	parent.writeChildren(b)
 	return nil
 }
 

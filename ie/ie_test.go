@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/gomaja-labs/go-pfcp/ie"
+	identity "github.com/gomaja/go-3gpp-identity"
 	"github.com/google/go-cmp/cmp"
 )
 
@@ -1687,9 +1688,13 @@ func ieVectors() []ieVector {
 			ie.NewQueryURRReference(0xffffffff),
 			[]byte{0x00, 0x7d, 0x00, 0x04, 0xff, 0xff, 0xff, 0xff},
 		}, {
-			"AdditionalUsageReportsInformation",
-			ie.NewAdditionalUsageReportsInformation(0x00ff),
-			[]byte{0x00, 0x7e, 0x00, 0x02, 0x80, 0xff},
+			"AdditionalUsageReportsInformation/Count",
+			ie.NewAdditionalUsageReportsCount(0x00ff),
+			[]byte{0x00, 0x7e, 0x00, 0x02, 0x00, 0xff},
+		}, {
+			"AdditionalUsageReportsInformation/Indication",
+			ie.NewAdditionalUsageReportsIndication(),
+			[]byte{0x00, 0x7e, 0x00, 0x02, 0x80, 0x00},
 		}, {
 			"CreateTrafficEndpoint",
 			ie.NewCreateTrafficEndpoint(
@@ -1947,7 +1952,7 @@ func ieVectors() []ieVector {
 			[]byte{0x00, 0x97, 0x00, 0x04, 0xff, 0xff, 0xff, 0xff},
 		}, {
 			"TraceInformation",
-			ie.NewTraceInformation("001", "01", "123", []byte{0xde, 0xad, 0xbe, 0xef}, 0xff, []byte{0xde, 0xad, 0xbe, 0xef}, net.ParseIP("127.0.0.1")),
+			ie.NewTraceInformation(identity.PLMN{MCC: "001", MNC: "01"}, [3]byte{'1', '2', '3'}, []byte{0xde, 0xad, 0xbe, 0xef}, 0xff, []byte{0xde, 0xad, 0xbe, 0xef}, netip.MustParseAddr("127.0.0.1")),
 			[]byte{
 				0x00, 0x98, 0x00, 0x16,
 				0x00, 0xf1, 0x10, 0x31, 0x32, 0x33,

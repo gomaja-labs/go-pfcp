@@ -6,10 +6,12 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"net/netip"
 	"reflect"
 	"testing"
 
 	"github.com/gomaja-labs/go-pfcp/ie"
+	identity "github.com/gomaja/go-3gpp-identity"
 )
 
 func TestMalformedFields(t *testing.T) {
@@ -231,8 +233,8 @@ func TestMACListRoundTrip(t *testing.T) {
 }
 
 func TestTraceInformationRoundTrip(t *testing.T) {
-	for _, ip := range []net.IP{net.ParseIP("192.0.2.1"), net.ParseIP("2001:db8::1")} {
-		want := ie.NewTraceInformationFields("001", "01", "abc", []byte{1, 2}, 3, []byte{4, 5, 6}, ip)
+	for _, ip := range []netip.Addr{netip.MustParseAddr("192.0.2.1"), netip.MustParseAddr("2001:db8::1")} {
+		want := ie.NewTraceInformationFields(identity.PLMN{MCC: "001", MNC: "01"}, [3]byte{'a', 'b', 'c'}, []byte{1, 2}, 3, []byte{4, 5, 6}, ip)
 		b, e := want.Marshal()
 		if e != nil {
 			t.Fatal(e)

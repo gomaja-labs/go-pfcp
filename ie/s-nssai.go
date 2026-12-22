@@ -7,14 +7,17 @@ package ie
 import (
 	"io"
 
-	"github.com/gomaja-labs/go-pfcp/internal/utils"
+	"github.com/gomaja-labs/go-pfcp/internal/wire"
 )
 
 // NewSNSSAI creates a new SNSSAI IE.
 func NewSNSSAI(sst uint8, sd uint32) *IE {
 	i := New(SNSSAI, make([]byte, 4))
 	i.Payload[0] = sst
-	copy(i.Payload[1:4], utils.Uint32To24(sd))
+	// TS 29.244 V20.2.0 clause 8.2.176 limits the SD to 24 bits.
+	if wire.PutUint24(i.Payload[1:], sd) != nil {
+		return newInvalidIE(SNSSAI, ErrInvalidValue)
+	}
 	return i
 }
 
@@ -64,5 +67,5 @@ func (i *IE) SD() (uint32, error) {
 		return 0, err
 	}
 
-	return utils.Uint24To32(v[1:4])
+	return wire.Uint24To32(v[1:4])
 }

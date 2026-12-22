@@ -87,7 +87,7 @@ func assertAddedVector(t *testing.T, i *ie.IE, payload []byte, name string, fixe
 		t.Fatal("wire round trip")
 	}
 	for _, n := range []int{0, 1, 3, i.MarshalLen() - 1} {
-		if !errors.Is(i.MarshalTo(make([]byte, n)), ie.ErrInvalidLength) {
+		if !errors.Is(i.MarshalTo(make([]byte, n)), io.ErrShortBuffer) {
 			t.Fatalf("short buffer %d", n)
 		}
 	}

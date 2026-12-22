@@ -2,9 +2,11 @@ package ie_test
 
 import (
 	"net"
+	"net/netip"
 	"time"
 
 	"github.com/gomaja-labs/go-pfcp/ie"
+	identity "github.com/gomaja/go-3gpp-identity"
 )
 
 // TS 29.244 V20.1.0 clause 8.2 defines the owned leaf value layouts.
@@ -20,7 +22,7 @@ func helperExtendedSemanticValues() []helperSemanticCase {
 		{name: "FQCSIDNodeType", input: ie.NewFQCSID("192.0.2.1", 5, 0x1234), want: uint8(5), minimum: 8},
 		// TS 29.244 V20.1.0 clause 8.2.27.
 		{name: "DownlinkDataServiceInformation", input: ie.NewDownlinkDataServiceInformationFromFields(&ie.DownlinkDataServiceInformationFields{Flags: 7, PagingPolicyIndication: 5, QFI: 9, DLDataPacketsSize: 123}), want: &ie.DownlinkDataServiceInformationFields{Flags: 7, PagingPolicyIndication: 5, QFI: 9, DLDataPacketsSize: 123}, minimum: 5},
-		// TS 29.244 V20.1.0 clause 8.2.7.
+		// TS 29.244 V20.2.0 clause 8.2.7.
 		{name: "GateStatusULDL", input: ie.NewGateStatus(1, 0), want: []any{uint8(1), uint8(0)}, minimum: 1},
 		{name: "ValueAsUint8", input: ie.New(0xffff, []byte{0x12}), want: uint8(0x12), minimum: 1, generic: true},
 		{name: "ValueAsUint16", input: ie.New(0xffff, []byte{0x12, 0x34}), want: uint16(0x1234), minimum: 2, generic: true},
@@ -34,7 +36,7 @@ func helperExtendedSemanticValues() []helperSemanticCase {
 		{name: "CPPFCPEntityIPAddress", input: ie.NewCPPFCPEntityIPAddress(v4, nil), want: &ie.CPPFCPEntityIPAddressFields{Flags: 2, IPv4Address: v4}, minimum: 5},
 		// TS 29.244 V20.1.0 clause 8.2.43.
 		{name: "CSIDs", input: ie.NewFQCSID("192.0.2.1", 5, 0x1234, 0x5678), want: []uint16{0x1234, 0x5678}, minimum: 10},
-		// TS 29.244 V20.1.0 clause 8.2.94.
+		// TS 29.244 V20.2.0 clause 8.2.94.
 		{name: "CTAG", input: ie.NewCTAG(7, 3, 1, 0xabc), want: &ie.CTAGFields{Flags: 7, PCP: 3, DEIFlag: 1, CVID: 0xabc}, minimum: 3},
 		// TS 29.244 V20.1.0 clause 8.2.150.
 		{name: "CumulativeRateRatioMeasurement", input: ie.NewCumulativeRateRatioMeasurement(-123), want: int32(-123), minimum: 4},
@@ -78,7 +80,7 @@ func helperExtendedSemanticValues() []helperSemanticCase {
 		{name: "LinkSpecificMultipathIPAddress", input: ie.NewLinkSpecificMultipathIPAddress(v4, nil, nil, nil), want: &ie.LinkSpecificMultipathIPAddressFields{Flags: 1, UELinkSpecificIPv4AddressFor3GPPAccess: v4}, minimum: 5},
 		// TS 29.244 V20.1.0 clause 8.2.55.
 		{name: "LinkedURRID", input: ie.NewLinkedURRID(0x12345678), want: 0x12345678, minimum: 4},
-		// TS 29.244 V20.1.0 clause 8.2.93.
+		// TS 29.244 V20.2.0 clause 8.2.93.
 		{name: "MACAddress", input: ie.NewMACAddress(mac, nil, nil, nil), want: &ie.MACAddressFields{Flags: 1, SourceMACAddress: mac}, minimum: 7},
 		// TS 29.244 V20.1.0 clause 8.2.103.
 		{name: "MACAddressesDetected", input: ie.NewMACAddressesDetected(nil, nil, mac), want: &ie.MACAddressesDetectedFields{NumberOfMACAddresses: 1, MACAddresses: []net.HardwareAddr{mac}}, minimum: 9},
@@ -143,7 +145,7 @@ func helperExtendedSemanticValues() []helperSemanticCase {
 		{name: "SDFFilter", input: ie.NewSDFFilter("abc", nil, nil, nil, 0), want: &ie.SDFFilterFields{Flags: 1, FDLength: 3, FlowDescription: "abc"}, minimum: 7},
 		// TS 29.244 V20.1.0 clause 8.2.176.
 		{name: "SNSSAI", input: ie.NewSNSSAI(1, 0x234567), want: []byte{1, 0x23, 0x45, 0x67}, minimum: 4},
-		// TS 29.244 V20.1.0 clause 8.2.95.
+		// TS 29.244 V20.2.0 clause 8.2.95.
 		{name: "STAG", input: ie.NewSTAG(7, 3, 1, 0xabc), want: &ie.STAGFields{Flags: 7, PCP: 3, DEIFlag: 1, CVID: 0xabc}, minimum: 3},
 		// TS 29.244 V20.1.0 clause 8.2.33.
 		{name: "SequenceNumber", input: ie.NewSequenceNumber(0x12345678), want: 0x12345678, minimum: 4},
@@ -159,8 +161,8 @@ func helperExtendedSemanticValues() []helperSemanticCase {
 		{name: "SubsequentVolumeThreshold", input: ie.NewSubsequentVolumeThreshold(7, 123, 456, 789), want: &ie.SubsequentVolumeThresholdFields{Flags: 7, TotalVolume: 123, UplinkVolume: 456, DownlinkVolume: 789}, minimum: 25},
 		// TS 29.244 V20.1.0 clause 8.2.81.
 		{name: "TimeQuotaMechanism", input: ie.NewTimeQuotaMechanism(1, 10*time.Second), want: []byte{1, 0, 0, 0, 10}, minimum: 5},
-		// TS 29.244 V20.1.0 clause 8.2.108.
-		{name: "TraceInformation", input: ie.NewTraceInformation("001", "01", "abc", []byte{1}, 2, []byte{3}, v4), want: &ie.TraceInformationFields{MCC: "001", MNC: "01", TraceID: "abc", TriggeringEventsLength: 1, TriggeringEvents: []byte{1}, SessionTraceDepth: 2, ListOfInterfacesLength: 1, ListOfInterfaces: []byte{3}, IPAddressOfTraceCollectionEntityLength: 4, IPAddressOfTraceCollectionEntity: v4}, minimum: 16},
+		// TS 29.244 V20.2.0 clause 8.2.108.
+		{name: "TraceInformation", input: ie.NewTraceInformation(identity.PLMN{MCC: "001", MNC: "01"}, [3]byte{'a', 'b', 'c'}, []byte{1}, 2, []byte{3}, netip.MustParseAddr("192.0.2.1")), want: &ie.TraceInformationFields{PLMN: identity.PLMN{MCC: "001", MNC: "01"}, TraceID: [3]byte{'a', 'b', 'c'}, TriggeringEvents: []byte{1}, SessionTraceDepth: 2, ListOfInterfaces: []byte{3}, IPAddressOfTraceCollectionEntity: netip.MustParseAddr("192.0.2.1")}, minimum: 16},
 		// TS 29.244 V20.1.0 clause 8.2.62.
 		{name: "UEIPAddress", input: ie.NewUEIPAddress(1, "", "2001:db8::1", 0, 0), want: &ie.UEIPAddressFields{Flags: 1, IPv6Address: v6}, minimum: 17},
 		// TS 29.244 V20.1.0 clause 8.2.128.
@@ -173,8 +175,8 @@ func helperExtendedSemanticValues() []helperSemanticCase {
 		{name: "URSEQN", input: ie.NewURSEQN(0x12345678), want: 0x12345678, minimum: 4},
 		// TS 29.244 V20.1.0 clause 8.2.41.
 		{name: "UsageReportTrigger", input: ie.NewUsageReportTrigger(1, 2), want: []byte{1, 2}, minimum: 2},
-		// TS 29.244 V20.1.0 clause 8.2.101.
-		{name: "UserID", input: ie.NewUserID(8, "", "", "", "abc"), want: &ie.UserIDFields{Flags: 8, NAILength: 3, NAI: "abc"}, minimum: 5},
+		// TS 29.244 V20.2.0 clause 8.2.101.
+		{name: "UserID", input: ie.NewUserID(8, "", "", "", "abc"), want: &ie.UserIDFields{Flags: 8, NAI: "abc"}, minimum: 5},
 		// TS 29.244 V20.1.0 clause 8.2.44.
 		{name: "VolumeMeasurement", input: ie.NewVolumeMeasurement(63, 123, 456, 789, 12, 34, 56), want: &ie.VolumeMeasurementFields{Flags: 63, TotalVolume: 123, UplinkVolume: 456, DownlinkVolume: 789, TotalNumberOfPackets: 12, UplinkNumberOfPackets: 34, DownlinkNumberOfPackets: 56}, minimum: 49},
 		// TS 29.244 V20.1.0 clause 8.2.50.

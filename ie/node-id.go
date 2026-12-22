@@ -8,12 +8,11 @@ import (
 	"fmt"
 	"io"
 	"net/netip"
-	"strings"
 
-	"github.com/gomaja-labs/go-pfcp/internal/utils"
+	"github.com/gomaja-labs/go-pfcp/internal/wire"
 )
 
-// Node ID kinds from TS 29.244 V20.1.0 Table 8.2.38-2.
+// Node ID kinds from TS 29.244 V20.2.0 Table 8.2.38-2.
 const (
 	// NodeIDIPv4Address selects the IPv4 address kind.
 	NodeIDIPv4Address uint8 = 0
@@ -37,7 +36,7 @@ type NodeIDValue struct {
 // NewNodeIDAddress creates a Node ID from an IPv4 or IPv6 address.
 // Invalid, zoned or IPv4-mapped IPv6 addresses produce an IE that reports ErrInvalidValue.
 func NewNodeIDAddress(addr netip.Addr) *IE {
-	// TS 29.244 V20.1.0 clause 8.2.38: four or sixteen address octets.
+	// TS 29.244 V20.2.0 clause 8.2.38: four or sixteen address octets.
 	if !addr.IsValid() || addr.Zone() != "" || addr.Is4In6() {
 		return newInvalidIE(NodeID, fmt.Errorf("%w: invalid, zoned or IPv4-mapped Node ID address", ErrInvalidValue))
 	}
@@ -52,11 +51,7 @@ func NewNodeIDAddress(addr netip.Addr) *IE {
 // like addresses. The name must omit the trailing dot; its wire encoding uses
 // DNS labels without a trailing root octet.
 func NewNodeIDFQDN(fqdn string) *IE {
-	// TS 29.244 V20.1.0 clause 8.2.38; RFC 1035 section 3.1.
-	if fqdn == "" || strings.HasSuffix(fqdn, ".") {
-		return newInvalidIE(NodeID, fmt.Errorf("%w: Node ID name must be nonempty and omit the trailing dot", ErrInvalidValue))
-	}
-	encoded := utils.EncodeFQDN(fqdn)
+	encoded := wire.EncodeStrictFQDN(fqdn)
 	if encoded == nil {
 		return newInvalidIE(NodeID, invalidFQDN(fqdn))
 	}
@@ -74,7 +69,7 @@ func (i *IE) NodeID() (NodeIDValue, error) {
 	if len(i.Payload) < 2 {
 		return NodeIDValue{}, io.ErrUnexpectedEOF
 	}
-	// TS 29.244 V20.1.0 clauses 8.1.2/8.2.38: ignore spare bits and
+	// TS 29.244 V20.2.0 clauses 8.1.2/8.2.38: ignore spare bits and
 	// unknown extension octets after a known address.
 	kind := i.Payload[0] & 0x0f
 	switch kind {
@@ -89,18 +84,9 @@ func (i *IE) NodeID() (NodeIDValue, error) {
 		}
 		return NodeIDValue{Type: kind, Address: netip.AddrFrom16([16]byte(i.Payload[1:17]))}, nil
 	case NodeIDFQDN:
-		// TS 29.244 V20.1.0 clause 8.2.38 excludes a trailing DNS root
-		// label. Inspect label boundaries; a zero inside a label is data.
-		for offset := 1; offset < len(i.Payload); {
-			length := int(i.Payload[offset])
-			if length == 0 {
-				return NodeIDValue{}, ErrMalformed
-			}
-			offset += 1 + length
-		}
-		name, err := decodeFQDNValue(i.Payload[1:])
-		if err != nil {
-			return NodeIDValue{}, err
+		name := wire.DecodeStrictFQDN(i.Payload[1:])
+		if name == "" {
+			return NodeIDValue{}, ErrMalformed
 		}
 		return NodeIDValue{Type: kind, FQDN: name}, nil
 	default:

@@ -21,15 +21,15 @@ func TestNFInstanceIDShortInput(t *testing.T) {
 	}
 }
 
-func TestUserIDEvenDigits(t *testing.T) {
-	for _, digits := range []string{"12", "123456", "1234567"} {
-		i := ie.NewUserID(7, digits, digits, digits, "")
+func TestUserIDDigitParity(t *testing.T) {
+	for _, v := range [][3]string{{"123456", "123456789012340", "12"}, {"1234567", "1234567890123456", "123"}} {
+		i := ie.NewUserID(7, v[0], v[1], v[2], "")
 		got, err := i.UserID()
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got.IMSI != digits || got.IMEI != digits || got.MSISDN != digits {
-			t.Error("lost subscriber identity digit")
+		if got.IMSI != v[0] || got.IMEI != v[1] || got.MSISDN != v[2] {
+			t.Error("lost identity digits")
 		}
 	}
 }

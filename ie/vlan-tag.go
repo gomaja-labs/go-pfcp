@@ -1,0 +1,42 @@
+package ie
+
+import "io"
+
+// TS 29.244 V20.2.0 clauses 8.2.94 and 8.2.95 use the same layout for
+// both tags. The high VID nibble shares octet 6 with DEI and PCP.
+func decodeVLANTag(b []byte) (CTAGFields, error) {
+	var v CTAGFields
+	if len(b) < 3 {
+		return v, io.ErrUnexpectedEOF
+	}
+	v.Flags = b[0] & 7
+	if v.Flags == 0 {
+		return v, ErrInvalidValue
+	}
+	if v.HasPCP() {
+		v.PCP = b[1] & 7
+	}
+	if v.HasDEI() {
+		v.DEIFlag = b[1] >> 3 & 1
+	}
+	if v.HasVID() {
+		v.CVID = uint16(b[1]&0xf0)<<4 | uint16(b[2])
+	}
+	return v, nil
+}
+
+func marshalVLANTag(b []byte, v CTAGFields) error {
+	if v.Flags == 0 || v.Flags > 7 || v.PCP > 7 || v.DEIFlag > 1 || v.CVID > 4095 {
+		return ErrInvalidValue
+	}
+	if !v.HasPCP() && v.PCP != 0 || !v.HasDEI() && v.DEIFlag != 0 || !v.HasVID() && v.CVID != 0 {
+		return ErrInvalidValue
+	}
+	if len(b) < 3 {
+		return io.ErrShortBuffer
+	}
+	b[0] = v.Flags
+	b[1] = byte(v.CVID>>8)<<4 | v.DEIFlag<<3 | v.PCP
+	b[2] = byte(v.CVID)
+	return nil
+}

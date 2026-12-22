@@ -3,6 +3,7 @@ package ie_test
 import (
 	"bytes"
 	"errors"
+	"io"
 	"net/netip"
 	"testing"
 
@@ -14,7 +15,7 @@ func TestLNSAddressCurrent(t *testing.T) {
 		a := netip.MustParseAddr(s)
 		i := ie.NewLNSAddress(a)
 		for n := 0; n < i.MarshalLen(); n++ {
-			if e := i.MarshalTo(make([]byte, n)); !errors.Is(e, ie.ErrInvalidLength) {
+			if e := i.MarshalTo(make([]byte, n)); !errors.Is(e, io.ErrShortBuffer) {
 				t.Fatal("short IE buffer", e)
 			}
 		}

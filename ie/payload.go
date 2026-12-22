@@ -25,3 +25,12 @@ func takeLength16(b []byte, offset *int) ([]byte, error) {
 	}
 	return takePayload(b, offset, int(binary.BigEndian.Uint16(length)))
 }
+
+// takeLength8 reads a one-octet length and its bounded value.
+func takeLength8(b []byte, offset *int) ([]byte, error) {
+	length, err := takePayload(b, offset, 1)
+	if err != nil {
+		return nil, err
+	}
+	return takePayload(b, offset, int(length[0]))
+}

@@ -4,11 +4,6 @@
 
 package ie
 
-import (
-	"encoding/binary"
-	"io"
-)
-
 // NewCTAG creates a new CTAG IE.
 func NewCTAG(flags, pcp, deiFlag uint8, cvid uint16) *IE {
 	fields := NewCTAGFields(flags, pcp, deiFlag, cvid)
@@ -41,11 +36,17 @@ func (i *IE) CTAG() (*CTAGFields, error) {
 		if err != nil {
 			return nil, err
 		}
+		if len(x.CTAG) == 0 {
+			return nil, ErrIENotFound
+		}
 		return ParseCTAGFields(x.CTAG)
 	case MACAddressesRemoved:
 		x, err := i.MACAddressesRemoved()
 		if err != nil {
 			return nil, err
+		}
+		if len(x.CTAG) == 0 {
+			return nil, ErrIENotFound
 		}
 		return ParseCTAGFields(x.CTAG)
 	default:
@@ -53,7 +54,7 @@ func (i *IE) CTAG() (*CTAGFields, error) {
 	}
 }
 
-// CTAGFields represents a fields contained in CTAG IE.
+// CTAGFields represents the fields of the CTAG IE.
 type CTAGFields struct {
 	// Flags contains the presence and option bits.
 	Flags uint8
@@ -65,7 +66,7 @@ type CTAGFields struct {
 	CVID uint16
 }
 
-// NewCTAGFields creates a new NewCTAGFields.
+// NewCTAGFields creates the fields of a CTAG IE.
 func NewCTAGFields(flags, pcp, deiFlag uint8, cvid uint16) *CTAGFields {
 	return &CTAGFields{
 		Flags:   flags,
@@ -139,35 +140,17 @@ func ParseCTAGFields(b []byte) (*CTAGFields, error) {
 	return f, nil
 }
 
-// UnmarshalBinary parses b into IE.
+// UnmarshalBinary decodes a CTAG value, ignoring unselected fields.
 // Decoding may borrow b; keep b unchanged while the result is in use.
 func (f *CTAGFields) UnmarshalBinary(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	*f = CTAGFields{}
-
-	l := len(b)
-	if l < 3 {
-		return io.ErrUnexpectedEOF
+	v, err := decodeVLANTag(b)
+	if err != nil {
+		return err
 	}
-
-	f.Flags = b[0]
-	offset := 1
-
-	if f.HasPCP() {
-		f.PCP = b[offset] & 0x07
-	}
-
-	if f.HasDEI() {
-		f.DEIFlag = (b[offset] >> 3) & 0x01
-	}
-
-	if f.HasVID() {
-		// TS 29.244 V20.1.0 clause 8.2.94: VID straddles the flag nibble.
-		f.CVID = uint16(b[offset]&0xf0)<<4 | uint16(b[offset+1])
-	}
-
+	*f = v
 	return nil
 }
 
@@ -184,28 +167,12 @@ func (f *CTAGFields) Marshal() ([]byte, error) {
 	return b, nil
 }
 
-// MarshalTo puts the byte sequence in the byte array given as b.
+// MarshalTo writes the three-octet CTAG value to b.
 func (f *CTAGFields) MarshalTo(b []byte) error {
 	if f == nil {
 		return ErrIENotFound
 	}
-	if f.MarshalLen() > 65535 {
-		return ErrInvalidLength
-	}
-	if len(b) < f.MarshalLen() {
-		return io.ErrUnexpectedEOF
-	}
-
-	l := len(b)
-	if l < 1 {
-		return io.ErrUnexpectedEOF
-	}
-
-	b[0] = f.Flags
-	offset := 1
-
-	binary.BigEndian.PutUint16(b[offset:offset+2], ((f.CVID<<4)&0xf000|f.CVID&0xff)|(uint16(f.DEIFlag<<3|f.PCP)<<8))
-	return nil
+	return marshalVLANTag(b, *f)
 }
 
 // MarshalLen returns field length in integer.

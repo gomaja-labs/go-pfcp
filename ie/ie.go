@@ -10,9 +10,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"time"
 
-	"github.com/gomaja-labs/go-pfcp/internal/utils"
+	"github.com/gomaja-labs/go-pfcp/internal/wire"
 )
 
 // IEType is the sixteen-bit PFCP Information Element type code.
@@ -90,8 +91,8 @@ func (i *IE) Equal(o *IE) bool {
 
 // New creates an IE retaining data without copying it. For a vendor type
 // (high bit set), encoding includes the struct's EnterpriseID, initially zero.
-// New retains raw values without semantic validation; prefer the vendor-specific
-// constructors to validate their arguments (TS 29.244 V20.1.0 clause 8.1.1).
+// New retains raw values without semantic validation. Encoding checks the
+// current vendor EnterpriseID (TS 29.244 V20.2.0 clause 8.1.1).
 func New(itype IEType, data []byte) *IE {
 	i := &IE{
 		Type:    itype,
@@ -102,7 +103,7 @@ func New(itype IEType, data []byte) *IE {
 }
 
 // NewVendorSpecificIE creates a vendor-specific IE. The type must have its
-// high bit set, and eid must not be 10415 (TS 29.244 V20.1.0 clause 8.1.1).
+// high bit set, and eid must not be 10415 (TS 29.244 V20.2.0 clause 8.1.1).
 // An invalid argument creates an IE whose encoding reports ErrInvalidValue.
 func NewVendorSpecificIE(itype IEType, eid uint16, data []byte) *IE {
 	if err := validateVendorType(itype, eid); err != nil {
@@ -125,7 +126,7 @@ func NewGroupedIE(itype IEType, ies ...*IE) *IE {
 
 // NewVendorSpecificGroupedIE creates a vendor-specific grouped IE. The type
 // must have its high bit set and eid must not be 10415; otherwise encoding
-// reports ErrInvalidValue (TS 29.244 V20.1.0 clause 8.1.1).
+// reports ErrInvalidValue (TS 29.244 V20.2.0 clause 8.1.1).
 func NewVendorSpecificGroupedIE(itype IEType, eid uint16, ies ...*IE) *IE {
 	if err := validateVendorType(itype, eid); err != nil {
 		return newInvalidIE(itype, err)
@@ -346,8 +347,8 @@ func Parse(b []byte) (*IE, error) {
 	return i, nil
 }
 
-// maxGroupedDepth bounds how many grouped IEs may enclose an IE the decoder
-// follows. TS 29.244 V20.1.0 nests grouped IEs at most four levels below a
+// maxGroupedDepth bounds the grouped levels in both encoding and decoding.
+// TS 29.244 V20.2.0 nests grouped IEs at most four levels below a
 // message (clause 7 tables, e.g. Create PDR > PDI > Ethernet Packet Filter),
 // so deeper input is not a PFCP structure; without a bound one 64 KiB
 // datagram could force thousands of decoding levels.
@@ -400,7 +401,7 @@ func decodeIEs(b []byte, depth int) ([]*IE, error) {
 // decodeIE decodes the IE at the start of b and returns it with the number of
 // octets it occupies, so that a caller advances by the declared length rather
 // than by re-measuring the decoded IE.
-// TS 29.244 V20.1.0 clause 8.1.1: Length excludes the four-octet header,
+// TS 29.244 V20.2.0 clause 8.1.1: Length excludes the four-octet header,
 // but includes the Enterprise ID of a vendor-specific IE.
 func decodeIE(b []byte, depth int, opaqueOnError bool) (*IE, int, error) {
 	// TS 29.244 V20.1.0 clause 7.6.7: truncated IE framing is invalid length.
@@ -469,89 +470,129 @@ func (i *IE) UnmarshalBinary(b []byte) error {
 	return nil
 }
 
-// Marshal returns the byte sequence generated from an IE instance.
+// Marshal returns the complete IE encoding.
 func (i *IE) Marshal() ([]byte, error) {
-	if i == nil {
-		return nil, ErrIENotFound
-	}
-	length := i.MarshalLen()
-	if length-4 > 65535 {
-		return nil, ErrInvalidLength
-	}
-	b := make([]byte, length)
-	if err := i.MarshalTo(b); err != nil {
+	length, err := i.checkedSize()
+	if err != nil {
 		return nil, err
 	}
+	b := make([]byte, length)
+	i.writeIE(b)
 	return b, nil
 }
 
-// MarshalTo writes an IE to b. It returns ErrInvalidLength for a value exceeding
-// the 16-bit Length field or for a buffer shorter than MarshalLen(). A child
-// encoding error can leave a partial encoding in b; discard b on any error.
+// MarshalTo returns ErrInvalidLength for an unrepresentable length and
+// io.ErrShortBuffer for a short destination. Errors leave b unchanged.
 func (i *IE) MarshalTo(b []byte) error {
-	if i == nil {
-		return ErrIENotFound
+	length, err := i.checkedSize()
+	if err != nil {
+		return err
 	}
-	if i.err != nil {
-		return &EncodeError{Type: i.Type, Err: i.err}
+	if len(b) < length {
+		return io.ErrShortBuffer
 	}
-	length := i.MarshalLen()
-	if length-4 > 65535 || len(b) < length {
-		return ErrInvalidLength
-	}
-	binary.BigEndian.PutUint16(b[:2], uint16(i.Type))
-	binary.BigEndian.PutUint16(b[2:4], uint16(length-4))
-	offset := 4
-	if i.IsVendorSpecific() {
-		binary.BigEndian.PutUint16(b[4:6], i.EnterpriseID)
-		offset = 6
-	}
-	if i.ChildIEs != nil {
-		for _, child := range i.ChildIEs {
-			if child == nil {
-				continue
-			}
-			if err := child.MarshalTo(b[offset:]); err != nil {
-				return fmt.Errorf("child of IE %d: %w", i.Type, err)
-			}
-			offset += child.MarshalLen()
-		}
-	} else {
-		copy(b[offset:length], i.Payload)
-	}
+	i.writeIE(b)
 	return nil
 }
 
-// MarshalLen returns the encoded length, including the IE header, or zero for nil.
+// MarshalLen returns the encoded length, zero for nil, or just the four-octet
+// header size for an invalid IE. Marshal and MarshalTo report the error.
 func (i *IE) MarshalLen() int {
 	if i == nil {
 		return 0
 	}
-	length := 4
-	if i.IsVendorSpecific() {
-		length += 2
+	n, err := i.checkedSize()
+	if err != nil {
+		return 4
 	}
-	if i.ChildIEs != nil {
-		for _, child := range i.ChildIEs {
-			length += child.MarshalLen()
-		}
-	} else {
-		length += len(i.Payload)
-	}
-	return length
+	return n
 }
 
-// IsVendorSpecific reports whether an IE is vendor-specific or defined by 3gpp.
-func (i *IE) IsVendorSpecific() bool {
-	if i == nil {
-		return false
-	}
+// checkedSize validates the entire graph before allocation or emission.
+// Only ancestors are tracked, so siblings can share subtrees.
+func (i *IE) checkedSize() (int, error) {
+	return i.sizeAt(make([]*IE, 0, maxGroupedDepth))
+}
 
-	// Spef: TS 29.244 8.1.1 Information Element Format
-	// If the Bit 8 of Octet 1 is not set, this indicates that the IE is defined by 3GPP
-	// and the EnterpriseID is absent. If Bit 8 of Octet 1 is set, this indicates that the
-	// IE is defined by a vendor and the Enterprise ID is present identified by the Enterprise ID.
-	return i.Type&0x8000 != 0
+func (i *IE) sizeAt(path []*IE) (int, error) {
+	if i == nil {
+		return 0, ErrIENotFound
+	}
+	if i.err != nil {
+		return 0, &EncodeError{Type: i.Type, Err: i.err}
+	}
+	// TS 29.244 V20.2.0 clause 8.1.1 includes Enterprise ID in Length.
+	length := 0
+	if i.IsVendorSpecific() {
+		if err := validateVendorType(i.Type, i.EnterpriseID); err != nil {
+			return 0, &EncodeError{Type: i.Type, Err: err}
+		}
+		length = 2
+	}
+	if i.ChildIEs == nil {
+		if len(path) >= maxGroupedDepth && i.IsGrouped() {
+			return 0, &EncodeError{Type: i.Type, Err: ErrNestingTooDeep}
+		}
+		if len(i.Payload) > 65535-length {
+			return 0, ErrInvalidLength
+		}
+		return 4 + length + len(i.Payload), nil
+	}
+	if slices.Contains(path, i) {
+		return 0, &EncodeError{Type: i.Type, Err: fmt.Errorf("%w: cyclic grouped IE", ErrInvalidValue)}
+	}
+	if len(path) >= maxGroupedDepth {
+		return 0, &EncodeError{Type: i.Type, Err: ErrNestingTooDeep}
+	}
+	path = append(path, i)
+	for _, child := range i.ChildIEs {
+		if child == nil {
+			continue
+		}
+		n, err := child.sizeAt(path)
+		if err != nil {
+			return 0, fmt.Errorf("child of IE %d: %w", i.Type, err)
+		}
+		length += n
+		if length > 65535 {
+			return 0, ErrInvalidLength
+		}
+	}
+	return 4 + length, nil
+}
+
+// writeIE follows a successful checkedSize pass. Fill Length on return so
+// nested groups need no further sizing walks.
+func (i *IE) writeIE(b []byte) int {
+	binary.BigEndian.PutUint16(b, uint16(i.Type))
+	offset := 4
+	if i.IsVendorSpecific() {
+		binary.BigEndian.PutUint16(b[4:], i.EnterpriseID)
+		offset += 2
+	}
+	if i.ChildIEs == nil {
+		offset += copy(b[offset:], i.Payload)
+	} else {
+		offset += i.writeChildren(b[offset:])
+	}
+	binary.BigEndian.PutUint16(b[2:4], uint16(offset-4))
+	return offset
+}
+
+func (i *IE) writeChildren(b []byte) int {
+	offset := 0
+	for _, child := range i.ChildIEs {
+		if child != nil {
+			offset += child.writeIE(b[offset:])
+		}
+	}
+	return offset
+}
+
+// IsVendorSpecific reports whether the high bit selects a vendor IE
+// (TS 29.244 V20.2.0 clause 8.1.1).
+func (i *IE) IsVendorSpecific() bool {
+	return i != nil && i.Type&0x8000 != 0
 }
 
 func newUint8ValIE(t IEType, v uint8) *IE {
@@ -581,7 +622,7 @@ func newStringIE(t IEType, v string) *IE {
 }
 
 func newFQDNIE(t IEType, v string) *IE {
-	encoded := utils.EncodeFQDN(v)
+	encoded := wire.EncodeFQDN(v)
 	if encoded == nil {
 		return newInvalidIE(t, invalidFQDN(v))
 	}
@@ -620,7 +661,7 @@ func new3GPPTimestampIE(typ IEType, ts time.Time) *IE {
 }
 
 func decodeFQDNValue(payload []byte) (string, error) {
-	name := utils.DecodeFQDN(payload)
+	name := wire.DecodeFQDN(payload)
 	if name == "" && (len(payload) != 1 || payload[0] != 0) {
 		return "", ErrMalformed
 	}
@@ -636,7 +677,7 @@ func (i *IE) payloadAtLeast(length int) ([]byte, error) {
 	return i.Payload, nil
 }
 
-// validateVendorType follows TS 29.244 V20.1.0 clause 8.1.1.
+// validateVendorType follows TS 29.244 V20.2.0 clause 8.1.1.
 func validateVendorType(typ IEType, eid uint16) error {
 	if typ&0x8000 == 0 || eid == 10415 {
 		return fmt.Errorf("%w: vendor IE requires a high-bit type and an Enterprise ID other than 10415", ErrInvalidValue)
