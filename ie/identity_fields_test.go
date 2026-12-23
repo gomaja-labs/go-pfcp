@@ -121,10 +121,10 @@ func TestUserIDMalformedWire(t *testing.T) {
 	original := ie.UserIDFields{Flags: 8, NAI: "unchanged"}
 	f := original
 	for _, b := range [][]byte{
-		{0}, {0x80}, {1, 0}, {2, 0}, {4, 0}, {8, 0}, {16, 0}, {32, 0}, {64, 0}, {8, 1, 0xff},
+		{0}, {0x80}, {8, 0}, {16, 0}, {32, 0}, {64, 0}, {8, 1, 0xff},
 		{1, 3, 0x21, 0x43, 0xf5}, {1, 8, 0, 0, 0, 0, 0, 0, 0, 0},
 		{2, 7, 0, 0, 0, 0, 0, 0, 0}, {2, 9, 0, 0, 0, 0, 0, 0, 0, 0, 0xff},
-		{4, 8, 0, 0, 0, 0, 0, 0, 0, 0}, {4, 1, 0xff}, {4, 2, 0xf1, 0xff}, {4, 2, 0x21, 0xff},
+		{4, 8, 0, 0, 0, 0, 0, 0, 0, 0},
 		{1, 4, 0x21, 0x43, 0x65, 0xff}, {1, 3, 0x21, 0x43, 0xa5}, {2, 8, 0, 0, 0, 0, 0, 0, 0, 0x1b},
 		{4, 1, 0xfa}, {4, 1, 0xfb}, {4, 1, 0xfc}, {4, 1, 0xfd}, {4, 1, 0xfe},
 	} {
@@ -132,8 +132,17 @@ func TestUserIDMalformedWire(t *testing.T) {
 			t.Fatalf("%x: %v %v", b, f, err)
 		}
 	}
-	for _, b := range [][]byte{{4, 1, 0x1f}, {4, 2, 0xf1, 0x32}, {1, 3, 0x21, 0xf3, 0x65}} {
-		if err := f.UnmarshalBinary(b); !errors.Is(err, tbcd.ErrMisplacedFiller) || f != original {
+	// Empty fields and trailing filler octets return the bare PFCP sentinel.
+	for _, b := range [][]byte{
+		{1, 0}, {2, 0}, {4, 0}, {4, 1, 0xff}, {4, 2, 0xf1, 0xff}, {4, 2, 0x21, 0xff},
+	} {
+		err := f.UnmarshalBinary(b)
+		if !errors.Is(err, ie.ErrInvalidValue) || errors.Unwrap(err) != nil || errors.Is(err, tbcd.ErrFillerOctet) || f != original {
+			t.Fatalf("%x: %v %v", b, f, err)
+		}
+	}
+	for _, b := range [][]byte{{4, 1, 0x1f}, {4, 2, 0xf1, 0x32}, {4, 3, 0xff, 0x21, 0xff}, {1, 3, 0x21, 0xf3, 0x65}} {
+		if err := f.UnmarshalBinary(b); !errors.Is(err, ie.ErrInvalidValue) || !errors.Is(err, tbcd.ErrMisplacedFiller) || f != original {
 			t.Fatal(b, err)
 		}
 	}
