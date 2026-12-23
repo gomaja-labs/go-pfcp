@@ -127,14 +127,15 @@ func (f *UserIDFields) UnmarshalBinary(b []byte) error {
 	return nil
 }
 
-// A PFCP identity permits only one high-nibble filler, even if a general
-// TBCD decoder accepts multiple terminal fillers.
+// TS 29.244 §8.2.101 refers to TS 29.274 §§8.3, 8.10 and 8.11.
+// Decode first to preserve the cause of misplaced fillers. Empty and
+// padded identities return ErrInvalidValue directly.
 func decodeUserDigits(raw []byte) (string, error) {
 	digits, err := tbcd.Decode(raw)
 	if err != nil {
 		return "", invalidIdentity("invalid user identity", err)
 	}
-	if len(raw) == 0 || len(raw) != (len(digits)+1)/2 {
+	if len(raw) == 0 || tbcd.ValidateCanonical(raw) != nil {
 		return "", ErrInvalidValue
 	}
 	return digits, nil
