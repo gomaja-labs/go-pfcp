@@ -206,11 +206,7 @@ func (f *VolumeMeasurementFields) Marshal() ([]byte, error) {
 		return nil, ErrIENotFound
 	}
 
-	b := make([]byte, f.MarshalLen())
-	if err := f.MarshalTo(b); err != nil {
-		return nil, err
-	}
-	return b, nil
+	return marshalSelected(f.Flags, f.TotalVolume, f.UplinkVolume, f.DownlinkVolume, f.TotalNumberOfPackets, f.UplinkNumberOfPackets, f.DownlinkNumberOfPackets)
 }
 
 // MarshalTo writes the encoded fields to b.

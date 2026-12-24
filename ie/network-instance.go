@@ -21,46 +21,38 @@ func NewNetworkInstanceFQDN(fqdn string) *IE {
 
 // NetworkInstance returns the unchanged octet string.
 func (i *IE) NetworkInstance() (string, error) {
-	if i == nil {
-		return "", ErrIENotFound
-	}
-	if i.Type != NetworkInstance {
-		return "", &InvalidTypeError{Type: i.Type}
-	}
-	b, err := i.payloadAtLeast(1)
+	b, err := i.networkInstancePayload()
 	return string(b), err
 }
 
-// NetworkInstanceFQDN returns NetworkInstance as a decoded domain name.
-// This is for the case that NetworkInstance is encoded as a FQDN.
-func (i *IE) NetworkInstanceFQDN() (string, error) {
+func (i *IE) networkInstancePayload() ([]byte, error) {
 	if i == nil {
-		return "", ErrIENotFound
+		return nil, ErrIENotFound
 	}
-
-	// for checking the type
-	value, err := i.NetworkInstance()
-	if err != nil {
-		return "", err
+	if i.Type != NetworkInstance {
+		return nil, &InvalidTypeError{Type: i.Type}
 	}
-
-	return decodeFQDNValue([]byte(value))
+	return i.payloadAtLeast(1)
 }
 
-// NetworkInstanceHeuristic assumes that the payload is encoded in Name Syntax
-// and returns the decoded string if it looks meaningful. Otherwise returns a
-// string just converted from []byte.
-func (i *IE) NetworkInstanceHeuristic() (string, error) {
-	if i == nil {
-		return "", ErrIENotFound
-	}
-
-	value, err := i.NetworkInstance()
+// NetworkInstanceFQDN decodes a Network Instance encoded as a domain name.
+func (i *IE) NetworkInstanceFQDN() (string, error) {
+	b, err := i.networkInstancePayload()
 	if err != nil {
 		return "", err
 	}
-	if name := wire.DecodeFQDN([]byte(value)); name != "" {
+	return decodeFQDNValue(b)
+}
+
+// NetworkInstanceHeuristic decodes a domain name when possible and otherwise
+// returns the original octet string (TS 29.244 §8.2.4).
+func (i *IE) NetworkInstanceHeuristic() (string, error) {
+	b, err := i.networkInstancePayload()
+	if err != nil {
+		return "", err
+	}
+	if name := wire.DecodeFQDN(b); name != "" {
 		return name, nil
 	}
-	return value, nil
+	return string(b), nil
 }

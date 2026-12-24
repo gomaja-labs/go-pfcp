@@ -27,7 +27,7 @@ func EncodeFQDN(fqdn string) []byte {
 		return nil
 	}
 	b := make([]byte, 0, len(fqdn)+1)
-	for _, label := range strings.Split(fqdn, ".") {
+	for label := range strings.SplitSeq(fqdn, ".") {
 		if len(label) == 0 || len(label) > 63 {
 			return nil
 		}
@@ -47,10 +47,11 @@ func DecodeFQDN(b []byte) string { return decodeFQDN(b, true) }
 func DecodeStrictFQDN(b []byte) string { return decodeFQDN(b, false) }
 
 func decodeFQDN(b []byte, allowRoot bool) string {
-	if len(b) > 255 {
+	if len(b) == 0 || len(b) > 255 {
 		return ""
 	}
-	var labels []string
+	var name strings.Builder
+	name.Grow(len(b) - 1)
 	for offset := 0; offset < len(b); {
 		length := int(b[offset])
 		offset++
@@ -58,7 +59,7 @@ func decodeFQDN(b []byte, allowRoot bool) string {
 			if !allowRoot || offset != len(b) {
 				return ""
 			}
-			return strings.Join(labels, ".")
+			return name.String()
 		}
 		if length > 63 || length > len(b)-offset {
 			return ""
@@ -68,11 +69,14 @@ func decodeFQDN(b []byte, allowRoot bool) string {
 		if bytes.IndexByte(label, '.') >= 0 {
 			return ""
 		}
-		labels = append(labels, string(label))
+		if name.Len() != 0 {
+			name.WriteByte('.')
+		}
+		name.Write(label)
 		offset += length
 	}
 	if len(b) > 254 {
 		return ""
 	}
-	return strings.Join(labels, ".")
+	return name.String()
 }

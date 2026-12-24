@@ -5,7 +5,6 @@
 package ie
 
 import (
-	"bytes"
 	"encoding/binary"
 	"io"
 	"net"
@@ -152,7 +151,11 @@ func ParseFTEIDFields(b []byte) (*FTEIDFields, error) {
 // UnmarshalBinary replaces the fields only after successful decoding.
 // The decoded fields retain no references to b.
 func (f *FTEIDFields) UnmarshalBinary(b []byte) error {
-	return f.unmarshalBorrowed(bytes.Clone(b))
+	if err := f.unmarshalBorrowed(b); err != nil {
+		return err
+	}
+	f.IPv4Address, f.IPv6Address = ownAddresses(f.IPv4Address, f.IPv6Address)
+	return nil
 }
 
 func (f *FTEIDFields) unmarshalBorrowed(b []byte) error {
@@ -236,23 +239,11 @@ func (f *FTEIDFields) MarshalTo(b []byte) error {
 	if !f.validFlags() {
 		return ErrInvalidValue
 	}
-	// With CH clear each flagged address is mandatory.
-	if !f.HasCh() && (f.HasIPv4() && f.IPv4Address.To4() == nil || f.HasIPv6() && (f.IPv6Address.To16() == nil || f.IPv6Address.To4() != nil)) {
-		return ErrInvalidValue
-	}
 	// TS 29.244 V20.2.0 clause 8.2.3: validate address presence and family.
 	if f.HasCh() && f.TEID != 0 || !f.HasChID() && f.ChooseID != 0 || !ipv4FieldValid(f.IPv4Address, !f.HasCh() && f.HasIPv4()) || !ipv6FieldValid(f.IPv6Address, !f.HasCh() && f.HasIPv6()) {
 		return ErrInvalidValue
 	}
-	if f.MarshalLen() > 65535 {
-		return ErrInvalidLength
-	}
 	if len(b) < f.MarshalLen() {
-		return io.ErrShortBuffer
-	}
-
-	l := len(b)
-	if l < 1 {
 		return io.ErrShortBuffer
 	}
 
@@ -261,31 +252,19 @@ func (f *FTEIDFields) MarshalTo(b []byte) error {
 
 	if f.HasCh() {
 		if f.HasChID() {
-			if l < offset+1 {
-				return io.ErrShortBuffer
-			}
 			b[offset] = f.ChooseID
 		}
 		return nil
 	}
 
-	if l < offset+4 {
-		return io.ErrShortBuffer
-	}
 	binary.BigEndian.PutUint32(b[offset:offset+4], f.TEID)
 	offset += 4
 
-	if f.HasIPv4() && f.IPv4Address != nil {
-		if l < offset+4 {
-			return io.ErrShortBuffer
-		}
+	if f.HasIPv4() {
 		copy(b[offset:offset+4], f.IPv4Address.To4())
 		offset += 4
 	}
-	if f.HasIPv6() && f.IPv6Address != nil {
-		if l < offset+16 {
-			return io.ErrShortBuffer
-		}
+	if f.HasIPv6() {
 		copy(b[offset:offset+16], f.IPv6Address.To16())
 	}
 

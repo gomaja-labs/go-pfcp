@@ -143,11 +143,7 @@ func (f *PacketDelayThresholdsFields) Marshal() ([]byte, error) {
 		return nil, ErrIENotFound
 	}
 
-	b := make([]byte, f.MarshalLen())
-	if err := f.MarshalTo(b); err != nil {
-		return nil, err
-	}
-	return b, nil
+	return marshalSelected(f.Flags, f.DownlinkPacketDelayThresholds, f.UplinkPacketDelayThresholds, f.RoundTripPacketDelayThresholds)
 }
 
 // MarshalTo writes the encoded fields to b.

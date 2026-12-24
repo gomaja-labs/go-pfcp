@@ -183,31 +183,36 @@ func (h *Header) validateFrameFields(n int, received bool) error {
 
 // Marshal returns the complete header and payload encoding with FO cleared.
 func (h *Header) Marshal() ([]byte, error) {
-	if err := h.validateFrame(h.MarshalLen(), false); err != nil {
+	n := h.MarshalLen()
+	if err := h.validateFrame(n, false); err != nil {
 		return nil, err
 	}
-	b := make([]byte, h.MarshalLen())
-	if err := h.MarshalTo(b); err != nil {
-		return nil, err
-	}
+	b := make([]byte, n)
+	h.writeFramePayload(b)
 	return b, nil
 }
 
 // MarshalTo encodes the header and payload, computing Message Length and zeroing
 // spare bits. It returns io.ErrShortBuffer without writing if b is too short.
-// TS 29.244 V20.2.0 clauses 7.2.2.1 through 7.2.2.4.1.
+// The payload may overlap b.
+// TS 29.244 clauses 7.2.2.1 through 7.2.2.4.1.
 func (h *Header) MarshalTo(b []byte) error {
-	if err := h.validateFrame(h.MarshalLen(), false); err != nil {
+	n := h.MarshalLen()
+	if err := h.validateFrame(n, false); err != nil {
 		return err
 	}
-	n := h.MarshalLen()
 	if len(b) < n {
 		return io.ErrShortBuffer
 	}
-	size := h.headerLen()
-	h.writeHeader(b[:size], n)
-	copy(b[size:n], h.Payload)
+	h.writeFramePayload(b[:n])
 	return nil
+}
+
+func (h *Header) writeFramePayload(b []byte) {
+	size := h.headerLen()
+	// Move the payload before writing a header over its source.
+	copy(b[size:], h.Payload)
+	h.writeHeader(b[:size], len(b))
 }
 
 // writeHeader emits only the fixed fields, clearing FO and spare bits.
