@@ -35,10 +35,14 @@ func marshalVLANTag(b []byte, v CTAGFields) error {
 	if len(b) < 3 {
 		return io.ErrShortBuffer
 	}
-	b[0] = v.Flags
-	b[1] = byte(v.CVID>>8)<<4 | v.DEIFlag<<3 | v.PCP
-	b[2] = byte(v.CVID)
+	tag := vlanTagOctets(v)
+	copy(b, tag[:])
 	return nil
+}
+
+// vlanTagOctets packs a validated or decoded tag, including embedded tags.
+func vlanTagOctets(v CTAGFields) [3]byte {
+	return [3]byte{v.Flags, byte(v.CVID>>8)<<4 | v.DEIFlag<<3 | v.PCP, byte(v.CVID)}
 }
 
 // TS 29.244 V20.2.0 clauses 8.2.103 and 8.2.104 embed tag values

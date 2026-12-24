@@ -99,36 +99,39 @@ func orderedIEs(h *Header, ies []*ie.IE) []*ie.IE {
 }
 
 func mergeIEs(h *Header, ies []*ie.IE) []*ie.IE {
-	queues := make(map[ie.IEType][]*ie.IE)
-	for _, i := range ies {
-		if i != nil {
-			queues[i.Type] = append(queues[i.Type], i)
+	// Link occurrences by position in reverse order. A one-based index
+	// lets a missing map entry terminate the list. Repeated pointers are
+	// distinct occurrences (TS 29.244 §7.2.3.4).
+	head := make(map[ie.IEType]int)
+	var small [32]int
+	next := small[:]
+	if len(ies) > len(next) {
+		next = make([]int, len(ies))
+	}
+	for k := len(ies) - 1; k >= 0; k-- {
+		if i := ies[k]; i != nil {
+			next[k] = head[i.Type]
+			head[i.Type] = k + 1
 		}
 	}
 	result := make([]*ie.IE, 0, len(ies))
-	used := make(map[*ie.IE]int)
 	for b := h.Payload; len(b) >= 4; {
 		typ := ie.IEType(binary.BigEndian.Uint16(b[:2]))
 		n := 4 + int(binary.BigEndian.Uint16(b[2:4]))
 		if n > len(b) {
 			break
 		}
-		if q := queues[typ]; len(q) > 0 {
-			result = append(result, q[0])
-			used[q[0]]++
-			queues[typ] = q[1:]
+		if k := head[typ]; k != 0 {
+			result = append(result, ies[k-1])
+			head[typ] = next[k-1]
+			next[k-1] = -1
 		}
 		b = b[n:]
 	}
-	for _, i := range ies {
-		if i == nil {
-			continue
+	for k, i := range ies {
+		if i != nil && next[k] != -1 {
+			result = append(result, i)
 		}
-		if used[i] > 0 {
-			used[i]--
-			continue
-		}
-		result = append(result, i)
 	}
 	return result
 }

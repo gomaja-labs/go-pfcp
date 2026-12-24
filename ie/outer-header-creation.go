@@ -5,7 +5,6 @@
 package ie
 
 import (
-	"bytes"
 	"encoding/binary"
 	"io"
 	"net"
@@ -60,7 +59,7 @@ func (i *IE) HasTEID() bool {
 	return v.HasTEID()
 }
 
-// HasPortNumber reports wether an IE has Port Number bit.
+// HasPortNumber reports whether an IE has Port Number bit.
 func (i *IE) HasPortNumber() bool {
 	if i == nil {
 		return false
@@ -255,7 +254,7 @@ func (i *IE) IsN6() bool {
 	return v.IsN6()
 }
 
-// IsLLSSMCTEID reports wether an IE has Low Layer SSM and C-TEID bit.
+// IsLLSSMCTEID reports whether an IE has Low Layer SSM and C-TEID bit.
 func (i *IE) IsLLSSMCTEID() bool {
 	if i == nil {
 		return false
@@ -317,7 +316,11 @@ func ParseOuterHeaderCreationFields(b []byte) (*OuterHeaderCreationFields, error
 // UnmarshalBinary replaces the fields only after successful decoding.
 // The decoded fields retain no references to b.
 func (f *OuterHeaderCreationFields) UnmarshalBinary(b []byte) error {
-	return f.unmarshalBorrowed(bytes.Clone(b))
+	if err := f.unmarshalBorrowed(b); err != nil {
+		return err
+	}
+	f.IPv4Address, f.IPv6Address = ownAddresses(f.IPv4Address, f.IPv6Address)
+	return nil
 }
 
 func (f *OuterHeaderCreationFields) unmarshalBorrowed(b []byte) error {
@@ -372,25 +375,22 @@ func (f *OuterHeaderCreationFields) unmarshalBorrowed(b []byte) error {
 		offset += 2
 	}
 
-	if has7thBit(oct5) {
-		if l < offset+3 {
-			return io.ErrUnexpectedEOF
+	// TS 29.244 §§8.2.56, 8.2.94 and 8.2.95. Decode the embedded
+	// tags like standalone values, ignoring spare and unselected fields.
+	for _, tag := range [...]struct {
+		selected bool
+		value    *uint32
+	}{{tmp.HasCTag(), &tmp.CTag}, {tmp.HasSTag(), &tmp.STag}} {
+		if !tag.selected {
+			continue
 		}
-		if _, err := ParseCTAGFields(b[offset : offset+3]); err != nil {
+		v, err := decodeVLANTag(b[offset:])
+		if err != nil {
 			return err
 		}
-		tmp.CTag = uint32(b[offset])<<16 | uint32(b[offset+1])<<8 | uint32(b[offset+2])
+		octets := vlanTagOctets(v)
+		*tag.value = uint32(octets[0])<<16 | uint32(octets[1])<<8 | uint32(octets[2])
 		offset += 3
-	}
-
-	if has8thBit(oct5) {
-		if l < offset+3 {
-			return io.ErrUnexpectedEOF
-		}
-		if _, err := ParseSTAGFields(b[offset : offset+3]); err != nil {
-			return err
-		}
-		tmp.STag = uint32(b[offset])<<16 | uint32(b[offset+1])<<8 | uint32(b[offset+2])
 	}
 
 	*f = tmp
@@ -531,7 +531,7 @@ func (f *OuterHeaderCreationFields) MarshalLen() int {
 	return l
 }
 
-// HasTEID reports wether TEID field is set.
+// HasTEID reports whether TEID field is set.
 func (f *OuterHeaderCreationFields) HasTEID() bool {
 	if f == nil {
 		return false
@@ -544,7 +544,7 @@ func (f *OuterHeaderCreationFields) HasTEID() bool {
 	return has1stBit(desc) || has2ndBit(desc)
 }
 
-// HasIPv4 reports wether IPv4 Address field is set.
+// HasIPv4 reports whether IPv4 Address field is set.
 func (f *OuterHeaderCreationFields) HasIPv4() bool {
 	if f == nil {
 		return false
@@ -557,7 +557,7 @@ func (f *OuterHeaderCreationFields) HasIPv4() bool {
 	return has1stBit(desc) || has3rdBit(desc) || has5thBit(desc)
 }
 
-// HasIPv6 reports wether IPv6 Address field is set.
+// HasIPv6 reports whether IPv6 Address field is set.
 func (f *OuterHeaderCreationFields) HasIPv6() bool {
 	if f == nil {
 		return false
@@ -570,7 +570,7 @@ func (f *OuterHeaderCreationFields) HasIPv6() bool {
 	return has2ndBit(desc) || has4thBit(desc) || has6thBit(desc)
 }
 
-// HasPortNumber reports wether Port Number field is set.
+// HasPortNumber reports whether Port Number field is set.
 func (f *OuterHeaderCreationFields) HasPortNumber() bool {
 	if f == nil {
 		return false
@@ -583,7 +583,7 @@ func (f *OuterHeaderCreationFields) HasPortNumber() bool {
 	return has3rdBit(desc) || has4thBit(desc)
 }
 
-// HasCTag reports wether C-TAG field is set.
+// HasCTag reports whether C-TAG field is set.
 func (f *OuterHeaderCreationFields) HasCTag() bool {
 	if f == nil {
 		return false
@@ -596,7 +596,7 @@ func (f *OuterHeaderCreationFields) HasCTag() bool {
 	return has7thBit(desc)
 }
 
-// HasSTag reports wether S-TAG field is set.
+// HasSTag reports whether S-TAG field is set.
 func (f *OuterHeaderCreationFields) HasSTag() bool {
 	if f == nil {
 		return false
@@ -609,7 +609,7 @@ func (f *OuterHeaderCreationFields) HasSTag() bool {
 	return has8thBit(desc)
 }
 
-// IsN19 reports wether Outer Header Creation Description has N19 Indication.
+// IsN19 reports whether Outer Header Creation Description has N19 Indication.
 func (f *OuterHeaderCreationFields) IsN19() bool {
 	if f == nil {
 		return false
@@ -619,7 +619,7 @@ func (f *OuterHeaderCreationFields) IsN19() bool {
 	return has1stBit(desc)
 }
 
-// IsN6 reports wether Outer Header Creation Description has N9 Indication
+// IsN6 reports whether the description has the N6 indication (Table 8.2.56-1).
 func (f *OuterHeaderCreationFields) IsN6() bool {
 	if f == nil {
 		return false
@@ -629,7 +629,7 @@ func (f *OuterHeaderCreationFields) IsN6() bool {
 	return has2ndBit(desc)
 }
 
-// IsLLSSMCTEID reports wether Outer Header Creation Description has Low Layer SSM and C-TEID
+// IsLLSSMCTEID reports whether Outer Header Creation Description has Low Layer SSM and C-TEID
 // This bit has been introduced in release 17.2
 func (f *OuterHeaderCreationFields) IsLLSSMCTEID() bool {
 	if f == nil {

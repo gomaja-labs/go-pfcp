@@ -71,7 +71,8 @@ func (o DecodeOptions) Parse(b []byte) (*IE, error) {
 		return nil, err
 	}
 	var path [maxGroupedDepth]IEType
-	i, n, err := d.one(d.input(b), 0, path[:0], nil, false)
+	i := &IE{}
+	n, err := d.one(i, d.input(b), 0, path[:0], nil, false)
 	if err != nil {
 		return nil, err
 	}
@@ -193,16 +194,43 @@ func (d *Decoder) existing(children []*IE, path []IEType) ([]*IE, error) {
 	return result, nil
 }
 
+// Reserve siblings together. Look ahead only within the current sequence,
+// never into a group's contents. Cap the batch so retaining one child keeps
+// at most 31 other siblings and their referenced data alive. Decoder.one
+// charges the budget and reports errors in wire order (TS 29.244 §§7.6.7 and 8.1.1).
+func (d *Decoder) batchSize(b []byte) int {
+	limit := 32
+	if d.opts.MaxIEs > 0 {
+		limit = min(limit, d.opts.MaxIEs-d.count)
+	}
+	n := 1
+	for n < limit && len(b) >= 4 {
+		size := 4 + int(binary.BigEndian.Uint16(b[2:4]))
+		if size >= len(b) {
+			break
+		}
+		b = b[size:]
+		n++
+	}
+	return n
+}
+
 func (d *Decoder) sequence(b []byte, base int, path []IEType, tolerant bool) ([]*IE, error) {
 	var ies []*IE
 	for len(b) > 0 {
-		i, n, err := d.one(b, base, path, ies, tolerant)
-		if err != nil {
-			return nil, err
+		count := d.batchSize(b)
+		values := make([]IE, count)
+		ies = slices.Grow(ies, count)
+		for k := range values {
+			i := &values[k]
+			n, err := d.one(i, b, base, path, ies, tolerant)
+			if err != nil {
+				return nil, err
+			}
+			ies = append(ies, i)
+			b = b[n:]
+			base += n
 		}
-		ies = append(ies, i)
-		b = b[n:]
-		base += n
 	}
 	return ies, nil
 }
@@ -224,7 +252,7 @@ var truncatedIE = &safeError{
 
 // TS 29.244 V20.2.0 clause 8.1.1 includes Enterprise ID in Length.
 // Advance by the declared length even when a group remains opaque.
-func (d *Decoder) one(b []byte, base int, path []IEType, prior []*IE, tolerant bool) (*IE, int, error) {
+func (d *Decoder) one(v *IE, b []byte, base int, path []IEType, prior []*IE, tolerant bool) (int, error) {
 	var typ IEType
 	if len(b) >= 2 {
 		typ = IEType(binary.BigEndian.Uint16(b))
@@ -233,21 +261,21 @@ func (d *Decoder) one(b []byte, base int, path []IEType, prior []*IE, tolerant b
 		return &DecodeError{Type: typ, TypeUnknown: len(b) < 2, Path: slices.Clone(path), Offset: base, Occurrence: occurrence(prior, typ), HasLocation: true, Err: err}
 	}
 	if len(b) < 4 {
-		return nil, 0, failure(truncatedIE)
+		return 0, failure(truncatedIE)
 	}
 	grouped := isGroupedType(typ)
 	if err := d.charge(typ, grouped, path); err != nil {
-		return nil, 0, err
+		return 0, err
 	}
 	end := 4 + int(binary.BigEndian.Uint16(b[2:4]))
 	if end > len(b) {
-		return nil, 0, failure(truncatedIE)
+		return 0, failure(truncatedIE)
 	}
-	v := &IE{Type: typ}
+	v.Type = typ
 	start := 4
 	if v.IsVendorSpecific() {
 		if end < 6 {
-			return nil, 0, failure(ErrInvalidLength)
+			return 0, failure(ErrInvalidLength)
 		}
 		v.EnterpriseID = binary.BigEndian.Uint16(b[4:6])
 		start = 6
@@ -257,14 +285,14 @@ func (d *Decoder) one(b []byte, base int, path []IEType, prior []*IE, tolerant b
 		children, err := d.sequence(v.Payload, base+start, append(path, typ), false)
 		if err != nil {
 			if !tolerant || errors.Is(err, ErrLimitExceeded) {
-				return nil, 0, err
+				return 0, err
 			}
-			return v, end, nil
+			return end, nil
 		}
 		if children == nil {
 			children = []*IE{}
 		}
 		v.ChildIEs, v.Payload = children, nil
 	}
-	return v, end, nil
+	return end, nil
 }

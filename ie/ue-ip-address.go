@@ -5,7 +5,6 @@
 package ie
 
 import (
-	"bytes"
 	"io"
 	"net"
 )
@@ -170,7 +169,11 @@ func ParseUEIPAddressFields(b []byte) (*UEIPAddressFields, error) {
 // UnmarshalBinary replaces the fields only after successful decoding.
 // The decoded fields retain no references to b.
 func (f *UEIPAddressFields) UnmarshalBinary(b []byte) error {
-	return f.unmarshalBorrowed(bytes.Clone(b))
+	if err := f.unmarshalBorrowed(b); err != nil {
+		return err
+	}
+	f.IPv4Address, f.IPv6Address = ownAddresses(f.IPv4Address, f.IPv6Address)
+	return nil
 }
 
 func (f *UEIPAddressFields) unmarshalBorrowed(b []byte) error {
@@ -262,33 +265,19 @@ func (f *UEIPAddressFields) MarshalTo(b []byte) error {
 	if !f.validFlags() || !f.validPrefix() || !ipv4FieldValid(f.IPv4Address, has2ndBit(f.Flags)) || !ipv6FieldValid(f.IPv6Address, has1stBit(f.Flags)) {
 		return ErrInvalidValue
 	}
-	if f.MarshalLen() > 65535 {
-		return ErrInvalidLength
-	}
 	if len(b) < f.MarshalLen() {
-		return io.ErrShortBuffer
-	}
-
-	l := len(b)
-	if l < 1 {
 		return io.ErrShortBuffer
 	}
 
 	b[0] = f.Flags
 	offset := 1
 
-	if has2ndBit(f.Flags) && !has5thBit(f.Flags) {
-		if f.IPv4Address.To4() == nil {
-			return ErrMalformed
-		}
+	if has2ndBit(f.Flags) {
 		copy(b[offset:offset+4], f.IPv4Address.To4())
 		offset += 4
 	}
 
-	if has1stBit(f.Flags) && !has6thBit(f.Flags) {
-		if f.IPv6Address.To16() == nil {
-			return ErrMalformed
-		}
+	if has1stBit(f.Flags) {
 		copy(b[offset:offset+16], f.IPv6Address.To16())
 		offset += 16
 	}

@@ -114,3 +114,62 @@ func BenchmarkGroupedConstruction(b *testing.B) {
 		})
 	}
 }
+
+func BenchmarkRuleAndValue(b *testing.B) {
+	v4 := net.IPv4(192, 0, 2, 1)
+	for _, tc := range []struct {
+		name  string
+		build func() *ie.IE
+	}{
+		{"PDR", func() *ie.IE {
+			return ie.NewCreatePDR(ie.NewPDRID(1), ie.NewPrecedence(1), ie.NewPDI(ie.NewSourceInterface(0), ie.NewNetworkInstanceFQDN("internet.example")), ie.NewFARID(1))
+		}},
+		{"FAR", func() *ie.IE {
+			return ie.NewCreateFAR(ie.NewFARID(1), ie.NewApplyAction(2), ie.NewForwardingParameters(ie.NewDestinationInterface(1)))
+		}},
+		{"QER", func() *ie.IE { return ie.NewCreateQER(ie.NewQERID(1), ie.NewGateStatus(0, 0), ie.NewQFI(9)) }},
+		{"URR", func() *ie.IE {
+			return ie.NewCreateURR(ie.NewURRID(1), ie.NewMeasurementMethod(false, true, false), ie.NewReportingTriggers(1, 0))
+		}},
+		{"FTEID", func() *ie.IE { return ie.NewFTEID(1, 42, v4, nil, 0) }},
+		{"FSEID", func() *ie.IE { return ie.NewFSEID(42, v4, nil) }},
+		{"QFI", func() *ie.IE { return ie.NewQFI(9) }},
+		{"VolumeMeasurement", func() *ie.IE { return ie.NewVolumeMeasurement(0x3f, 300, 100, 200, 30, 10, 20) }},
+		{"NetworkInstance", func() *ie.IE { return ie.NewNetworkInstanceFQDN("internet.example") }},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			item := tc.build()
+			buf, err := item.Marshal()
+			if err != nil {
+				b.Fatal(err)
+			}
+			b.Run("New", func(b *testing.B) {
+				for b.Loop() {
+					tc.build()
+				}
+			})
+			b.Run("Parse", func(b *testing.B) {
+				for b.Loop() {
+					if _, err := ie.Parse(buf); err != nil {
+						b.Fatal(err)
+					}
+				}
+			})
+			b.Run("Marshal", func(b *testing.B) {
+				for b.Loop() {
+					if _, err := item.Marshal(); err != nil {
+						b.Fatal(err)
+					}
+				}
+			})
+			b.Run("MarshalTo", func(b *testing.B) {
+				dst := make([]byte, len(buf))
+				for b.Loop() {
+					if err := item.MarshalTo(dst); err != nil {
+						b.Fatal(err)
+					}
+				}
+			})
+		})
+	}
+}

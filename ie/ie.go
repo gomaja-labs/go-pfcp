@@ -402,10 +402,17 @@ func (i *IE) MarshalLen() int {
 // as Marshal without allocating a destination.
 // Only ancestors are tracked, so siblings can share subtrees.
 func (i *IE) CheckedMarshalLen() (int, error) {
+	// A top-level leaf never needs the ancestor stack or error context.
+	if i != nil && i.ChildIEs == nil && i.validLeaf() {
+		n := 4 + len(i.Payload)
+		if i.IsVendorSpecific() {
+			n += 2
+		}
+		return n, nil
+	}
 	size, err := i.sizeAt(make([]*IE, 0, maxGroupedDepth))
 	if err != nil {
-		var enc *EncodeError
-		if errors.As(err, &enc) {
+		if enc, ok := errors.AsType[*EncodeError](err); ok {
 			enc.HasLocation = true
 		}
 	}

@@ -172,3 +172,19 @@ func BenchmarkSessionBundle(b *testing.B) {
 		}
 	})
 }
+
+func BenchmarkExchange(b *testing.B) {
+	accepted := ie.NewCause(ie.CauseRequestAccepted)
+	usage := []*ie.IE{ie.NewURRID(1), ie.NewURSEQN(3), ie.NewUsageReportTrigger(1, 0), ie.NewVolumeMeasurement(7, 300, 100, 200, 0, 0, 0)}
+	for _, m := range []Message{
+		NewHeartbeatResponse(1, ie.NewRecoveryTimeStamp(time.Unix(1700000000, 0))),
+		NewSessionEstablishmentResponse(42, 1, ie.NewNodeIDAddress(netip.MustParseAddr("192.0.2.1")), accepted, ie.NewFSEID(7, net.IPv4(192, 0, 2, 1), nil)),
+		NewSessionModificationResponse(42, 1, accepted, ie.NewUsageReportWithinSessionModificationResponse(usage...)),
+		NewSessionDeletionRequest(42, 1),
+		NewSessionDeletionResponse(42, 1, accepted, ie.NewUsageReportWithinSessionDeletionResponse(usage...)),
+		NewSessionReportRequest(42, 1, ie.NewReportType(2), ie.NewUsageReportWithinSessionReportRequest(usage...)),
+		NewSessionReportResponse(42, 1, accepted),
+	} {
+		b.Run(MessageTypeName(m.MessageType()), func(b *testing.B) { benchmarkCodec(b, m) })
+	}
+}

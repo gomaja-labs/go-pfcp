@@ -5,7 +5,6 @@
 package ie
 
 import (
-	"bytes"
 	"encoding/binary"
 	"io"
 	"net"
@@ -121,7 +120,11 @@ func ParseFSEIDFields(b []byte) (*FSEIDFields, error) {
 // UnmarshalBinary replaces the fields only after successful decoding.
 // The decoded fields retain no references to b.
 func (f *FSEIDFields) UnmarshalBinary(b []byte) error {
-	return f.unmarshalBorrowed(bytes.Clone(b))
+	if err := f.unmarshalBorrowed(b); err != nil {
+		return err
+	}
+	f.IPv4Address, f.IPv6Address = ownAddresses(f.IPv4Address, f.IPv6Address)
+	return nil
 }
 
 func (f *FSEIDFields) unmarshalBorrowed(b []byte) error {
@@ -184,21 +187,11 @@ func (f *FSEIDFields) MarshalTo(b []byte) error {
 	}
 	// TS 29.244 V20.2.0 clause 8.2.37: at least one address is required,
 	// and each presence flag selects an address of exactly that family.
-	if f.Flags&^uint8(3) != 0 || f.Flags&3 == 0 ||
-		f.HasIPv4() && f.IPv4Address.To4() == nil ||
-		f.HasIPv6() && (f.IPv6Address.To16() == nil || f.IPv6Address.To4() != nil) ||
-		!f.HasIPv4() && f.IPv4Address != nil || !f.HasIPv6() && f.IPv6Address != nil {
+	if f.Flags&^uint8(3) != 0 || f.Flags == 0 ||
+		!ipv4FieldValid(f.IPv4Address, f.HasIPv4()) || !ipv6FieldValid(f.IPv6Address, f.HasIPv6()) {
 		return ErrInvalidValue
 	}
-	if f.MarshalLen() > 65535 {
-		return ErrInvalidLength
-	}
 	if len(b) < f.MarshalLen() {
-		return io.ErrShortBuffer
-	}
-
-	l := len(b)
-	if l < 9 {
 		return io.ErrShortBuffer
 	}
 
@@ -208,18 +201,12 @@ func (f *FSEIDFields) MarshalTo(b []byte) error {
 	binary.BigEndian.PutUint64(b[offset:offset+8], f.SEID)
 	offset += 8
 
-	if f.HasIPv4() && f.IPv4Address != nil {
-		if l < offset+4 {
-			return io.ErrShortBuffer
-		}
+	if f.HasIPv4() {
 		copy(b[offset:offset+4], f.IPv4Address.To4())
 		offset += 4
 	}
 
-	if f.HasIPv6() && f.IPv6Address != nil {
-		if l < offset+16 {
-			return io.ErrShortBuffer
-		}
+	if f.HasIPv6() {
 		copy(b[offset:offset+16], f.IPv6Address.To16())
 	}
 

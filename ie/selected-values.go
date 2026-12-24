@@ -29,6 +29,17 @@ func selectedLen[T selectedValue](flags uint8, values ...T) int {
 	return 1 + bits.OnesCount8(flags)*selectedWidth[T]()
 }
 
+// marshalSelected validates and sizes the selected counters once before allocation.
+func marshalSelected[T selectedValue](flags uint8, values ...T) ([]byte, error) {
+	n := selectedLen(flags, values...)
+	if n == 0 {
+		return nil, ErrInvalidValue
+	}
+	b := make([]byte, n)
+	writeSelected(b, flags, values...)
+	return b, nil
+}
+
 func encodeSelected[T selectedValue](b []byte, flags uint8, values ...T) error {
 	n := selectedLen(flags, values...)
 	if n == 0 {
@@ -37,6 +48,11 @@ func encodeSelected[T selectedValue](b []byte, flags uint8, values ...T) error {
 	if len(b) < n {
 		return io.ErrShortBuffer
 	}
+	writeSelected(b, flags, values...)
+	return nil
+}
+
+func writeSelected[T selectedValue](b []byte, flags uint8, values ...T) {
 	b[0] = flags
 	offset := 1
 	for k, v := range values {
@@ -52,7 +68,6 @@ func encodeSelected[T selectedValue](b []byte, flags uint8, values ...T) error {
 			offset += 4
 		}
 	}
-	return nil
 }
 
 func decodeSelected[T selectedValue](b []byte, values ...*T) (uint8, error) {
